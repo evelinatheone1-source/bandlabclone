@@ -1,0 +1,298 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-ink: #010101;
+  --color-panel: #101214;
+  --color-panel-2: #181b1f;
+  --color-fg: #ffffff;
+  --color-fg-2: rgba(194, 215, 242, 0.64);
+  --color-fg-3: rgba(194, 215, 242, 0.48);
+  --color-fg-4: rgba(194, 215, 242, 0.24);
+  --color-elev: rgba(194, 215, 242, 0.08);
+  --color-elev-2: rgba(194, 215, 242, 0.12);
+  --color-elev-3: rgba(194, 215, 242, 0.2);
+  --color-elev-4: rgba(194, 215, 242, 0.24);
+  --color-line: rgba(194, 215, 242, 0.16);
+  --color-line-2: rgba(194, 215, 242, 0.24);
+  --color-accent: #b400ff;
+  --color-accent-2: #f0c3ff;
+  --color-brand: #f12c18;
+  --color-amber: #ffaf13;
+  --color-blue: #2f93f6;
+  --color-cyan: #29dbe5;
+  --color-green: #00c37d;
+  --color-orange: #ff690d;
+  --color-ring: #c2d7f2;
+
+  /* Tokens that keep their meaning in both themes */
+  --color-night: #0d0e11;
+  --color-onnight: #ffffff;
+  --color-onnight-2: rgba(255, 255, 255, 0.64);
+  --color-onnight-soft: rgba(255, 255, 255, 0.12);
+  --color-onbrand: #ffffff;
+  --color-overlay: rgba(8, 9, 11, 0.56);
+}
+
+/* The music web app (home, profile, feed, library) runs on BandLab's light surface.
+   Overriding the same tokens flips every utility inside the shell without touching the studio. */
+.app-theme {
+  color-scheme: light;
+  --color-ink: #ffffff;
+  --color-panel: #f5f6f8;
+  --color-panel-2: #ecedf1;
+  --color-fg: #0b0c0f;
+  --color-fg-2: rgba(11, 12, 15, 0.64);
+  --color-fg-3: rgba(11, 12, 15, 0.46);
+  --color-fg-4: rgba(11, 12, 15, 0.28);
+  --color-elev: rgba(11, 12, 15, 0.035);
+  --color-elev-2: rgba(11, 12, 15, 0.065);
+  --color-elev-3: rgba(11, 12, 15, 0.11);
+  --color-elev-4: rgba(11, 12, 15, 0.18);
+  --color-line: rgba(11, 12, 15, 0.09);
+  --color-line-2: rgba(11, 12, 15, 0.16);
+  --color-ring: #0b0c0f;
+  --color-amber: #ffad0d;
+  --color-blue: #2f7df6;
+  --color-green: #00b368;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    background: var(--color-ink);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: default;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  input::placeholder {
+    color: var(--color-fg-4);
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lcd {
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes app-eq {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.app-eq-bar {
+  transform-origin: bottom;
+  animation: app-eq 0.9s ease-in-out infinite;
+}
+
+@keyframes app-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.app-rise {
+  animation: app-rise 0.28s ease-out both;
+}
+
+.app-clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.app-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(11, 12, 15, 0.24) transparent;
+}
+
+.app-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.app-scroll::-webkit-scrollbar-thumb {
+  background: rgba(11, 12, 15, 0.22);
+  background-clip: content-box;
+  border: 3px solid transparent;
+  border-radius: 9999px;
+}
+
+@keyframes studio-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.studio-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  border: 2px solid var(--color-elev-4);
+  border-top-color: var(--color-fg);
+  animation: studio-spin 0.8s linear infinite;
+}
+
+@keyframes studio-rec-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.studio-rec-pulse {
+  animation: studio-rec-pulse 1.2s ease-in-out infinite;
+}
+
+/* Ruler, lanes and selection chrome that is easier to express in plain CSS */
+.studio-track-grid {
+  background-image:
+    linear-gradient(to right, rgba(194, 215, 242, 0.09) 1px, transparent 1px),
+    linear-gradient(to right, rgba(194, 215, 242, 0.04) 1px, transparent 1px);
+  background-repeat: repeat-x;
+}
+
+.studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
+.studio-scroll::-webkit-scrollbar {
+  width: 17px;
+  height: 17px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  background-clip: content-box;
+  border: 4px solid transparent;
+  border-radius: 9999px;
+}
+
+.studio-region-waveform {
+  position: absolute;
+  left: 0;
+  top: 16px;
+  height: 61px;
+  pointer-events: none;
+}
+
+.studio-knob {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.studio-knob-dots {
+  position: absolute;
+  pointer-events: none;
+  color: var(--color-fg-3);
+}
+
+.studio-knob-cap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.studio-knob-tick {
+  position: absolute;
+  top: 2.5px;
+  left: 50%;
+  width: 1.5px;
+  height: 9px;
+  margin-left: -0.75px;
+  border-radius: 9999px;
+  background: #282c32;
+}
+
+.studio-slider-thumb {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.studio-vertical-slider-thumb {
+  position: absolute;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}

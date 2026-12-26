@@ -1,0 +1,424 @@
+export type ScaleName = "Major" | "Minor"
+
+export interface Region {
+  id: string
+  name: string
+  /** start position in beats from the beginning of the project */
+  start: number
+  /** length in beats */
+  length: number
+  /** key into the audio buffer store for imported audio */
+  bufferId?: string
+}
+
+export interface Track {
+  id: string
+  name: string
+  kind: "voice" | "audio"
+  muted: boolean
+  solo: boolean
+  volumeDb: number
+  pan: number
+  reverb: number
+  collapsed: boolean
+  regions: Region[]
+}
+
+export interface StudioDoc {
+  name: string
+  bpm: number
+  keyRoot: number
+  scale: ScaleName
+  masterVolumeDb: number
+  pxPerBeat: number
+  snap: boolean
+  metronome: boolean
+  cycle: boolean
+  cycleStart: number
+  cycleEnd: number
+  playhead: number
+  selectedTrackId: string
+  projectBars: number
+  tracks: Track[]
+}
+
+export interface StudioState {
+  doc: StudioDoc
+  past: StudioDoc[]
+  future: StudioDoc[]
+  lastMergeKey: string | null
+}
+
+export const BEATS_PER_BAR = 4
+export const BASE_PX_PER_BAR = 76.780861
+export const BASE_PX_PER_BEAT = BASE_PX_PER_BAR / BEATS_PER_BAR
+export const MIN_PX_PER_BEAT = 4.8
+export const MAX_PX_PER_BEAT = 96
+export const MIN_DB = -60
+export const MAX_DB = 6
+export const ZERO_DB_PERCENT = Math.SQRT1_2
+export const MASTER_ZERO_DB_PERCENT = 2 / 3
+
+export const KEY_NAMES = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
+export const SHARP_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
+export const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11]
+export const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10]
+
+export const WHITE_KEYS: { name: string; pitch: number }[] = [
+  { name: "C", pitch: 0 },
+  { name: "D", pitch: 2 },
+  { name: "E", pitch: 4 },
+  { name: "F", pitch: 5 },
+  { name: "G", pitch: 7 },
+  { name: "A", pitch: 9 },
+  { name: "B", pitch: 11 },
+]
+
+export const BLACK_KEYS: { top: string; bottom: string; pitch: number; slot: number }[] = [
+  { top: "C♯", bottom: "D♭", pitch: 1, slot: 0 },
+  { top: "D♯", bottom: "E♭", pitch: 3, slot: 1 },
+  { top: "F♯", bottom: "G♭", pitch: 6, slot: 3 },
+  { top: "G♯", bottom: "A♭", pitch: 8, slot: 4 },
+  { top: "A♯", bottom: "B♭", pitch: 10, slot: 5 },
+]
+
+export function scalePitches(root: number, scale: ScaleName): Set<number> {
+  const steps = scale === "Major" ? MAJOR_STEPS : MINOR_STEPS
+  return new Set(steps.map((step) => (root + step) % 12))
+}
+
+export function keyLabel(root: number, scale: ScaleName): string {
+  return `${KEY_NAMES[root]} ${scale === "Major" ? "maj" : "min"}`
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
+}
+
+export const TRACK_HEIGHT = 82
+export const COLLAPSED_TRACK_HEIGHT = 40
+
+export function trackHeight(track: Pick<Track, "collapsed">): number {
+  return track.collapsed ? COLLAPSED_TRACK_HEIGHT : TRACK_HEIGHT
+}
+
+/** Track faders and the aux volume fader are tapered: 0 dB sits at ~70.7% of the travel. */
+export function dbToPercent(db: number): number {
+  if (db <= MIN_DB) return 0
+  if (db <= 0) return (db - MIN_DB) / -MIN_DB * ZERO_DB_PERCENT
+  return ZERO_DB_PERCENT + (db / MAX_DB) * (1 - ZERO_DB_PERCENT)
+}
+
+export function percentToDb(percent: number): number {
+  const p = clamp(percent, 0, 1)
+  if (p <= 0) return MIN_DB
+  if (p <= ZERO_DB_PERCENT) return MIN_DB + (p / ZERO_DB_PERCENT) * -MIN_DB
+  return ((p - ZERO_DB_PERCENT) / (1 - ZERO_DB_PERCENT)) * MAX_DB
+}
+
+export function masterDbToPercent(db: number): number {
+  if (db <= MIN_DB) return 0
+  if (db <= 0) return (db - MIN_DB) / -MIN_DB * MASTER_ZERO_DB_PERCENT
+  return MASTER_ZERO_DB_PERCENT + (db / MAX_DB) * (1 - MASTER_ZERO_DB_PERCENT)
+}
+
+export function masterPercentToDb(percent: number): number {
+  const p = clamp(percent, 0, 1)
+  if (p <= 0) return MIN_DB
+  if (p <= MASTER_ZERO_DB_PERCENT) return MIN_DB + (p / MASTER_ZERO_DB_PERCENT) * -MIN_DB
+  return ((p - MASTER_ZERO_DB_PERCENT) / (1 - MASTER_ZERO_DB_PERCENT)) * MAX_DB
+}
+
+export function formatDb(db: number): string {
+  if (db <= MIN_DB + 0.05) return "-∞ dB"
+  const rounded = Math.abs(db) < 0.05 ? 0 : db
+  return `${rounded >= 0 ? "+" : ""}${rounded.toFixed(1)} dB`
+}
+
+export function formatTime(seconds: number): string {
+  const safe = Math.max(0, seconds)
+  const minutes = Math.floor(safe / 60)
+  const secs = Math.floor(safe % 60)
+  const tenths = Math.floor((safe * 10) % 10)
+  return `${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`
+}
+
+export function formatBarsBeats(beats: number): string {
+  const safe = Math.max(0, beats)
+  const bar = Math.floor(safe / BEATS_PER_BAR) + 1
+  const beat = Math.floor(safe % BEATS_PER_BAR) + 1
+  const ticks = Math.floor((safe % 1) * 100)
+  return `${bar}.${beat}.${String(ticks).padStart(2, "0")}`
+}
+
+export function createInitialDoc(): StudioDoc {
+  return {
+    name: "Untitled project",
+    bpm: 120,
+    keyRoot: 0,
+    scale: "Major",
+    masterVolumeDb: 0,
+    pxPerBeat: BASE_PX_PER_BEAT,
+    snap: true,
+    metronome: false,
+    cycle: false,
+    cycleStart: 0,
+    cycleEnd: BEATS_PER_BAR,
+    playhead: 0,
+    selectedTrackId: "track-1",
+    projectBars: 64,
+    tracks: [
+      {
+        id: "track-1",
+        name: "",
+        kind: "audio",
+        muted: false,
+        solo: false,
+        volumeDb: 0,
+        pan: 0,
+        reverb: 0,
+        collapsed: false,
+        regions: [],
+      },
+    ],
+  }
+}
+
+export function createInitialState(doc?: StudioDoc): StudioState {
+  return { doc: doc ?? createInitialDoc(), past: [], future: [], lastMergeKey: null }
+}
+
+export type StudioAction =
+  | { type: "SELECT_TRACK"; id: string }
+  | { type: "SET_PLAYHEAD"; beats: number }
+  | { type: "END_MERGE" }
+  | { type: "ADD_TRACK"; id: string }
+  | { type: "DELETE_TRACK"; id: string }
+  | { type: "DUPLICATE_TRACK"; id: string; newId: string; regionIds: string[] }
+  | { type: "SET_TRACK_NAME"; id: string; name: string }
+  | { type: "TOGGLE_MUTE"; id: string }
+  | { type: "TOGGLE_SOLO"; id: string }
+  | { type: "SET_TRACK_VOLUME"; id: string; db: number; mergeKey?: string }
+  | { type: "SET_TRACK_PAN"; id: string; pan: number; mergeKey?: string }
+  | { type: "SET_TRACK_REVERB"; id: string; reverb: number; mergeKey?: string }
+  | { type: "TOGGLE_COLLAPSE"; id: string }
+  | { type: "ADD_REGION"; trackId: string; region: Region }
+  | { type: "MOVE_REGION"; trackId: string; regionId: string; start: number; mergeKey?: string }
+  | {
+      type: "RESIZE_REGION"
+      trackId: string
+      regionId: string
+      start: number
+      length: number
+      mergeKey?: string
+    }
+  | { type: "RENAME_REGION"; trackId: string; regionId: string; name: string; mergeKey?: string }
+  | { type: "SET_BPM"; bpm: number }
+  | { type: "SET_KEY"; root: number }
+  | { type: "SET_SCALE"; scale: ScaleName }
+  | { type: "SET_MASTER_VOLUME"; db: number; mergeKey?: string }
+  | { type: "SET_PROJECT_NAME"; name: string }
+  | { type: "ZOOM"; dir: 1 | -1 | 0 }
+  | { type: "TOGGLE_SNAP" }
+  | { type: "TOGGLE_METRONOME" }
+  | { type: "TOGGLE_CYCLE" }
+  | { type: "SET_CYCLE"; start: number; end: number; mergeKey?: string }
+  | { type: "UNDO" }
+  | { type: "REDO" };
+
+function updateTrack(doc: StudioDoc, id: string, update: (track: Track) => Track): StudioDoc {
+  let changed = false
+  const tracks = doc.tracks.map((track) => {
+    if (track.id !== id) return track
+    const next = update(track)
+    if (next !== track) changed = true
+    return next
+  })
+  return changed ? { ...doc, tracks } : doc
+}
+
+function updateRegion(
+  doc: StudioDoc,
+  trackId: string,
+  regionId: string,
+  update: (region: Region) => Region,
+): StudioDoc {
+  return updateTrack(doc, trackId, (track) => {
+    let changed = false
+    const regions = track.regions.map((region) => {
+      if (region.id !== regionId) return region
+      const next = update(region)
+      if (next !== region) changed = true
+      return next
+    })
+    return changed ? { ...track, regions } : track
+  })
+}
+
+function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
+  switch (action.type) {
+    case "SELECT_TRACK":
+      return doc.selectedTrackId === action.id ? doc : { ...doc, selectedTrackId: action.id }
+    case "SET_PLAYHEAD":
+      return { ...doc, playhead: Math.max(0, action.beats) }
+    case "ADD_TRACK": {
+      const track: Track = {
+        id: action.id,
+        name: "",
+        kind: "audio",
+        muted: false,
+        solo: false,
+        volumeDb: 0,
+        pan: 0,
+        reverb: 0,
+        collapsed: false,
+        regions: [],
+      }
+      return { ...doc, tracks: [...doc.tracks, track], selectedTrackId: action.id }
+    }
+    case "DELETE_TRACK": {
+      if (doc.tracks.length === 0) return doc
+      const index = doc.tracks.findIndex((track) => track.id === action.id)
+      if (index === -1) return doc
+      const tracks = doc.tracks.filter((track) => track.id !== action.id)
+      const selectedTrackId =
+        doc.selectedTrackId === action.id
+          ? (tracks[Math.min(index, tracks.length - 1)]?.id ?? "")
+          : doc.selectedTrackId
+      return { ...doc, tracks, selectedTrackId }
+    }
+    case "DUPLICATE_TRACK": {
+      const source = doc.tracks.find((track) => track.id === action.id)
+      if (!source) return doc
+      const copy: Track = {
+        ...source,
+        id: action.newId,
+        regions: source.regions.map((region, i) => ({ ...region, id: action.regionIds[i] })),
+      }
+      const index = doc.tracks.findIndex((track) => track.id === action.id)
+      const tracks = [...doc.tracks]
+      tracks.splice(index + 1, 0, copy)
+      return { ...doc, tracks, selectedTrackId: copy.id }
+    }
+    case "SET_TRACK_NAME":
+      return updateTrack(doc, action.id, (track) =>
+        track.name === action.name ? track : { ...track, name: action.name },
+      )
+    case "TOGGLE_MUTE":
+      return updateTrack(doc, action.id, (track) => ({ ...track, muted: !track.muted }))
+    case "TOGGLE_SOLO":
+      return updateTrack(doc, action.id, (track) => ({ ...track, solo: !track.solo }))
+    case "SET_TRACK_VOLUME":
+      return updateTrack(doc, action.id, (track) =>
+        track.volumeDb === action.db ? track : { ...track, volumeDb: action.db },
+      )
+    case "SET_TRACK_PAN":
+      return updateTrack(doc, action.id, (track) =>
+        track.pan === action.pan ? track : { ...track, pan: action.pan },
+      )
+    case "SET_TRACK_REVERB":
+      return updateTrack(doc, action.id, (track) =>
+        track.reverb === action.reverb ? track : { ...track, reverb: action.reverb },
+      )
+    case "TOGGLE_COLLAPSE":
+      return updateTrack(doc, action.id, (track) => ({ ...track, collapsed: !track.collapsed }))
+    case "ADD_REGION":
+      return updateTrack(doc, action.trackId, (track) => ({
+        ...track,
+        regions: [...track.regions, action.region],
+      }))
+    case "MOVE_REGION":
+      return updateRegion(doc, action.trackId, action.regionId, (region) =>
+        region.start === action.start ? region : { ...region, start: Math.max(0, action.start) },
+      )
+    case "RESIZE_REGION":
+      return updateRegion(doc, action.trackId, action.regionId, (region) => ({
+        ...region,
+        start: Math.max(0, action.start),
+        length: Math.max(1 / BEATS_PER_BAR, action.length),
+      }))
+    case "RENAME_REGION":
+      return updateRegion(doc, action.trackId, action.regionId, (region) =>
+        region.name === action.name ? region : { ...region, name: action.name },
+      )
+    case "SET_BPM":
+      return { ...doc, bpm: clamp(Math.round(action.bpm), 40, 240) }
+    case "SET_KEY":
+      return { ...doc, keyRoot: ((action.root % 12) + 12) % 12 }
+    case "SET_SCALE":
+      return { ...doc, scale: action.scale }
+    case "SET_MASTER_VOLUME":
+      return { ...doc, masterVolumeDb: clamp(action.db, MIN_DB, MAX_DB) }
+    case "SET_PROJECT_NAME":
+      return { ...doc, name: action.name }
+    case "ZOOM": {
+      const factor = action.dir === 0 ? 1 : action.dir > 0 ? 1.25 : 0.8
+      const next =
+        action.dir === 0 ? BASE_PX_PER_BEAT : clamp(doc.pxPerBeat * factor, MIN_PX_PER_BEAT, MAX_PX_PER_BEAT)
+      return { ...doc, pxPerBeat: next }
+    }
+    case "TOGGLE_SNAP":
+      return { ...doc, snap: !doc.snap }
+    case "TOGGLE_METRONOME":
+      return { ...doc, metronome: !doc.metronome }
+    case "TOGGLE_CYCLE":
+      return { ...doc, cycle: !doc.cycle }
+    case "SET_CYCLE": {
+      const start = clamp(Math.round(action.start * 4) / 4, 0, doc.projectBars * BEATS_PER_BAR)
+      const end = clamp(Math.round(action.end * 4) / 4, start + 0.25, doc.projectBars * BEATS_PER_BAR)
+      return { ...doc, cycleStart: start, cycleEnd: end }
+    }
+    default:
+      return doc
+  }
+}
+
+export function studioReducer(state: StudioState, action: StudioAction): StudioState {
+  if (action.type === "UNDO") {
+    if (state.past.length === 0) return state
+    const previous = state.past[state.past.length - 1]
+    return {
+      doc: previous,
+      past: state.past.slice(0, -1),
+      future: [state.doc, ...state.future],
+      lastMergeKey: null,
+    }
+  }
+  if (action.type === "REDO") {
+    if (state.future.length === 0) return state
+    const next = state.future[0]
+    return {
+      doc: next,
+      past: [...state.past, state.doc],
+      future: state.future.slice(1),
+      lastMergeKey: null,
+    }
+  }
+  if (action.type === "END_MERGE") {
+    return state.lastMergeKey === null ? state : { ...state, lastMergeKey: null }
+  }
+
+  const nextDoc = reduceDoc(state.doc, action)
+  if (nextDoc === state.doc) {
+    if (action.type === "SELECT_TRACK") return state
+    return state
+  }
+
+  const mergeKey = "mergeKey" in action ? (action.mergeKey ?? null) : null
+  const noHistory = action.type === "SELECT_TRACK" || action.type === "SET_PLAYHEAD"
+
+  if (noHistory) {
+    return { ...state, doc: nextDoc }
+  }
+
+  if (mergeKey && mergeKey === state.lastMergeKey) {
+    return { ...state, doc: nextDoc, future: [] }
+  }
+
+  return {
+    doc: nextDoc,
+    past: [...state.past.slice(-99), state.doc],
+    future: [],
+    lastMergeKey: mergeKey,
+  }
+}

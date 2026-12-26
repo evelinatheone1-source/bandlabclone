@@ -1,0 +1,278 @@
+import type { StudioDoc } from "./studio-state"
+
+export interface AudioAsset {
+  buffer: AudioBuffer
+  /** normalised peak amplitude buckets used to draw the region waveform */
+  peaks: Float32Array
+  duration: number
+}
+
+const PEAK_BUCKETS = 2400
+
+function dbToGain(db: number): number {
+  return Math.pow(10, db / 20)
+}
+
+function computePeaks(buffer: AudioBuffer): Float32Array {
+  const peaks = new Float32Array(PEAK_BUCKETS)
+  const channels = Math.min(buffer.numberOfChannels, 2)
+  const length = buffer.length
+  let max = 0
+  for (let bucket = 0; bucket < PEAK_BUCKETS; bucket++) {
+    const from = Math.floor((bucket / PEAK_BUCKETS) * length)
+    const to = Math.max(from + 1, Math.floor(((bucket + 1) / PEAK_BUCKETS) * length))
+    let peak = 0
+    for (let channel = 0; channel < channels; channel++) {
+      const data = buffer.getChannelData(channel)
+      const step = Math.max(1, Math.floor((to - from) / 64))
+      for (let i = from; i < to; i += step) {
+        const value = Math.abs(data[i])
+        if (value > peak) peak = value
+      }
+    }
+    peaks[bucket] = peak
+    if (peak > max) max = peak
+  }
+  if (max > 0) {
+    for (let i = 0; i < PEAK_BUCKETS; i++) peaks[i] = Math.min(1, peaks[i] / max)
+  }
+  return peaks
+}
+
+export class StudioAudio {
+  private ctx: AudioContext | null = null
+  private master: GainNode | null = null
+  private sources: AudioBufferSourceNode[] = []
+  private trackGains = new Map<string, GainNode>()
+  private trackPanners = new Map<string, StereoPannerNode>()
+
+  get context(): AudioContext | null {
+    return this.ctx
+  }
+
+  ensureContext(): AudioContext {
+    if (!this.ctx) {
+      const Ctor: typeof AudioContext =
+        window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+      this.ctx = new Ctor()
+      this.master = this.ctx.createGain()
+      this.master.connect(this.ctx.destination)
+    }
+    if (this.ctx.state === "suspended") void this.ctx.resume()
+    return this.ctx
+  }
+
+  async decodeFile(bufferId: string, file: File): Promise<AudioAsset> {
+    const ctx = this.ensureContext()
+    const data = await file.arrayBuffer()
+    const buffer = await ctx.decodeAudioData(data)
+    const asset: AudioAsset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
+    this.assets.set(bufferId, asset)
+    return asset
+  }
+
+  assets = new Map<string, AudioAsset>()
+
+  setMasterDb(db: number) {
+    if (!this.master || !this.ctx) return
+    this.master.gain.setTargetAtTime(dbToGain(db), this.ctx.currentTime, 0.015)
+  }
+
+  /** Keeps the gain / pan of already scheduled tracks in sync while dragging faders. */
+  setTrackMix(trackId: string, db: number, pan: number, audible = true) {
+    if (!this.ctx) return
+    const now = this.ctx.currentTime
+    const gain = this.trackGains.get(trackId)
+    const panner = this.trackPanners.get(trackId)
+    if (gain) gain.gain.setTargetAtTime(audible ? dbToGain(db) : 0, now, 0.015)
+    if (panner) panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan / 100)), now, 0.015)
+  }
+
+  startPlayback(doc: StudioDoc, startBeat: number) {
+    this.stop()
+    const ctx = this.ensureContext()
+    const master = this.master
+    if (!master) return
+    this.setMasterDb(doc.masterVolumeDb)
+
+    const beatsPerSecond = doc.bpm / 60
+    const startSec = startBeat / beatsPerSecond
+    const anySolo = doc.tracks.some((track) => track.solo)
+    const now = ctx.currentTime + 0.03
+
+    for (const track of doc.tracks) {
+      const audible = !track.muted && (!anySolo || track.solo)
+      if (!audible) continue
+      for (const region of track.regions) {
+        const asset = region.bufferId ? this.assets.get(region.bufferId) : undefined
+        if (!asset) continue
+        const regionStartSec = region.start / beatsPerSecond
+        const regionEndSec = (region.start + region.length) / beatsPerSecond
+        if (regionEndSec <= startSec + 0.01) continue
+
+        const gain = ctx.createGain()
+        gain.gain.value = dbToGain(track.volumeDb)
+        const panner = ctx.createStereoPanner()
+        panner.pan.value = Math.max(-1, Math.min(1, track.pan / 100))
+        gain.connect(panner)
+        panner.connect(master)
+
+        const source = ctx.createBufferSource()
+        source.buffer = asset.buffer
+        source.connect(gain)
+        const offset = Math.max(0, startSec - regionStartSec)
+        const when = now + Math.max(0, regionStartSec - startSec)
+        const duration = Math.min(regionEndSec - regionStartSec - offset, asset.duration - offset)
+        if (duration <= 0.01) continue
+        source.start(when, offset, duration)
+        this.sources.push(source)
+        this.trackGains.set(track.id, gain)
+        this.trackPanners.set(track.id, panner)
+      }
+    }
+  }
+
+  stop() {
+    for (const source of this.sources) {
+      try {
+        source.stop()
+      } catch {
+        // already stopped
+      }
+      source.disconnect()
+    }
+    this.sources = []
+    this.trackGains.forEach((gain) => gain.disconnect())
+    this.trackPanners.forEach((panner) => panner.disconnect())
+    this.trackGains.clear()
+    this.trackPanners.clear()
+  }
+
+  click(accent: boolean) {
+    const ctx = this.ensureContext()
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = "triangle"
+    osc.frequency.setValueAtTime(accent ? 1760 : 1175, now)
+    gain.gain.setValueAtTime(0.0001, now)
+    gain.gain.exponentialRampToValueAtTime(accent ? 0.32 : 0.2, now + 0.004)
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.08)
+  }
+
+  dispose() {
+    this.stop()
+    void this.ctx?.close()
+    this.ctx = null
+    this.master = null
+    this.assets.clear()
+  }
+}
+
+export function sanitizeFileName(name: string): string {
+  return name.replace(/\.[^.]+$/, "") || name
+}
+
+function encodeWav(buffer: AudioBuffer): Blob {
+  const channels = 2
+  const sampleRate = buffer.sampleRate
+  const frames = buffer.length
+  const bytesPerSample = 2
+  const blockAlign = channels * bytesPerSample
+  const dataSize = frames * blockAlign
+  const output = new ArrayBuffer(44 + dataSize)
+  const view = new DataView(output)
+
+  const writeString = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i))
+  }
+
+  writeString(0, "RIFF")
+  view.setUint32(4, 36 + dataSize, true)
+  writeString(8, "WAVE")
+  writeString(12, "fmt ")
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, channels, true)
+  view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate * blockAlign, true)
+  view.setUint16(32, blockAlign, true)
+  view.setUint16(34, 16, true)
+  writeString(36, "data")
+  view.setUint32(40, dataSize, true)
+
+  const left = buffer.getChannelData(0)
+  const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left
+  let offset = 44
+  for (let i = 0; i < frames; i++) {
+    const l = Math.max(-1, Math.min(1, left[i]))
+    const r = Math.max(-1, Math.min(1, right[i]))
+    view.setInt16(offset, l < 0 ? l * 0x8000 : l * 0x7fff, true)
+    view.setInt16(offset + 2, r < 0 ? r * 0x8000 : r * 0x7fff, true)
+    offset += 4
+  }
+
+  return new Blob([output], { type: "audio/wav" })
+}
+
+/** Renders the audible timeline to a stereo 16-bit WAV. Returns null when there is no audio to mix. */
+export async function renderMixdown(
+  doc: StudioDoc,
+  assets: Map<string, AudioAsset>,
+): Promise<{ blob: Blob; duration: number } | null> {
+  const beatsPerSecond = doc.bpm / 60
+  const anySolo = doc.tracks.some((track) => track.solo)
+  const entries: { buffer: AudioBuffer; when: number; duration: number; gain: number; pan: number }[] = []
+  let endSec = 0
+
+  for (const track of doc.tracks) {
+    if (track.muted || (anySolo && !track.solo)) continue
+    for (const region of track.regions) {
+      const asset = region.bufferId ? assets.get(region.bufferId) : undefined
+      if (!asset) continue
+      const startSec = Math.max(0, region.start / beatsPerSecond)
+      const duration = Math.min(region.length / beatsPerSecond, asset.duration)
+      if (duration <= 0.01) continue
+      entries.push({
+        buffer: asset.buffer,
+        when: startSec,
+        duration,
+        gain: dbToGain(track.volumeDb),
+        pan: Math.max(-1, Math.min(1, track.pan / 100)),
+      })
+      endSec = Math.max(endSec, startSec + duration)
+    }
+  }
+
+  if (!entries.length || endSec <= 0) return null
+
+  const sampleRate = 44100
+  const frames = Math.ceil(Math.min(endSec, 3600) * sampleRate)
+  const OfflineCtor: typeof OfflineAudioContext =
+    window.OfflineAudioContext ??
+    (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext
+  const ctx = new OfflineCtor(2, frames, sampleRate)
+  const master = ctx.createGain()
+  master.gain.value = dbToGain(doc.masterVolumeDb)
+  master.connect(ctx.destination)
+
+  for (const entry of entries) {
+    const gain = ctx.createGain()
+    gain.gain.value = entry.gain
+    const panner = ctx.createStereoPanner()
+    panner.pan.value = entry.pan
+    const source = ctx.createBufferSource()
+    source.buffer = entry.buffer
+    source.connect(gain)
+    gain.connect(panner)
+    panner.connect(master)
+    source.start(entry.when, 0, entry.duration)
+  }
+
+  const rendered = await ctx.startRendering()
+  return { blob: encodeWav(rendered), duration: endSec }
+}

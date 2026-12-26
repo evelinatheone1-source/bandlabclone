@@ -1,0 +1,82 @@
+"use client"
+
+import { createContext, useContext, type Dispatch, type RefObject } from "react"
+import type { StudioAction, StudioDoc, StudioState } from "./studio-state"
+import type { StudioAudio } from "./studio-audio"
+
+export type BottomTab = "autopitch" | "effects" | "editor"
+export type SideTab = "lyrics" | "loops" | "beats" | "history" | "mastering"
+
+export interface UiState {
+  playing: boolean
+  recording: boolean
+  panelOpen: boolean
+  bottomTab: BottomTab
+  sideTab: SideTab | null
+  shortcutsOpen: boolean
+  autoPitchOn: boolean
+  autoPitchPreset: string
+  autoPitchIntensity: number
+  monitoring: boolean
+  regionNameActive: boolean
+  saving: boolean
+  timeMode: "time" | "beats"
+  assetsVersion: number
+  automationVisible: boolean
+  stretchMode: boolean
+  musicalTyping: boolean
+  selectedRegionId: string | null
+  screenRecording: boolean
+  dropActive: boolean
+}
+
+export interface StudioActions {
+  undo: () => void
+  redo: () => void
+  seek: (beats: number, options?: { snap?: boolean }) => void
+  nudgePlayhead: (deltaBeats: number) => void
+  togglePlay: () => void
+  stop: () => void
+  jumpToStart: () => void
+  toggleRecord: () => void
+  save: (publish?: boolean) => void
+  openFilePicker: () => void
+  importFiles: (files: File[], beat?: number) => void
+  addTrack: () => void
+  duplicateTrack: (id: string) => void
+  deleteTrack: (id: string) => void
+  selectTrack: (id: string) => void
+  toggleMute: (id: string) => void
+  toggleSolo: (id: string) => void
+  openPanel: (tab?: BottomTab) => void
+  closePanel: () => void
+  selectRegion: (trackId: string, regionId: string | null) => void
+  setSideTab: (tab: SideTab) => void
+  closeSideTab: () => void
+  toggleShortcuts: () => void
+  finishReading: () => void
+}
+
+export interface StudioContextValue {
+  state: StudioState
+  doc: StudioDoc
+  dispatch: Dispatch<StudioAction>
+  ui: UiState
+  updateUi: (patch: Partial<UiState>) => void
+  actions: StudioActions
+  dirty: boolean
+  savedLabel: string
+  notice: string | null
+  showNotice: (message: string | null) => void
+  playheadElRef: RefObject<HTMLDivElement | null>
+  timeDisplayElRef: RefObject<HTMLSpanElement | null>
+  getAudio: () => StudioAudio
+}
+
+export const StudioContext = createContext<StudioContextValue | null>(null)
+
+export function useStudio(): StudioContextValue {
+  const value = useContext(StudioContext)
+  if (!value) throw new Error("useStudio must be used inside <Studio>")
+  return value
+}
