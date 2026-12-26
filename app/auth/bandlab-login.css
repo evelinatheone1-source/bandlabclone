@@ -23,6 +23,8 @@
 }
 
 .bandlab-auth-page {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -36,10 +38,19 @@
 }
 
 .bandlab-auth-page main {
+  position: relative;
+  z-index: 10;
   flex: 1 0 auto;
   width: 100%;
   margin: 0;
   height: auto;
+  /* The brand pattern (and the mobile white fill) was opaque; the Christmas banner sits behind the page now. */
+  background: transparent;
+}
+
+.bandlab-auth-page > section {
+  position: relative;
+  z-index: 10;
 }
 
 .bandlab-auth-page > section {
@@ -59,3 +70,79 @@
   line-height: var(--ds-typography-line-height-200);
   text-align: left;
 }
+
+.bandlab-auth-notice {
+  margin: 0;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: var(--ds-typography-font-size-200);
+  font-weight: 400;
+  line-height: var(--ds-typography-line-height-200);
+  text-align: left;
+}
+
+.bandlab-auth-hint {
+  margin: 6px 0 0;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: var(--ds-typography-font-size-100);
+  font-weight: 400;
+  line-height: var(--ds-typography-line-height-100);
+  text-align: left;
+}
+
+.bandlab-auth-hint-error {
+  color: var(--ds-color-glyphs-error);
+}
+
+.bandlab-auth-inline-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ds-color-glyphs-secondary);
+  font: inherit;
+  font-size: var(--ds-typography-font-size-200);
+  font-weight: 500;
+  line-height: var(--ds-typography-line-height-200);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.bandlab-auth-inline-button:hover {
+  color: var(--ds-color-glyphs-primary);
+}
+
+.bandlab-auth-inline-button:focus-visible {
+  outline: 2px solid var(--ds-color-glyphs-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.bandlab-auth-title {
+  margin: 0 0 8px;
+  color: var(--ds-color-glyphs-primary);
+  font-size: var(--ds-typography-font-size-600);
+  font-weight: 500;
+  line-height: var(--ds-typography-line-height-600);
+  text-align: center;
+}
+
+.bandlab-auth-copy {
+  margin: 0 0 8px;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: var(--ds-typography-font-size-200);
+  font-weight: 400;
+  line-height: var(--ds-typography-line-height-200);
+  text-align: center;
+}
+
+.bandlab-auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.bandlab-auth-actions .ds-button {
+  text-decoration: none;
+}
+

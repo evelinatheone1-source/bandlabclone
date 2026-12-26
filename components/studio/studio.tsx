@@ -10,6 +10,7 @@ import {
   useState,
   type ChangeEvent,
 } from "react"
+import { Snowfall } from "@/components/christmas/christmas-scene"
 import { publishStudioTrack, saveStudioProject } from "@/lib/actions"
 import { createClient } from "@/lib/supabase/client"
 import { StudioContext, type StudioActions, type StudioContextValue, type UiState } from "./studio-context"
@@ -760,8 +761,11 @@ export function Studio({
 
   return (
     <StudioContext.Provider value={value}>
-      <div className="h-dvh w-full overflow-x-auto overflow-y-hidden bg-ink [color-scheme:dark]">
-        <div className="relative flex h-full min-w-[1180px] flex-col overflow-hidden">
+      <div className="relative isolate h-dvh w-full overflow-x-auto overflow-y-hidden bg-ink [color-scheme:dark]">
+        <div className="christmas-scene studio-scene" aria-hidden="true">
+          <Snowfall />
+        </div>
+        <div className="relative z-10 flex h-full min-w-[1180px] flex-col overflow-hidden">
           <StudioHeader />
           <div className="relative flex min-h-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">

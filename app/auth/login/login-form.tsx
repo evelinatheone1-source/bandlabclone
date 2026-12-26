@@ -1,6 +1,7 @@
 "use client"
 
-import { useActionState, useState, type SVGProps } from "react"
+import Link from "next/link"
+import { useActionState, useRef, useState, type FormEvent, type SVGProps } from "react"
 import { signIn, type AuthState } from "@/lib/auth-actions"
 
 const INITIAL: AuthState = {}
@@ -17,13 +18,39 @@ function EyeIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+function EyeOffIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="ds-icon-action-icon" {...props}>
+      <path
+        fill="currentColor"
+        d="M3.29 2.3a1 1 0 0 1 1.42 0l17 17a1 1 0 1 1-1.42 1.4l-3.18-3.17c-1.62.94-3.53 1.47-5.52 1.47-3.09 0-5.82-1.55-7.73-3.21a14 14 0 0 1-2.3-2.52q-.43-.6-.67-1.14A3 3 0 0 1 1 12c0-.4.14-.8.3-1.13a9 9 0 0 1 1-1.6zM4.9 10.9c-.32.45-.55.82-.7 1.1q.25.4.75 1.05A12 12 0 0 0 6.9 15.2c.55.43 1.17.85 1.83 1.2l1.7-1.7a4 4 0 0 1 5.1-5.1l1.42-1.42a10.9 10.9 0 0 0-4.95-1.18c-2.43 0-4.7 1.24-6.42 2.72q-.37.32-.68.7"
+      />
+      <path
+        fill="currentColor"
+        d="M12.7 6.02a6 6 0 0 1 7.03 4.03q.24.55.27.95c0 .4-.14.8-.3 1.14q-.23.54-.67 1.15l-.25.33-1.44-1.44q.4-.57.6-.96V11q0-.03-.1-.31-.15-.34-.5-.84a12 12 0 0 0-1.97-2.15 10 10 0 0 0-1.2-.9z"
+      />
+    </svg>
+  )
+}
+
 export function LoginForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(signIn, INITIAL)
   const [showPassword, setShowPassword] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const usernameRef = useRef<HTMLInputElement>(null)
+
+  const showUnavailable = (label: string) => {
+    setNotice(`${label} sign-in isn't available yet. Log in with your username or email and password instead.`)
+    usernameRef.current?.focus()
+  }
+
+  const handleSubmit = (_event: FormEvent<HTMLFormElement>) => {
+    setNotice(null)
+  }
 
   return (
     <section className="auth-form">
-      <form name="loginForm" action={formAction} className={pending ? "loading" : undefined}>
+      <form name="loginForm" action={formAction} onSubmit={handleSubmit} className={pending ? "loading" : undefined}>
         <div className="ds-form-element ds-form-element-with-bottom-padding">
           <div className="ds-form-element-title">
             <div className="ds-form-element-label-container">
@@ -34,6 +61,7 @@ export function LoginForm({ next }: { next: string }) {
           </div>
           <div className="ds-text-input-container ds-text-input-size-medium">
             <input
+              ref={usernameRef}
               id="username"
               type="text"
               required
@@ -79,14 +107,14 @@ export function LoginForm({ next }: { next: string }) {
               aria-pressed={showPassword}
               onClick={() => setShowPassword((value) => !value)}
             >
-              <EyeIcon />
+              {showPassword ? <EyeOffIcon /> : <EyeIcon />}
             </button>
           </div>
         </div>
         <div className="form-field-default">
-          <a href="https://www.bandlab.com/reset-password" className="auth-form-footer-links">
+          <Link href="/auth/forgot-password" className="auth-form-footer-links">
             Forgot Password
-          </a>
+          </Link>
         </div>
 
         {state.error ? (
@@ -99,11 +127,23 @@ export function LoginForm({ next }: { next: string }) {
 
         <div className="form-field-default">
           <input type="hidden" name="next" value={next} />
-          <button type="submit" className="ds-button ds-button-color-primary ds-button-size-medium ds-button-full-width">
-            <span className="ds-button-text">Log in</span>
+          <button
+            type="submit"
+            disabled={pending}
+            className="ds-button ds-button-color-primary ds-button-size-medium ds-button-full-width"
+          >
+            <span className="ds-button-text">{pending ? "Logging in…" : "Log in"}</span>
           </button>
         </div>
       </form>
+
+      {notice ? (
+        <div className="form-field-default">
+          <p role="status" aria-live="polite" className="bandlab-auth-notice">
+            {notice}
+          </p>
+        </div>
+      ) : null}
 
       <div className="auth-or">
         <span>or continue with</span>
@@ -112,6 +152,7 @@ export function LoginForm({ next }: { next: string }) {
       <div className="form-field-default">
         <button
           type="button"
+          onClick={() => showUnavailable("Passkey")}
           className="ds-button ds-button-color-secondary ds-button-size-large ds-button-full-width"
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="ds-button-icon">
@@ -139,6 +180,7 @@ export function LoginForm({ next }: { next: string }) {
       <div className="form-field-default auth-form-sns">
         <button
           type="button"
+          onClick={() => showUnavailable("Google")}
           className="ds-icon-button ds-button-color-tertiary ds-icon-button-size-medium ds-icon-button-shape-pill"
           aria-label="Continue with Google"
         >
@@ -158,6 +200,7 @@ export function LoginForm({ next }: { next: string }) {
         </button>
         <button
           type="button"
+          onClick={() => showUnavailable("Facebook")}
           className="ds-icon-button ds-button-color-tertiary ds-icon-button-size-medium ds-icon-button-shape-pill"
           aria-label="Continue with Facebook"
         >
@@ -181,6 +224,7 @@ export function LoginForm({ next }: { next: string }) {
         </button>
         <button
           type="button"
+          onClick={() => showUnavailable("Apple")}
           className="ds-icon-button ds-button-color-tertiary ds-icon-button-size-medium ds-icon-button-shape-pill"
           aria-label="Continue with your Apple ID account"
         >
@@ -194,13 +238,17 @@ export function LoginForm({ next }: { next: string }) {
       </div>
 
       <div className="form-field-default">
-        <a href="https://www.bandlab.com" className="auth-form-footer-links">
+        <button
+          type="button"
+          className="bandlab-auth-inline-button"
+          onClick={() => setNotice("SoufLee & BandLab needs an account to continue. Log in above, or sign up below.")}
+        >
           Not now
-        </a>
+        </button>
       </div>
 
       <div className="auth-footer-content">
-        Don’t have an account? <a href="/auth/sign-up">Sign up</a>
+        Don’t have an account? <Link href="/auth/sign-up">Sign up</Link>
       </div>
     </section>
   )

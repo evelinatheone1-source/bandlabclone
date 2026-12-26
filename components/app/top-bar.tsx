@@ -156,7 +156,7 @@ export function TopBar({ profile, unread }: { profile: Profile; unread: number }
   const [searchOpen, setSearchOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-ink/95 backdrop-blur supports-[backdrop-filter]:bg-ink/90">
+    <header className="sticky top-0 z-30 border-b border-line bg-ink/80 backdrop-blur-xl supports-[backdrop-filter]:bg-ink/70">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-1.5 px-3 sm:gap-2 sm:px-5">
         <Link href="/" aria-label="BandLab home" className="mr-1 flex shrink-0 items-center text-fg">
           <BandLabWordmark />

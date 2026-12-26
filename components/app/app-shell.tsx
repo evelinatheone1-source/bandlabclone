@@ -1,6 +1,7 @@
 "use client"
 
 import type { ReactNode } from "react"
+import { ChristmasScene } from "@/components/christmas/christmas-scene"
 import type { Profile } from "@/lib/types"
 import { GlobalPlayer } from "./global-player"
 import { PlayerProvider } from "./player-context"
@@ -18,10 +19,11 @@ export function AppShell({
 }) {
   return (
     <PlayerProvider>
-      <div className="app-theme flex min-h-dvh flex-col bg-ink text-fg">
+      <div className="app-theme relative isolate flex min-h-dvh flex-col bg-ink text-fg">
+        <ChristmasScene />
         <TopBar profile={profile} unread={unread} />
-        <main className="flex-1 pb-24">{children}</main>
-        <div className="pb-24">
+        <main className="relative z-10 flex-1 pb-24 pt-12 md:pt-32">{children}</main>
+        <div className="relative z-10 pb-24">
           <SiteFooter />
         </div>
         <GlobalPlayer />
