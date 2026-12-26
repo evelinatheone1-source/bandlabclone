@@ -3,6 +3,7 @@
 import { createContext, useContext, type Dispatch, type RefObject } from "react"
 import type { StudioAction, StudioDoc, StudioState } from "./studio-state"
 import type { StudioAudio } from "./studio-audio"
+import type { AutoPitchEngine } from "@/src/audio/autopitch/AutoPitchEngine"
 
 export type BottomTab = "autopitch" | "effects" | "editor"
 export type SideTab = "lyrics" | "loops" | "beats" | "history" | "mastering"
@@ -14,9 +15,7 @@ export interface UiState {
   bottomTab: BottomTab
   sideTab: SideTab | null
   shortcutsOpen: boolean
-  autoPitchOn: boolean
-  autoPitchPreset: string
-  autoPitchIntensity: number
+  autoPitchAdvanced: boolean
   monitoring: boolean
   regionNameActive: boolean
   saving: boolean
@@ -71,6 +70,7 @@ export interface StudioContextValue {
   playheadElRef: RefObject<HTMLDivElement | null>
   timeDisplayElRef: RefObject<HTMLSpanElement | null>
   getAudio: () => StudioAudio
+  engine: AutoPitchEngine
 }
 
 export const StudioContext = createContext<StudioContextValue | null>(null)

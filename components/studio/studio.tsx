@@ -23,7 +23,13 @@ import {
   type StudioDoc,
   type Track,
 } from "./studio-state"
-import { StudioAudio, renderMixdown } from "./studio-audio"
+import { StudioAudio, computePeaks, renderMixdown } from "./studio-audio"
+import {
+  AutoPitchEngine,
+  buildProcessorSettings,
+  type AutoPitchInsert,
+} from "@/src/audio/autopitch/AutoPitchEngine"
+import { DEFAULT_AUTOPITCH_SETTINGS } from "@/src/audio/autopitch/types"
 import { StudioHeader } from "./header"
 import { TrackHeaderColumn } from "./track-headers"
 import { Timeline } from "./timeline"
@@ -39,9 +45,7 @@ const INITIAL_UI: UiState = {
   bottomTab: "autopitch",
   sideTab: null,
   shortcutsOpen: false,
-  autoPitchOn: false,
-  autoPitchPreset: "classic",
-  autoPitchIntensity: 100,
+  autoPitchAdvanced: false,
   monitoring: false,
   regionNameActive: true,
   saving: false,
@@ -70,6 +74,7 @@ const EMPTY_TRACK: Omit<Track, "id" | "name"> = {
   reverb: 0,
   collapsed: false,
   regions: [],
+  autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
 }
 
 export function Studio({
@@ -112,6 +117,24 @@ export function Studio({
     return audioRef.current
   }, [])
 
+  const engineRef = useRef<AutoPitchEngine | null>(null)
+  const engineDisposeTimerRef = useRef<number | null>(null)
+  const getEngine = useCallback((): AutoPitchEngine => {
+    if (!engineRef.current) {
+      const engine = new AutoPitchEngine({
+        getContext: () => getAudio().ensureContext(),
+        onError: (message) => showNotice(message),
+      })
+      engineRef.current = engine
+      getAudio().setInsertFactory((context, track) => {
+        const current = docRef.current
+        const settings = buildProcessorSettings(track.autopitch, current.keyRoot, current.scale)
+        return engine.createInsert(track.id, settings) as Promise<AutoPitchInsert | null>
+      })
+    }
+    return engineRef.current
+  }, [getAudio, showNotice])
+
   const playheadElRef = useRef<HTMLDivElement | null>(null)
   const timeDisplayElRef = useRef<HTMLSpanElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -119,6 +142,7 @@ export function Studio({
   const playheadRef = useRef(doc.playhead)
   const playingRef = useRef(false)
   const recordingRef = useRef(false)
+  const finishRecordingRef = useRef<(() => void) | null>(null)
   const anchorRef = useRef({ wall: 0, beats: 0 })
   const nextClickRef = useRef(0)
   const rafRef = useRef<number | null>(null)
@@ -151,6 +175,12 @@ export function Studio({
   )
 
   const pauseTransport = useCallback(() => {
+    // Stopping the transport (space bar, stop button, project end) while a
+    // vocal take is recording finalizes the take instead of dropping it.
+    if (recordingRef.current && finishRecordingRef.current) {
+      finishRecordingRef.current()
+      return
+    }
     if (!playingRef.current) return
     playingRef.current = false
     recordingRef.current = false
@@ -254,16 +284,79 @@ export function Studio({
     seek(0)
   }, [pauseTransport, seek])
 
+  const recordingStartBeatRef = useRef(0)
+
+  const finishRecording = useCallback(() => {
+    if (!recordingRef.current) return
+    recordingRef.current = false
+    const engine = engineRef.current
+    void (async () => {
+      let take: { pcm: Float32Array; sampleRate: number } | null = null
+      try {
+        take = engine ? await engine.stopRecording() : null
+      } catch (error) {
+        console.log("[v0] AutoPitch recording stop failed:", error)
+      }
+      pauseTransport()
+      if (!take || take.pcm.length === 0) {
+        showNotice("No vocal audio was captured.")
+        return
+      }
+      try {
+        const ctx = getAudio().ensureContext()
+        const buffer = ctx.createBuffer(1, take.pcm.length, take.sampleRate)
+        buffer.copyToChannel(take.pcm, 0)
+        const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
+        const bufferId = nextId("buf")
+        const audio = getAudio()
+        audio.assets.set(bufferId, asset)
+        const current = docRef.current
+        const fallbackTrack =
+          current.tracks.find((track) => track.id === current.selectedTrackId) ?? current.tracks[0]
+        if (!fallbackTrack) return
+        const maxBeats = current.projectBars * BEATS_PER_BAR
+        const start = Math.max(0, Math.min(maxBeats, recordingStartBeatRef.current))
+        const lengthBeats = Math.max(1, asset.duration * (current.bpm / 60))
+        const region = { id: nextId("region"), name: "", start, length: lengthBeats, bufferId }
+        dispatch({ type: "ADD_REGION", trackId: fallbackTrack.id, region })
+        if (!fallbackTrack.name) {
+          dispatch({ type: "SET_TRACK_NAME", id: fallbackTrack.id, name: "Vocal take" })
+        }
+        setUiState((prev) => ({
+          ...prev,
+          assetsVersion: prev.assetsVersion + 1,
+          selectedRegionId: region.id,
+          regionNameActive: false,
+        }))
+      } catch (error) {
+        console.log("[v0] Could not store recorded take:", error)
+        showNotice("Could not store the recorded take.")
+      }
+    })()
+  }, [getAudio, pauseTransport, showNotice])
+
+  finishRecordingRef.current = finishRecording
+
   const toggleRecord = useCallback(() => {
     if (recordingRef.current) {
-      recordingRef.current = false
-      pauseTransport()
+      finishRecording()
       return
     }
     recordingRef.current = true
+    recordingStartBeatRef.current = playheadRef.current
     if (!playingRef.current) startTransport(playheadRef.current)
     setUiState((prev) => ({ ...prev, recording: true }))
-  }, [pauseTransport, startTransport])
+    void getEngine()
+      .startRecording()
+      .catch((error: unknown) => {
+        console.log("[v0] AutoPitch recording failed to start:", error)
+        if (recordingRef.current) {
+          recordingRef.current = false
+          pauseTransport()
+          showNotice(error instanceof Error ? error.message : "Could not start recording.")
+        }
+      })
+  }, [finishRecording, getEngine, pauseTransport, showNotice, startTransport])
 
   const undo = useCallback(() => {
     dispatch({ type: "UNDO" })
@@ -540,6 +633,34 @@ export function Studio({
     }
   }, [doc.masterVolumeDb, doc.tracks])
 
+  const selectedTrack = useMemo(
+    () => doc.tracks.find((track) => track.id === doc.selectedTrackId) ?? doc.tracks[0],
+    [doc.tracks, doc.selectedTrackId],
+  )
+
+  // Keep AutoPitch settings, project key and the selected track in sync with the engine.
+  useEffect(() => {
+    const engine = engineRef.current
+    if (!engine) return
+    engine.setSelectedTrack(selectedTrack?.id ?? null)
+    for (const track of doc.tracks) {
+      engine.updateTrackSettings(
+        track.id,
+        buildProcessorSettings(track.autopitch, doc.keyRoot, doc.scale),
+      )
+    }
+    if (selectedTrack) {
+      engine.setLiveSettings(buildProcessorSettings(selectedTrack.autopitch, doc.keyRoot, doc.scale))
+      engine.setLiveEnabled(selectedTrack.autopitch.enabled, false)
+    } else {
+      engine.setLiveEnabled(false, false)
+    }
+  }, [doc.tracks, doc.keyRoot, doc.scale, selectedTrack])
+
+  useEffect(() => {
+    engineRef.current?.setMonitoring(ui.monitoring)
+  }, [ui.monitoring])
+
   useEffect(() => {
     document.title = `${doc.name} - Studio`
   }, [doc.name])
@@ -552,6 +673,23 @@ export function Studio({
       if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
       audioRef.current?.dispose()
       audioRef.current = null
+    }
+  }, [])
+
+  // Dispose the AutoPitch engine when the studio unmounts. Teardown is deferred
+  // a tick so React StrictMode's simulated unmount/remount keeps the same engine
+  // instance (the settings sync effect depends on it).
+  useEffect(() => {
+    if (engineDisposeTimerRef.current !== null) {
+      window.clearTimeout(engineDisposeTimerRef.current)
+      engineDisposeTimerRef.current = null
+    }
+    return () => {
+      engineDisposeTimerRef.current = window.setTimeout(() => {
+        engineDisposeTimerRef.current = null
+        engineRef.current?.dispose()
+        engineRef.current = null
+      }, 0)
     }
   }, [])
 
@@ -730,6 +868,7 @@ export function Studio({
 
   const serialized = useMemo(() => JSON.stringify(doc), [doc])
   const dirty = serialized !== savedJson
+  const engine = useMemo(() => getEngine(), [getEngine])
 
   const handleFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -755,8 +894,9 @@ export function Studio({
       playheadElRef,
       timeDisplayElRef,
       getAudio,
+      engine,
     }),
-    [state, doc, dispatch, ui, updateUi, actions, dirty, savedLabel, notice, showNotice, getAudio],
+    [state, doc, dispatch, ui, updateUi, actions, dirty, savedLabel, notice, showNotice, getAudio, engine],
   )
 
   return (

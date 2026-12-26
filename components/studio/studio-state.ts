@@ -1,4 +1,12 @@
-export type ScaleName = "Major" | "Minor"
+import {
+  DEFAULT_AUTOPITCH_SETTINGS,
+  normalizeAutoPitchSettings,
+  type AutoPitchScaleName,
+  type AutoPitchSettings,
+} from "@/src/audio/autopitch/types"
+import { isAutoPitchScale, pitchClassesFor } from "@/src/audio/autopitch/scaleUtils"
+
+export type ScaleName = AutoPitchScaleName
 
 export interface Region {
   id: string
@@ -22,6 +30,8 @@ export interface Track {
   reverb: number
   collapsed: boolean
   regions: Region[]
+  /** Per-track AutoPitch insert settings (saved with the project). */
+  autopitch: AutoPitchSettings
 }
 
 export interface StudioDoc {
@@ -82,13 +92,20 @@ export const BLACK_KEYS: { top: string; bottom: string; pitch: number; slot: num
   { top: "A♯", bottom: "B♭", pitch: 10, slot: 5 },
 ]
 
+export const SCALE_ABBR: Record<ScaleName, string> = {
+  Chromatic: "chrom",
+  Major: "maj",
+  Minor: "min",
+  "Harmonic Minor": "harm min",
+  Pentatonic: "pent",
+}
+
 export function scalePitches(root: number, scale: ScaleName): Set<number> {
-  const steps = scale === "Major" ? MAJOR_STEPS : MINOR_STEPS
-  return new Set(steps.map((step) => (root + step) % 12))
+  return new Set(pitchClassesFor(root, isAutoPitchScale(scale) ? scale : "Major"))
 }
 
 export function keyLabel(root: number, scale: ScaleName): string {
-  return `${KEY_NAMES[root]} ${scale === "Major" ? "maj" : "min"}`
+  return `${KEY_NAMES[root]} ${SCALE_ABBR[scale] ?? "maj"}`
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -179,13 +196,36 @@ export function createInitialDoc(): StudioDoc {
         reverb: 0,
         collapsed: false,
         regions: [],
+        autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
       },
     ],
   }
 }
 
+/** Fills in AutoPitch defaults for projects saved before the effect existed. */
+export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
+  const scale: ScaleName = isAutoPitchScale(doc.scale)
+    ? doc.scale
+    : doc.scale === "Minor"
+      ? "Minor"
+      : "Major"
+  return {
+    ...doc,
+    scale,
+    tracks: doc.tracks.map((track) => ({
+      ...track,
+      autopitch: normalizeAutoPitchSettings((track as { autopitch?: unknown }).autopitch),
+    })),
+  }
+}
+
 export function createInitialState(doc?: StudioDoc): StudioState {
-  return { doc: doc ?? createInitialDoc(), past: [], future: [], lastMergeKey: null }
+  return {
+    doc: doc ? normalizeStudioDoc(doc) : createInitialDoc(),
+    past: [],
+    future: [],
+    lastMergeKey: null,
+  }
 }
 
 export type StudioAction =
@@ -201,6 +241,12 @@ export type StudioAction =
   | { type: "SET_TRACK_VOLUME"; id: string; db: number; mergeKey?: string }
   | { type: "SET_TRACK_PAN"; id: string; pan: number; mergeKey?: string }
   | { type: "SET_TRACK_REVERB"; id: string; reverb: number; mergeKey?: string }
+  | {
+      type: "SET_TRACK_AUTOPITCH"
+      id: string
+      patch: Partial<AutoPitchSettings>
+      mergeKey?: string
+    }
   | { type: "TOGGLE_COLLAPSE"; id: string }
   | { type: "ADD_REGION"; trackId: string; region: Region }
   | { type: "MOVE_REGION"; trackId: string; regionId: string; start: number; mergeKey?: string }
@@ -273,6 +319,7 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
         reverb: 0,
         collapsed: false,
         regions: [],
+        autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
       }
       return { ...doc, tracks: [...doc.tracks, track], selectedTrackId: action.id }
     }
@@ -320,6 +367,13 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return updateTrack(doc, action.id, (track) =>
         track.reverb === action.reverb ? track : { ...track, reverb: action.reverb },
       )
+    case "SET_TRACK_AUTOPITCH":
+      return updateTrack(doc, action.id, (track) => {
+        const next = normalizeAutoPitchSettings({ ...track.autopitch, ...action.patch })
+        return JSON.stringify(next) === JSON.stringify(track.autopitch)
+          ? track
+          : { ...track, autopitch: next }
+      })
     case "TOGGLE_COLLAPSE":
       return updateTrack(doc, action.id, (track) => ({ ...track, collapsed: !track.collapsed }))
     case "ADD_REGION":
