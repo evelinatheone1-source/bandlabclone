@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
   if (!profile) return { title: "Artist not found" }
   return {
     title: `${profile.display_name} (@${profile.username})`,
-    description: profile.bio ?? `Listen to ${profile.display_name} on SoufLee & BandLab.`,
+    description: profile.bio ?? `Listen to ${profile.display_name} on BandLab.`,
   }
 }
 

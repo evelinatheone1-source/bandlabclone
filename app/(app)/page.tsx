@@ -39,13 +39,10 @@ export default async function HomePage() {
       <section className="rounded-3xl bg-panel px-6 py-7 sm:px-8 sm:py-9" aria-labelledby="home-heading">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
-            <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-fg-3">SoufLee &amp; BandLab</p>
-            <h1 id="home-heading" className="mt-2 text-balance text-[28px] font-semibold leading-9 tracking-[-0.02em] text-fg sm:text-[34px] sm:leading-10">
-              Welcome back, {profile.display_name}
+            <h1 id="home-heading" className="text-balance text-[28px] font-semibold leading-9 tracking-[-0.02em] text-fg sm:text-[34px] sm:leading-10">
+              {profile.display_name}
             </h1>
-            <p className="mt-2 max-w-[460px] text-pretty text-[14px] leading-6 text-fg-2">
-              Record and mix in Studio, publish your tracks and stay in touch with the artists you follow.
-            </p>
+            <p className="mt-1 text-[13px] leading-5 text-fg-2">@{profile.username}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -171,7 +168,7 @@ export default async function HomePage() {
               </ul>
             ) : (
               <p className="text-[13px] leading-5 text-fg-2">
-                You already follow everyone on SoufLee. New artists will show up here as they join.
+                You already follow every artist. New artists will show up here as they join.
               </p>
             )}
           </Card>

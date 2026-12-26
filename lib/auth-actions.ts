@@ -2,11 +2,13 @@
 
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
+import { createClient as createAdminClient } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import { USERNAME_PATTERN } from "@/lib/types"
 
 export interface AuthState {
   error?: string
+  username?: string
 }
 
 export interface SignUpState {
@@ -18,12 +20,33 @@ function safeNext(value: string): string {
   return value
 }
 
+async function emailForUsername(username: string): Promise<string | null> {
+  const supabase = await createClient()
+  const { data: profile } = await supabase.from("profiles").select("id").eq("username", username).maybeSingle()
+  if (!profile) return null
+
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!serviceKey) return null
+
+  const admin = createAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const { data, error } = await admin.auth.admin.getUserById(profile.id)
+  if (error || !data.user?.email) return null
+  return data.user.email
+}
+
 export async function signIn(_prev: AuthState, formData: FormData): Promise<AuthState> {
-  const email = String(formData.get("email") ?? "").trim().toLowerCase()
+  const identifier = String(formData.get("username") ?? "").trim()
   const password = String(formData.get("password") ?? "")
   const next = safeNext(String(formData.get("next") ?? "/"))
 
-  if (!email || !password) return { error: "Enter your email and password." }
+  if (!identifier || !password) {
+    return { error: "Enter your username or email and your password.", username: identifier }
+  }
+
+  const email = identifier.includes("@") ? identifier.toLowerCase() : await emailForUsername(identifier.toLowerCase())
+  if (!email) return { error: "Invalid username or password.", username: identifier }
 
   const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -31,12 +54,15 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
   if (error) {
     console.log("[v0] signIn failed:", error.code, error.status, error.message)
     if (error.code === "email_not_confirmed") {
-      return { error: "Confirm your email address using the link we sent you, then sign in." }
+      return {
+        error: "Confirm your email address using the link we sent you, then log in.",
+        username: identifier,
+      }
     }
     if (error.status === 429) {
-      return { error: "Too many attempts. Wait a moment and try again." }
+      return { error: "Too many attempts. Wait a moment and try again.", username: identifier }
     }
-    return { error: "Invalid email or password." }
+    return { error: "Invalid username or password.", username: identifier }
   }
 
   redirect(next)

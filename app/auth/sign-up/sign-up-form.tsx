@@ -18,9 +18,8 @@ export function SignUpForm() {
   return (
     <section className="rounded-2xl border border-line bg-ink p-6 shadow-sm sm:p-7" aria-labelledby="signup-heading">
       <h1 id="signup-heading" className="text-[22px] font-semibold leading-7 tracking-[-0.01em] text-fg">
-        Create your account
+        Sign up
       </h1>
-      <p className="mt-1 text-[13px] leading-5 text-fg-2">Upload tracks, follow artists and share in the feed.</p>
 
       <form action={formAction} className="mt-5 flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
@@ -116,7 +115,7 @@ export function SignUpForm() {
       <p className="mt-5 text-center text-[13px] text-fg-2">
         Already have an account?{" "}
         <Link href="/auth/login" className="font-semibold text-fg underline-offset-2 hover:underline">
-          Sign in
+          Log in
         </Link>
       </p>
     </section>

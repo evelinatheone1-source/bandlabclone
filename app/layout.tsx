@@ -11,12 +11,12 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "SoufLee & BandLab — Create, listen and share music",
-    template: "%s · SoufLee & BandLab",
+    default: "BandLab",
+    template: "%s · BandLab",
   },
   description:
-    "SoufLee & BandLab is the studio and community where artists upload tracks, release music in the browser and connect with listeners.",
-  applicationName: "SoufLee & BandLab",
+    "The cloud platform where musicians and fans create music, collaborate and engage with each other across the globe.",
+  applicationName: "BandLab",
   generator: "v0.app",
 }
 

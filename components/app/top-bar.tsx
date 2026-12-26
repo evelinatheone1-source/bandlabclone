@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type SVGProps } from "reac
 import { cn } from "@/lib/utils"
 import { signOut } from "@/lib/auth-actions"
 import type { Profile } from "@/lib/types"
-import { SoufleeWordmark } from "@/components/brand/souflee-wordmark"
+import { BandLabWordmark } from "@/components/brand/bandlab-wordmark"
 import {
   IconBell,
   IconEdit,
@@ -50,7 +50,7 @@ function SearchForm({ autoFocus, onSubmitted }: { autoFocus?: boolean; onSubmitt
   return (
     <form role="search" onSubmit={submit} className="relative w-full">
       <label htmlFor={id} className="sr-only">
-        Search SoufLee &amp; BandLab
+        Search BandLab
       </label>
       <input
         id={id}
@@ -158,8 +158,8 @@ export function TopBar({ profile, unread }: { profile: Profile; unread: number }
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-ink/95 backdrop-blur supports-[backdrop-filter]:bg-ink/90">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-1.5 px-3 sm:gap-2 sm:px-5">
-        <Link href="/" aria-label="SoufLee & BandLab home" className="mr-1 flex shrink-0 items-center text-fg">
-          <SoufleeWordmark size="md" label="SoufLee & BandLab home" />
+        <Link href="/" aria-label="BandLab home" className="mr-1 flex shrink-0 items-center text-fg">
+          <BandLabWordmark />
         </Link>
 
         <div className="hidden w-[260px] shrink-0 xl:block">
