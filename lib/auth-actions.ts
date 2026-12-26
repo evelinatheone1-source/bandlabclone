@@ -85,25 +85,33 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
     return { error: "Enter your username or email and your password.", username: identifier }
   }
 
-  const email = identifier.includes("@") ? identifier.toLowerCase() : await emailForUsername(identifier.toLowerCase())
-  if (!email) return { error: "Invalid username or password.", username: identifier }
+  try {
+    const email = identifier.includes("@") ? identifier.toLowerCase() : await emailForUsername(identifier.toLowerCase())
+    if (!email) return { error: "Invalid username or password.", username: identifier }
 
-  const supabase = await createClient()
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
+    const supabase = await createClient()
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
 
-  if (error) {
-    if (error.code === "email_not_confirmed") {
-      return {
-        error: "Confirm your email address using the link we sent you, then log in.",
-        username: identifier,
+    if (error) {
+      if (error.code === "email_not_confirmed") {
+        return {
+          error: "Confirm your email address using the link we sent you, then log in.",
+          username: identifier,
+        }
       }
+      if (error.status === 429) {
+        return { error: "Too many attempts. Wait a moment and try again.", username: identifier }
+      }
+      return { error: "Invalid username or password.", username: identifier }
     }
-    if (error.status === 429) {
-      return { error: "Too many attempts. Wait a moment and try again.", username: identifier }
-    }
-    return { error: "Invalid username or password.", username: identifier }
+  } catch (error) {
+    // Anything thrown here (network, Supabase outage, missing config) becomes a message
+    // instead of an unhandled action error that crashes the login page.
+    console.log("[v0] signIn failed:", error instanceof Error ? error.message : error)
+    return { error: "We couldn't sign you in right now. Check your connection and try again.", username: identifier }
   }
 
+  // Called outside the try block so Next's redirect signal is never swallowed.
   redirect(next)
 }
 

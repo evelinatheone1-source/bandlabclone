@@ -13,8 +13,9 @@ export async function createClient() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      // Secure cookies in production; not in dev, so localhost still works.
-      cookieOptions: { secure: process.env.NODE_ENV === "production" },
+      // The v0 preview embeds the app in a cross-site iframe, so the session cookie has to be
+      // SameSite=None; Secure to be stored and sent there. Browsers also accept it on localhost.
+      cookieOptions: { path: "/", sameSite: "none", secure: true },
       cookies: {
         getAll() {
           return cookieStore.getAll()

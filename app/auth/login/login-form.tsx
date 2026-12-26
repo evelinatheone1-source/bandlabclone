@@ -33,6 +33,15 @@ function EyeOffIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+function SpinnerIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2.5" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 export function LoginForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(signIn, INITIAL)
   const [showPassword, setShowPassword] = useState(false)
@@ -130,9 +139,15 @@ export function LoginForm({ next }: { next: string }) {
           <button
             type="submit"
             disabled={pending}
+            aria-busy={pending}
             className="ds-button ds-button-color-primary ds-button-size-medium ds-button-full-width"
           >
-            <span className="ds-button-text">{pending ? "Logging in…" : "Log in"}</span>
+            {pending ? (
+              <span className="ds-button-loading-icon" aria-hidden="true">
+                <SpinnerIcon />
+              </span>
+            ) : null}
+            <span className={pending ? "sr-only" : "ds-button-text"}>{pending ? "Logging in…" : "Log in"}</span>
           </button>
         </div>
       </form>
