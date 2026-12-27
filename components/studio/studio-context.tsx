@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, type Dispatch, type RefObject } from "react"
-import type { StudioAction, StudioDoc, StudioState } from "./studio-state"
+import type { StudioAction, StudioDoc, StudioState, Track } from "./studio-state"
 import type { StudioAudio } from "./studio-audio"
 import type { AutoPitchEngine } from "@/src/audio/autopitch/AutoPitchEngine"
 
@@ -41,7 +41,7 @@ export interface StudioActions {
   save: (publish?: boolean) => void
   openFilePicker: () => void
   importFiles: (files: File[], beat?: number) => Promise<void>
-  addTrack: () => void
+  addTrack: (options?: { name?: string; kind?: Track["kind"] }) => void
   duplicateTrack: (id: string) => void
   deleteTrack: (id: string) => void
   selectTrack: (id: string) => void
@@ -68,7 +68,9 @@ export interface StudioContextValue {
   notice: string | null
   showNotice: (message: string | null) => void
   playheadElRef: RefObject<HTMLDivElement | null>
+  mobilePlayheadElRef: RefObject<HTMLDivElement | null>
   timeDisplayElRef: RefObject<HTMLSpanElement | null>
+  mobileTimeDisplayElRef: RefObject<HTMLSpanElement | null>
   getAudio: () => StudioAudio
   engine: AutoPitchEngine
 }

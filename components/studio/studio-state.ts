@@ -191,7 +191,7 @@ export function createInitialDoc(): StudioDoc {
       {
         id: "track-1",
         name: "",
-        kind: "audio",
+        kind: "voice",
         muted: false,
         solo: false,
         volumeDb: 0,
@@ -237,7 +237,7 @@ export type StudioAction =
   | { type: "SELECT_TRACK"; id: string }
   | { type: "SET_PLAYHEAD"; beats: number }
   | { type: "END_MERGE" }
-  | { type: "ADD_TRACK"; id: string }
+  | { type: "ADD_TRACK"; id: string; name?: string; kind?: Track["kind"] }
   | { type: "DELETE_TRACK"; id: string }
   | { type: "DUPLICATE_TRACK"; id: string; newId: string; regionIds: string[] }
   | { type: "SET_TRACK_NAME"; id: string; name: string }
@@ -316,8 +316,8 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
     case "ADD_TRACK": {
       const track: Track = {
         id: action.id,
-        name: "",
-        kind: "audio",
+        name: action.name ?? "",
+        kind: action.kind ?? "audio",
         muted: false,
         solo: false,
         volumeDb: 0,

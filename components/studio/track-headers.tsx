@@ -184,7 +184,7 @@ export function TrackHeaderColumn() {
         <button
           type="button"
           title="Add Track (Shift + T)"
-          onClick={actions.addTrack}
+          onClick={() => actions.addTrack()}
           className="flex h-8 items-center gap-1 rounded-full bg-elev-2 pl-2 pr-3 text-[14px] font-medium text-fg transition-colors hover:bg-elev-3"
         >
           <IconPlus size={20} />

@@ -39,6 +39,7 @@ import { StudioFooter } from "./footer"
 import { SidePanel } from "./side-panel"
 import { ShortcutsFlyout } from "./shortcuts-flyout"
 import { LottiePlayer } from "./lottie-player"
+import { MobileStudio } from "./mobile-studio"
 
 const INITIAL_UI: UiState = {
   playing: false,
@@ -139,7 +140,9 @@ export function Studio({
   }, [getAudio, showNotice])
 
   const playheadElRef = useRef<HTMLDivElement | null>(null)
+  const mobilePlayheadElRef = useRef<HTMLDivElement | null>(null)
   const timeDisplayElRef = useRef<HTMLSpanElement | null>(null)
+  const mobileTimeDisplayElRef = useRef<HTMLSpanElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const playheadRef = useRef(doc.playhead)
@@ -158,14 +161,13 @@ export function Studio({
   const paint = useCallback(() => {
     const current = docRef.current
     const beats = playheadRef.current
-    const el = playheadElRef.current
-    if (el) el.style.transform = `translate3d(${beats * current.pxPerBeat}px, 0, 0)`
-    const span = timeDisplayElRef.current
-    if (span) {
-      const seconds = (beats * 60) / current.bpm
-      span.textContent =
-        uiRef.current.timeMode === "time" ? formatTime(seconds) : formatBarsBeats(beats)
-    }
+    const transform = `translate3d(${beats * current.pxPerBeat}px, 0, 0)`
+    if (playheadElRef.current) playheadElRef.current.style.transform = transform
+    if (mobilePlayheadElRef.current) mobilePlayheadElRef.current.style.transform = transform
+    const seconds = (beats * 60) / current.bpm
+    const text = uiRef.current.timeMode === "time" ? formatTime(seconds) : formatBarsBeats(beats)
+    if (timeDisplayElRef.current) timeDisplayElRef.current.textContent = text
+    if (mobileTimeDisplayElRef.current) mobileTimeDisplayElRef.current.textContent = text
   }, [])
 
   const anchorAudio = useCallback(
@@ -494,11 +496,9 @@ export function Studio({
     [getAudio],
   )
 
-  const addTrack = useCallback(() => {
+  const addTrack = useCallback((options?: { name?: string; kind?: Track["kind"] }) => {
     const id = nextId("track")
-    const index = docRef.current.tracks.length + 1
-    void index
-    dispatch({ type: "ADD_TRACK", id })
+    dispatch({ type: "ADD_TRACK", id, ...options })
   }, [])
 
   const duplicateTrack = useCallback((id: string) => {
@@ -905,20 +905,22 @@ export function Studio({
       notice,
       showNotice,
       playheadElRef,
+      mobilePlayheadElRef,
       timeDisplayElRef,
+      mobileTimeDisplayElRef,
       getAudio,
       engine,
     }),
-    [state, doc, dispatch, ui, updateUi, actions, dirty, savedLabel, notice, showNotice, getAudio, engine],
+    [state, doc, dispatch, ui, updateUi, actions, dirty, savedLabel, notice, showNotice, playheadElRef, mobilePlayheadElRef, timeDisplayElRef, mobileTimeDisplayElRef, getAudio, engine],
   )
 
   return (
     <StudioContext.Provider value={value}>
-      <div className="relative isolate h-dvh w-full overflow-x-auto overflow-y-hidden bg-ink [color-scheme:dark]">
-        <div className="christmas-scene studio-scene" aria-hidden="true">
+      <div className="relative isolate h-dvh w-full overflow-hidden bg-ink [color-scheme:dark] md:overflow-x-auto md:overflow-y-hidden">
+        <div className="christmas-scene studio-scene hidden md:block" aria-hidden="true">
           <Snowfall />
         </div>
-        <div className="relative z-10 flex h-full min-w-[1180px] flex-col overflow-hidden">
+        <div className="relative z-10 hidden h-full min-w-[1180px] flex-col overflow-hidden md:flex">
           <StudioHeader />
           <div className="relative flex min-h-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -949,6 +951,9 @@ export function Studio({
             className="hidden"
             onChange={handleFileChange}
           />
+        </div>
+        <div className="relative z-10 h-full w-full md:hidden">
+          <MobileStudio />
         </div>
         {celebration > 0 ? (
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
