@@ -1,4 +1,5 @@
 import type { StudioDoc, Track } from "./studio-state"
+import { metronomeSampleUrl, type MetronomeSoundId } from "@/lib/bandlab-official"
 
 /** A real-time insert effect created for a single track's playback. */
 export interface TrackInsertHandle {
@@ -67,6 +68,8 @@ export class StudioAudio {
   private extraNodes: AudioNode[] = []
   private insertFactory: TrackInsertFactory | null = null
   private playToken = 0
+  private metronomeBuffers = new Map<string, AudioBuffer>()
+  private metronomePending = new Map<string, Promise<void>>()
 
   get context(): AudioContext | null {
     return this.ctx
@@ -271,9 +274,44 @@ export class StudioAudio {
     })
   }
 
-  click(accent: boolean) {
+  /** Decodes and caches the official BandLab Mix Editor click clips for a metronome sound. */
+  prepareMetronome(sound: MetronomeSoundId): Promise<void> {
+    const ctx = this.ensureContext()
+    const tasks = [true, false].map((accented) => {
+      const url = metronomeSampleUrl(sound, accented)
+      if (this.metronomeBuffers.has(url)) return Promise.resolve()
+      const pending = this.metronomePending.get(url)
+      if (pending) return pending
+      const task = (async () => {
+        try {
+          const response = await fetch(url)
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+          this.metronomeBuffers.set(url, buffer)
+        } catch (error) {
+          console.log("[v0] Could not load metronome sound:", url, error)
+        } finally {
+          this.metronomePending.delete(url)
+        }
+      })()
+      this.metronomePending.set(url, task)
+      return task
+    })
+    return Promise.all(tasks).then(() => undefined)
+  }
+
+  click(accent: boolean, sound: MetronomeSoundId = "sineburst") {
     const ctx = this.ensureContext()
     const now = ctx.currentTime
+    const sample = this.metronomeBuffers.get(metronomeSampleUrl(sound, accent))
+    if (sample) {
+      const source = ctx.createBufferSource()
+      source.buffer = sample
+      source.connect(ctx.destination)
+      source.start(now)
+      return
+    }
+    // Synth fallback while the official click clips are still decoding.
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = "triangle"
@@ -293,6 +331,8 @@ export class StudioAudio {
     this.ctx = null
     this.master = null
     this.assets.clear()
+    this.metronomeBuffers.clear()
+    this.metronomePending.clear()
   }
 }
 

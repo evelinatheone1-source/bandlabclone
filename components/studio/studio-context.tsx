@@ -40,7 +40,7 @@ export interface StudioActions {
   toggleRecord: () => void
   save: (publish?: boolean) => void
   openFilePicker: () => void
-  importFiles: (files: File[], beat?: number) => void
+  importFiles: (files: File[], beat?: number) => Promise<void>
   addTrack: () => void
   duplicateTrack: (id: string) => void
   deleteTrack: (id: string) => void

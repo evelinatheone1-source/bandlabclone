@@ -12,6 +12,7 @@ import {
 } from "react"
 import { Snowfall } from "@/components/christmas/christmas-scene"
 import { publishStudioTrack, saveStudioProject } from "@/lib/actions"
+import { CONFETTI_ANIMATION } from "@/lib/bandlab-official"
 import { createClient } from "@/lib/supabase/client"
 import { StudioContext, type StudioActions, type StudioContextValue, type UiState } from "./studio-context"
 import {
@@ -37,6 +38,7 @@ import { BottomPanel } from "./bottom-panel"
 import { StudioFooter } from "./footer"
 import { SidePanel } from "./side-panel"
 import { ShortcutsFlyout } from "./shortcuts-flyout"
+import { LottiePlayer } from "./lottie-player"
 
 const INITIAL_UI: UiState = {
   playing: false,
@@ -94,6 +96,7 @@ export function Studio({
   const [savedLabel, setSavedLabel] = useState(initialSavedLabel)
   const [notice, setNotice] = useState<string | null>(null)
   const noticeTimerRef = useRef<number | null>(null)
+  const [celebration, setCelebration] = useState(0)
 
   const showNotice = useCallback((message: string | null) => {
     setNotice(message)
@@ -219,7 +222,10 @@ export function Studio({
 
     if (current.metronome) {
       while (nextClickRef.current <= beats + 1e-4) {
-        getAudio().click(Math.round(nextClickRef.current) % BEATS_PER_BAR === 0)
+        getAudio().click(
+          Math.round(nextClickRef.current) % BEATS_PER_BAR === 0,
+          current.metronomeSound,
+        )
         nextClickRef.current += 1
       }
     } else {
@@ -398,6 +404,7 @@ export function Studio({
               return
             }
             showNotice(`Published "${currentDoc.name}" to your Library.`)
+            setCelebration((count) => count + 1)
             router.refresh()
           }
 
@@ -621,6 +628,12 @@ export function Studio({
   useEffect(() => {
     if (playingRef.current) anchorAudio(playheadRef.current)
   }, [doc.bpm, anchorAudio])
+
+  // Decode the official BandLab metronome clicks as soon as the metronome is enabled.
+  useEffect(() => {
+    if (!doc.metronome) return
+    void getAudio().prepareMetronome(doc.metronomeSound)
+  }, [doc.metronome, doc.metronomeSound, getAudio])
 
   // Live mix changes while playing.
   useEffect(() => {
@@ -937,6 +950,18 @@ export function Studio({
             onChange={handleFileChange}
           />
         </div>
+        {celebration > 0 ? (
+          <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
+            <LottiePlayer
+              key={celebration}
+              src={CONFETTI_ANIMATION}
+              loop={false}
+              fit="slice"
+              className="size-full"
+              onComplete={() => setCelebration(0)}
+            />
+          </div>
+        ) : null}
       </div>
     </StudioContext.Provider>
   )

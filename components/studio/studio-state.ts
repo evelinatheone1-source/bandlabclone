@@ -5,6 +5,7 @@ import {
   type AutoPitchSettings,
 } from "@/src/audio/autopitch/types"
 import { isAutoPitchScale, pitchClassesFor } from "@/src/audio/autopitch/scaleUtils"
+import { isMetronomeSound, type MetronomeSoundId } from "@/lib/bandlab-official"
 
 export type ScaleName = AutoPitchScaleName
 
@@ -43,6 +44,7 @@ export interface StudioDoc {
   pxPerBeat: number
   snap: boolean
   metronome: boolean
+  metronomeSound: MetronomeSoundId
   cycle: boolean
   cycleStart: number
   cycleEnd: number
@@ -178,6 +180,7 @@ export function createInitialDoc(): StudioDoc {
     pxPerBeat: BASE_PX_PER_BEAT,
     snap: true,
     metronome: false,
+    metronomeSound: "sineburst",
     cycle: false,
     cycleStart: 0,
     cycleEnd: BEATS_PER_BAR,
@@ -209,9 +212,11 @@ export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
     : doc.scale === "Minor"
       ? "Minor"
       : "Major"
+  const storedMetronomeSound: unknown = (doc as { metronomeSound?: unknown }).metronomeSound
   return {
     ...doc,
     scale,
+    metronomeSound: isMetronomeSound(storedMetronomeSound) ? storedMetronomeSound : "sineburst",
     tracks: doc.tracks.map((track) => ({
       ...track,
       autopitch: normalizeAutoPitchSettings((track as { autopitch?: unknown }).autopitch),
@@ -267,6 +272,7 @@ export type StudioAction =
   | { type: "ZOOM"; dir: 1 | -1 | 0 }
   | { type: "TOGGLE_SNAP" }
   | { type: "TOGGLE_METRONOME" }
+  | { type: "SET_METRONOME_SOUND"; sound: MetronomeSoundId }
   | { type: "TOGGLE_CYCLE" }
   | { type: "SET_CYCLE"; start: number; end: number; mergeKey?: string }
   | { type: "UNDO" }
@@ -415,6 +421,8 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return { ...doc, snap: !doc.snap }
     case "TOGGLE_METRONOME":
       return { ...doc, metronome: !doc.metronome }
+    case "SET_METRONOME_SOUND":
+      return doc.metronomeSound === action.sound ? doc : { ...doc, metronomeSound: action.sound }
     case "TOGGLE_CYCLE":
       return { ...doc, cycle: !doc.cycle }
     case "SET_CYCLE": {

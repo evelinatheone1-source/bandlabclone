@@ -1,0 +1,39 @@
+{
+  "source": "Official BandLab iOS app bundles uploaded by the user (5 archives)",
+  "imported": [
+    {
+      "path": "metronome/*.m4a",
+      "what": "BandLab Mix Editor metronome click sounds (clave, hat, rim, sine burst - accented and unaccented). Original AAC clips plus PCM WAV decodes used by Web Audio.",
+      "from": "MixEditor.framework/metronome_sounds_v1.zip"
+    },
+    {
+      "path": "mastering/*.json",
+      "what": "BandLab Mastering preset Lottie icons (Universal, Bass Boost, Cinematic, Clarity, Natural, Punch, Spatial, Tape)",
+      "from": "Mastering.framework/*Mastering.json, cdMaster.json"
+    },
+    {
+      "path": "lottie/confetti.json",
+      "what": "BandLab Mix Editor confetti Lottie animation",
+      "from": "MixEditor.framework/confetti.json"
+    },
+    {
+      "path": "sounds/catalog.json",
+      "what": "BandLab Sounds catalog parsed from the app's API fixtures: 20 loops, 11 one-shots, 6 sample packs (cover art, m4a preview audio, WAV originals, BPM/key and waveforms)",
+      "from": "SocialShared.framework/soundLibrary*.json"
+    },
+    {
+      "path": "tutorials/*.mp4",
+      "what": "BandLab Mix Editor tutorial videos (Voice Enhancer settings, Similar Sounds)",
+      "from": "MixEditor.framework/*.mp4"
+    }
+  ],
+  "notImported": {
+    "reason": "Compiled iOS (Mach-O arm64) framework binaries, FairPlay DRM metadata (SC_Info), nib archives, compiled Core Data models and iOS-only onboarding screenshots cannot run in a browser and would bloat every deployment (~200 MB, 1,300 files).",
+    "examples": [
+      "BLAudioEngine.framework",
+      "MixEditor.framework/MixEditor",
+      "TextStyles.framework/BandLabSans-*.otf",
+      "me_ftue_*.png"
+    ]
+  }
+}

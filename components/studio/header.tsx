@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { cn } from "@/lib/utils"
+import { METRONOME_SOUNDS, type MetronomeSoundId } from "@/lib/bandlab-official"
 import {
   BandLabLogo,
   IconBell,
@@ -218,6 +219,81 @@ function BpmField() {
   )
 }
 
+function MetronomeMenu() {
+  const { doc, dispatch, getAudio } = useStudio()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.stopPropagation()
+      setOpen(false)
+    }
+    window.addEventListener("pointerdown", onPointerDown)
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown)
+      window.removeEventListener("keydown", onKeyDown, true)
+    }
+  }, [open])
+
+  const choose = (sound: MetronomeSoundId) => {
+    dispatch({ type: "SET_METRONOME_SOUND", sound })
+    setOpen(false)
+    const audio = getAudio()
+    void audio.prepareMetronome(sound).then(() => audio.click(true, sound))
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        title="Metronome Settings"
+        aria-label="Metronome Settings"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className={cn(PILL_BUTTON, "w-[25px] rounded-none px-0", open && "bg-elev-3")}
+      >
+        <IconChevronDown size={16} className={cn("transition-transform", open && "rotate-180")} />
+      </button>
+      {open ? (
+        <div
+          role="menu"
+          aria-label="Metronome sound"
+          className="absolute left-0 top-[44px] z-[75] w-[212px] rounded-xl border border-line bg-panel p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
+        >
+          <span className="block px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-fg-3">Click sound</span>
+          {METRONOME_SOUNDS.map((sound) => {
+            const selected = doc.metronomeSound === sound.id
+            return (
+              <button
+                key={sound.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                onClick={() => choose(sound.id)}
+                className={cn(
+                  "flex h-9 w-full items-center justify-between rounded-lg px-2.5 text-left text-[14px] transition-colors",
+                  selected ? "bg-elev-2 text-fg" : "text-fg-2 hover:bg-elev hover:text-fg",
+                )}
+              >
+                {sound.label}
+                {selected ? <span aria-hidden="true" className="size-2 rounded-full bg-blue" /> : null}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function StudioHeader() {
   const { state, doc, dispatch, ui, updateUi, actions, dirty, savedLabel, timeDisplayElRef } = useStudio()
 
@@ -350,14 +426,7 @@ export function StudioHeader() {
             >
               <IconMetronome size={20} />
             </button>
-            <button
-              type="button"
-              title="Metronome Settings"
-              aria-label="Metronome Settings"
-              className={cn(PILL_BUTTON, "w-[25px] rounded-none px-0")}
-            >
-              <IconChevronDown size={16} />
-            </button>
+            <MetronomeMenu />
             <BpmField />
             <div
               className="flex h-10 w-[66px] items-center justify-center gap-1.5 rounded-r-full bg-elev-2 text-[16px] text-fg"
