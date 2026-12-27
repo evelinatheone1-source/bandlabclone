@@ -40,6 +40,7 @@ import { SidePanel } from "./side-panel"
 import { ShortcutsFlyout } from "./shortcuts-flyout"
 import { LottiePlayer } from "./lottie-player"
 import { MobileStudio } from "./mobile-studio"
+import "./bandlab-official.css"
 
 const INITIAL_UI: UiState = {
   playing: false,
@@ -916,11 +917,14 @@ export function Studio({
 
   return (
     <StudioContext.Provider value={value}>
-      <div className="relative isolate h-dvh w-full overflow-hidden bg-ink [color-scheme:dark] md:overflow-x-auto md:overflow-y-hidden">
+      <div
+        className="bl-official relative isolate h-dvh w-full overflow-hidden bg-ink [color-scheme:dark] md:overflow-x-auto md:overflow-y-hidden"
+        data-theme="dark"
+      >
         <div className="christmas-scene studio-scene hidden md:block" aria-hidden="true">
           <Snowfall />
         </div>
-        <div className="relative z-10 hidden h-full min-w-[1180px] flex-col overflow-hidden md:flex">
+        <div className="mix-editor-content relative z-10 hidden h-full min-w-[1180px] flex-col overflow-hidden md:flex">
           <StudioHeader />
           <div className="relative flex min-h-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">

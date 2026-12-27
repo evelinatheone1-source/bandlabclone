@@ -11,6 +11,7 @@ import {
   type BandlabSample,
 } from "@/lib/bandlab-official"
 import { IconBandlabSounds, IconPlus, IconSliders, IconX } from "./icons"
+import { DsButton, DsIconButton, SegmentedControl } from "./official"
 import { LottiePlayer } from "./lottie-player"
 import { useStudio } from "./studio-context"
 import type { SideTab } from "./studio-context"
@@ -71,22 +72,13 @@ function SegmentedRow<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="flex h-8 items-center gap-0.5 rounded-full bg-elev p-0.5">
-      {items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          aria-pressed={item.id === value}
-          onClick={() => onChange(item.id)}
-          className={cn(
-            "flex h-7 flex-1 items-center justify-center rounded-full px-2 text-[13px] font-medium transition-colors",
-            item.id === value ? "bg-elev-2 text-fg" : "text-fg-2 hover:text-fg",
-          )}
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      ariaLabel={label}
+      options={items.map((item) => ({ id: item.id, label: item.label }))}
+      value={value}
+      onChange={(id) => onChange(id as T)}
+      className="segmented-control-with-equal-item-width w-full"
+    />
   )
 }
 
@@ -463,14 +455,14 @@ function MasteringTab() {
             Import a reference track to match its sonic profile
           </span>
         </div>
-        <button
-          type="button"
-          aria-label="Add a reference track"
+        <DsIconButton
+          color="tertiary"
+          size="compact"
+          shape="circle"
+          label="Add a reference track"
           title="Add a reference track"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-elev-2 text-fg transition-colors hover:bg-elev-3"
-        >
-          <IconPlus size={16} />
-        </button>
+          icon={<IconPlus size={16} />}
+        />
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -507,12 +499,9 @@ function MasteringTab() {
         />
       </div>
 
-      <button
-        type="button"
-        className="mt-auto flex h-10 shrink-0 items-center justify-center rounded-full bg-fg px-3 text-[16px] font-medium text-ink transition-colors hover:bg-fg-2"
-      >
+      <DsButton color="primary" size="medium" fullWidth className="mt-auto shrink-0">
         Apply
-      </button>
+      </DsButton>
     </div>
   )
 }
@@ -531,23 +520,23 @@ export function SidePanel() {
         <h2 className="truncate text-[16px] font-semibold leading-6 text-fg">{TITLES[tab]}</h2>
         <div className="flex items-center gap-1">
           {tab === "mastering" ? (
-            <button
-              type="button"
-              aria-label="Input Gain"
+            <DsIconButton
+              color="tertiary"
+              size="compact"
+              shape="circle"
+              label="Input Gain"
               title="Input Gain"
-              className="flex size-7 items-center justify-center rounded-full text-fg-2 transition-colors hover:bg-elev-2 hover:text-fg"
-            >
-              <IconSliders size={16} />
-            </button>
+              icon={<IconSliders size={16} />}
+            />
           ) : null}
-          <button
-            type="button"
-            aria-label="Close"
+          <DsIconButton
+            color="tertiary"
+            size="compact"
+            shape="circle"
+            label="Close"
             onClick={actions.closeSideTab}
-            className="flex size-7 items-center justify-center rounded-full text-fg-2 transition-colors hover:bg-elev-2 hover:text-fg"
-          >
-            <IconX size={16} />
-          </button>
+            icon={<IconX size={16} />}
+          />
         </div>
       </div>
 

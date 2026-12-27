@@ -1,5 +1,4 @@
 import { SoufleeWordmark } from "@/components/brand/souflee-wordmark"
-import { ChristmasScene } from "@/components/christmas/christmas-scene"
 
 /** BandLab accounts page chrome used by every auth screen, with the SoufLee & BandLab lockup. */
 export function BandlabAuthShell({
@@ -11,7 +10,6 @@ export function BandlabAuthShell({
 }) {
   return (
     <div className={`state-${state} bandlab-auth-page`} data-theme="light">
-      <ChristmasScene />
       <main>
         <div className="view-main">
           <div className="grid-block">

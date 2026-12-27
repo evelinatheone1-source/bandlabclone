@@ -25,3 +25,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local capture scratch (page captures, generators, build artifacts)
+/.v0-scratch/

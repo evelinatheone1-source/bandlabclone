@@ -12,6 +12,7 @@ import {
   type AutoPitchSnapshot,
   type AutoPitchVocalRange,
 } from "@/src/audio/autopitch/types"
+import { SegmentedControl } from "./official"
 import { useStudio } from "./studio-context"
 import { Knob, Switch } from "./ui"
 import { clamp } from "./studio-state"
@@ -206,26 +207,17 @@ export function AutoPitchPanel({
 
         <div>
           <span className="block text-[11px] leading-4 text-fg-3">Vocal range</span>
-          <div className="mt-1 flex items-center gap-1" role="group" aria-label="Vocal range">
-            {(["low", "mid", "high"] as AutoPitchVocalRange[]).map((range) => {
-              const active = settings.vocalRange === range
-              return (
-                <button
-                  key={range}
-                  type="button"
-                  aria-pressed={active}
-                  title={`${VOCAL_RANGES[range].min}–${VOCAL_RANGES[range].max} Hz`}
-                  onClick={() => patch({ vocalRange: range })}
-                  className={cn(
-                    "h-6 flex-1 rounded-full px-1.5 text-[11px] font-medium leading-none transition-colors",
-                    active ? "bg-elev-3 text-fg" : "bg-elev text-fg-2 hover:bg-elev-2 hover:text-fg",
-                  )}
-                >
-                  {VOCAL_RANGES[range].label}
-                </button>
-              )
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Vocal range"
+            className="segmented-control-with-equal-item-width mt-1 w-full"
+            value={settings.vocalRange}
+            onChange={(range) => patch({ vocalRange: range as AutoPitchVocalRange })}
+            options={(["low", "mid", "high"] as AutoPitchVocalRange[]).map((range) => ({
+              id: range,
+              label: VOCAL_RANGES[range].label,
+              title: `${VOCAL_RANGES[range].min}–${VOCAL_RANGES[range].max} Hz`,
+            }))}
+          />
         </div>
       </div>
 

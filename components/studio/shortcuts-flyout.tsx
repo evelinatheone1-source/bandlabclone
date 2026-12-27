@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react"
 import { cn } from "@/lib/utils"
 import { IconX } from "./icons"
+import { DsIconButton } from "./official"
 import { useStudio } from "./studio-context"
 
 interface ShortcutItem {
@@ -131,14 +132,14 @@ export function ShortcutsFlyout() {
     >
       <header className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-3">
         <h2 className="text-[16px] font-semibold leading-6 text-fg">Keyboard Shortcuts</h2>
-        <button
-          type="button"
-          aria-label="Close shortcuts"
+        <DsIconButton
+          color="tertiary"
+          size="compact"
+          shape="circle"
+          label="Close shortcuts"
           onClick={actions.toggleShortcuts}
-          className="flex size-7 items-center justify-center rounded-full text-fg-2 transition-colors hover:bg-elev-2 hover:text-fg"
-        >
-          <IconX size={16} />
-        </button>
+          icon={<IconX size={16} />}
+        />
       </header>
 
       <div className="flex shrink-0 flex-col gap-2.5 px-4 pb-3">

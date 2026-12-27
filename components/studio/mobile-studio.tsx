@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
 import { cn } from "@/lib/utils"
 import { useStudio } from "./studio-context"
+import type { BottomTab } from "./studio-context"
 import { SidePanel } from "./side-panel"
 import {
   BEATS_PER_BAR,
@@ -17,6 +18,7 @@ import {
   IconCloudUpload,
   IconCrown,
   IconEdit,
+  IconFxPlus,
   IconHeadphones,
   IconMastering,
   IconMetronome,
@@ -27,11 +29,19 @@ import {
   IconRedo,
   IconRepeat,
   IconSkipBack,
+  IconSliders,
   IconSnap,
   IconUndo,
-  IconSliders,
   IconVolumeBar,
 } from "./icons"
+import {
+  DsButton,
+  DsIconButton,
+  FxPresetButton,
+  RecordButton,
+  SegmentedControl,
+  type SegmentedControlOption,
+} from "./official"
 
 type TrackChoice = {
   title: string
@@ -56,11 +66,17 @@ const DISCOVER_CHOICES = [
   { title: "SongStarter", description: "Generate musical ideas", glyph: <IconPlay size={24} />, tone: "bg-blue", tab: "beats" as const },
 ]
 
-const TRACK_TABS = [
-  { id: "audio", label: "Audio", Icon: IconVolumeBar },
-  { id: "edit", label: "Edit", Icon: IconEdit },
-  { id: "mastering", label: "Master", Icon: IconMastering },
-] as const
+const ICON_BUTTON_STYLE: CSSProperties = { "--button-icon-height": "24px" } as CSSProperties
+const LARGE_ICON_BUTTON_STYLE: CSSProperties = { "--button-icon-height": "26px", width: 44, height: 44 } as CSSProperties
+
+function PauseGlyph() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="6" y="4" width="4" height="16" rx="1.2" fill="currentColor" />
+      <rect x="14" y="4" width="4" height="16" rx="1.2" fill="currentColor" />
+    </svg>
+  )
+}
 
 function NewTrackSheet({ onClose }: { onClose: () => void }) {
   const { actions } = useStudio()
@@ -101,15 +117,15 @@ function NewTrackSheet({ onClose }: { onClose: () => void }) {
           <h2 id="mobile-new-track-title" className="text-[26px] font-semibold leading-tight text-fg">
             New Track
           </h2>
-          <button
-            type="button"
+          <DsButton
+            color="monetization"
+            size="medium"
             aria-label="Get BandLab Membership"
             onClick={() => onClose()}
-            className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-amber px-5 text-[16px] font-semibold text-ink"
+            iconAfter={<IconCrown size={16} />}
           >
             Get
-            <IconCrown size={20} />
-          </button>
+          </DsButton>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -193,6 +209,22 @@ function NewTrackSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
+const MODE_OPTIONS: SegmentedControlOption[] = [
+  { id: "audio", icon: <IconVolumeBar size={24} />, ariaLabel: "Audio" },
+  { id: "edit", icon: <IconEdit size={24} />, ariaLabel: "Edit", title: "Edit" },
+  { id: "mastering", icon: <IconMastering size={24} />, ariaLabel: "Master", title: "Master" },
+]
+
+const TOOL_OPTIONS: SegmentedControlOption[] = [
+  { id: "mic", icon: <IconMic size={24} />, ariaLabel: "Microphone input" },
+  {
+    id: "effects",
+    icon: <IconFxPlus width={36} height={24} style={{ width: 36, height: 24 }} />,
+    ariaLabel: "Effects",
+  },
+  { id: "autopitch", icon: <IconAutoPitch size={24} />, label: "AutoPitch", ariaLabel: "AutoPitch" },
+]
+
 export function MobileStudio() {
   const {
     doc,
@@ -209,8 +241,7 @@ export function MobileStudio() {
     updateUi,
   } = useStudio()
   const [newTrackOpen, setNewTrackOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<(typeof TRACK_TABS)[number]["id"]>("audio")
-  const track = doc.tracks.find((candidate) => candidate.id === doc.selectedTrackId) ?? doc.tracks[0]
+  const [activeTab, setActiveTab] = useState<(typeof MODE_OPTIONS)[number]["id"]>("audio")
   const timeText = ui.timeMode === "time" ? formatTime((doc.playhead * 60) / doc.bpm) : formatBarsBeats(doc.playhead)
   const rulerBars = Array.from({ length: 6 }, (_, index) => index)
   const barWidth = BEATS_PER_BAR * doc.pxPerBeat
@@ -227,54 +258,48 @@ export function MobileStudio() {
         <div className="relative flex h-6 items-center justify-center" aria-hidden="true">
           <span className="size-1.5 rounded-full bg-orange" />
         </div>
-        <div className="mt-8 flex h-10 items-center justify-between gap-3">
-          <button
-            type="button"
-            aria-label="Undo"
+        <div className="mt-8 flex h-11 items-center justify-between gap-3">
+          <DsIconButton
+            color="transparent"
+            size="medium"
+            shape="circle"
+            label="Undo"
             title="Undo"
             disabled={state.past.length === 0}
             onClick={actions.undo}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-fg disabled:text-fg-4"
-          >
-            <IconUndo size={30} />
-          </button>
+            icon={<IconUndo size={24} />}
+            style={LARGE_ICON_BUTTON_STYLE}
+          />
 
-          <div role="group" aria-label="Studio modes" className="flex h-10 min-w-0 items-center rounded-full bg-panel-2 p-0.5">
-            {TRACK_TABS.map(({ id, label, Icon }) => {
-              const selected = activeTab === id
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-label={label}
-                  aria-pressed={selected}
-                  onClick={() => {
-                    setActiveTab(id)
-                    if (id === "edit") actions.openPanel("editor")
-                    if (id === "mastering") actions.setSideTab("mastering")
-                  }}
-                  className={cn(
-                    "flex h-9 min-w-0 flex-1 items-center justify-center rounded-full px-4 transition-colors",
-                    selected ? "bg-fg text-ink" : "text-fg hover:bg-elev-3",
-                  )}
-                >
-                  <Icon size={28} />
-                </button>
-              )
-            })}
-          </div>
+          <SegmentedControl
+            ariaLabel="Studio modes"
+            options={MODE_OPTIONS}
+            value={activeTab}
+            onChange={(id) => {
+              const mode = id as (typeof MODE_OPTIONS)[number]["id"]
+              setActiveTab(mode)
+              if (mode === "edit") actions.openPanel("editor")
+              if (mode === "mastering") actions.setSideTab("mastering")
+            }}
+            size="medium"
+            contrast
+            minHeight={40}
+            itemPadding="4px 18px"
+            iconSize={24}
+            className="studio-mobile-modes"
+          />
 
-          <button
-            type="button"
-            aria-label="Save project"
+          <DsIconButton
+            color="transparent"
+            size="medium"
+            shape="circle"
+            label="Save project"
             title={dirty ? "Save project" : `Saved ${savedLabel}`}
             onClick={() => actions.save()}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full text-fg active:bg-panel-2"
-          >
-            <IconCloudUpload size={30} />
-          </button>
+            icon={<IconCloudUpload size={24} />}
+            style={LARGE_ICON_BUTTON_STYLE}
+          />
         </div>
-
       </header>
 
       <section aria-label="Studio timeline" className="relative flex min-h-0 flex-1 flex-col">
@@ -288,15 +313,17 @@ export function MobileStudio() {
             >
               <span ref={mobileTimeDisplayElRef} suppressHydrationWarning>{timeText}</span>
             </button>
-            <button
-              type="button"
-              aria-label="Show or hide automation"
+            <DsIconButton
+              color="tertiary"
+              size="tiny"
+              shape="circle"
+              className="mix-editor-toggle-button"
+              label="Show or hide automation"
               aria-pressed={ui.automationVisible}
               onClick={() => updateUi({ automationVisible: !ui.automationVisible })}
-              className={cn("flex size-7 shrink-0 items-center justify-center rounded-full bg-panel-2", ui.automationVisible && "text-green")}
-            >
-              <IconAutomation size={18} />
-            </button>
+              icon={<IconAutomation size={16} />}
+              style={{ "--button-icon-height": "18px" } as CSSProperties}
+            />
             <span className="shrink-0 text-[11px] tabular text-fg-3">{doc.bpm} bpm</span>
             <span className="shrink-0 text-[12px] text-fg-2">4/4</span>
           </div>
@@ -322,15 +349,19 @@ export function MobileStudio() {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            aria-label="Snap to grid"
-            aria-pressed={doc.snap}
-            onClick={() => dispatch({ type: "TOGGLE_SNAP" })}
-            className={cn("flex size-7 shrink-0 items-center justify-center rounded-full bg-panel-2", doc.snap ? "text-fg" : "text-fg-3")}
-          >
-            <IconSnap size={22} />
-          </button>
+          <div className="flex h-full items-center pr-1">
+            <DsIconButton
+              color="tertiary"
+              size="compact"
+              shape="circle"
+              className="mix-editor-toggle-button"
+              label="Snap to grid"
+              aria-pressed={doc.snap}
+              onClick={() => dispatch({ type: "TOGGLE_SNAP" })}
+              icon={<IconSnap size={16} />}
+              style={{ "--button-icon-height": "18px" } as CSSProperties}
+            />
+          </div>
         </div>
 
         <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -339,21 +370,27 @@ export function MobileStudio() {
             const title = item.name || (item.kind === "voice" ? "Voice/Audio" : `Track ${index + 1}`)
             return (
               <div key={item.id} className={cn("flex min-h-[72px] border-b border-line", selected ? "bg-green/15" : "bg-panel")}>
-                <button
-                  type="button"
-                  aria-label={`Select ${title}`}
-                  aria-pressed={selected}
-                  onClick={() => actions.selectTrack(item.id)}
-                  className="flex w-1/2 shrink-0 flex-col justify-center gap-1 border-r border-line px-4 text-left"
-                >
-                  <span className="flex items-center gap-3">
-                    <IconMic size={26} className={selected ? "text-green" : "text-fg-2"} />
+                <div className="flex w-1/2 shrink-0 flex-col justify-center gap-1 border-r border-line px-4">
+                  <button
+                    type="button"
+                    aria-label={`Select ${title}`}
+                    aria-pressed={selected}
+                    onClick={() => actions.selectTrack(item.id)}
+                    className="flex min-w-0 items-center gap-3 text-left"
+                  >
+                    <IconMic size={26} className={cn("shrink-0", selected ? "text-green" : "text-fg-2")} />
                     <span className={cn("truncate text-[16px] font-semibold", selected ? "text-green" : "text-fg")}>{title}</span>
-                  </span>
-                  <span className="pl-[38px]">
-                    <span className="rounded-full bg-fg/15 px-3 py-1 text-[13px] font-semibold text-fg">+FX</span>
-                  </span>
-                </button>
+                  </button>
+                  <div className="pl-[38px]">
+                    <FxPresetButton
+                      className="studio-mobile-fx"
+                      onClick={() => {
+                        actions.selectTrack(item.id)
+                        actions.openPanel("effects")
+                      }}
+                    />
+                  </div>
+                </div>
 
                 <div
                   role="button"
@@ -390,14 +427,15 @@ export function MobileStudio() {
           })}
 
           <div className="flex">
-            <button
-              type="button"
+            <DsButton
+              color="tertiary"
+              size="compact"
               aria-label="Import audio onto the timeline"
+              title="Add Track"
               onClick={actions.openFilePicker}
-              className="m-1.5 flex h-12 w-[calc(50%-12px)] items-center justify-center rounded-[14px] bg-panel-2 text-fg active:bg-elev-3"
-            >
-              <IconPlus size={34} />
-            </button>
+              icon={<IconPlus size={24} />}
+              className="studio-mobile-add-track"
+            />
             <div className="flex-1" />
           </div>
 
@@ -409,115 +447,146 @@ export function MobileStudio() {
           />
           <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-0 z-30 size-2 -translate-x-1/2 rounded-full bg-fg" />
 
-          <button
-            type="button"
-            aria-label="New track"
+          <DsIconButton
+            color="tertiary"
+            size="large"
+            shape="circle"
+            label="New track"
+            title="New track"
             onClick={() => setNewTrackOpen(true)}
-            className="absolute bottom-5 right-4 z-40 flex size-16 items-center justify-center rounded-full bg-panel-2 text-fg shadow-lg active:bg-elev-3"
-          >
-            <IconNotePlus size={34} />
-          </button>
+            icon={<IconNotePlus size={24} />}
+            className="studio-mobile-new-track shadow-lg"
+            style={{ width: 56, height: 56, "--button-icon-height": "26px" } as CSSProperties}
+          />
         </div>
       </section>
 
-      <footer className="z-20 shrink-0 bg-ink pb-[max(env(safe-area-inset-bottom),28px)]">
-        <div className="flex h-[54px] items-center justify-between gap-2 px-4">
-          <div className="flex h-11 items-center gap-1 rounded-full bg-panel-2 p-1">
-            <button
-              type="button"
-              aria-label="Microphone input"
-              onClick={() => {
+      <footer className="z-20 shrink-0 bg-ink pb-[max(env(safe-area-inset-bottom),20px)]">
+        <div className="flex h-[58px] items-center justify-between gap-2 px-4">
+          <SegmentedControl
+            ariaLabel="Track tools"
+            options={TOOL_OPTIONS}
+            value={ui.bottomTab}
+            onChange={(id) => {
+              if (id === "mic") {
                 void engine.acquireMic()
                 void engine.refreshDevices()
-              }}
-              className="flex h-9 min-w-10 items-center justify-center rounded-full px-2 text-fg active:bg-elev-3"
-            >
-              <IconMic size={23} />
-            </button>
-            <button
-              type="button"
-              aria-label="Effects"
-              aria-pressed={ui.bottomTab === "effects"}
-              onClick={() => updateUi({ bottomTab: "effects" })}
-              className={cn("flex h-9 items-center rounded-full px-2 text-[19px] font-semibold", ui.bottomTab === "effects" ? "text-fg" : "text-fg-2")}
-            >
-              +FX
-            </button>
-            <button
-              type="button"
-              aria-label="AutoPitch"
-              aria-pressed={ui.bottomTab === "autopitch"}
-              onClick={() => updateUi({ bottomTab: "autopitch" })}
-              className={cn("flex h-9 items-center gap-1.5 rounded-full px-2 text-[14px] font-medium", ui.bottomTab === "autopitch" ? "text-fg" : "text-fg-2")}
-            >
-              <IconAutoPitch size={24} />
-              AutoPitch
-            </button>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-label="Mastering"
+                return
+              }
+              updateUi({ bottomTab: id as BottomTab })
+            }}
+            size="medium"
+            minHeight={44}
+            itemPadding="4px 12px"
+            iconSize={24}
+            className="studio-mobile-tools"
+          />
+          <div className="flex items-center gap-1">
+            <DsIconButton
+              color="transparent"
+              size="medium"
+              shape="circle"
+              className="mix-editor-toggle-button"
+              label="Mastering"
+              aria-pressed={ui.sideTab === "mastering"}
               onClick={() => actions.setSideTab("mastering")}
-              className="flex size-11 items-center justify-center rounded-full text-fg active:bg-panel-2"
-            >
-              <IconMastering size={27} />
-            </button>
-            <button
-              type="button"
-              aria-label="Monitoring headphones"
+              icon={<IconMastering size={24} />}
+              style={LARGE_ICON_BUTTON_STYLE}
+            />
+            <DsIconButton
+              color="transparent"
+              size="medium"
+              shape="circle"
+              className="mix-editor-toggle-button"
+              label="Monitoring headphones"
               aria-pressed={ui.monitoring}
               onClick={() => {
                 const monitoring = !ui.monitoring
                 updateUi({ monitoring })
                 engine.setMonitoring(monitoring)
               }}
-              className={cn("flex size-11 items-center justify-center rounded-full text-fg active:bg-panel-2", ui.monitoring && "text-green")}
-            >
-              <IconHeadphones size={27} />
-            </button>
+              icon={<IconHeadphones size={24} />}
+              style={
+                {
+                  ...LARGE_ICON_BUTTON_STYLE,
+                  "--accent-color": "var(--ds-color-tint-green-base)",
+                } as CSSProperties
+              }
+            />
           </div>
         </div>
 
-        <div className="flex h-[64px] items-center justify-between px-4">
-          <button
-            type="button"
-            aria-label="Studio settings"
+        <div className="flex h-[64px] items-center justify-between px-3">
+          <DsIconButton
+            color="transparent"
+            size="medium"
+            shape="circle"
+            label="Studio settings"
             onClick={() => setActiveTab("edit")}
-            className="flex size-10 items-center justify-center rounded-full text-fg"
-          >
-            <IconSliders size={25} />
-          </button>
-          <button type="button" aria-label="Undo" disabled={state.past.length === 0} onClick={actions.undo} className="flex size-10 items-center justify-center rounded-full text-fg-3 disabled:text-fg-4">
-            <IconUndo size={28} />
-          </button>
-          <button type="button" aria-label="Go to start" onClick={actions.jumpToStart} className="flex size-10 items-center justify-center rounded-full text-fg">
-            <IconSkipBack size={29} />
-          </button>
-          <button
-            type="button"
+            icon={<IconSliders size={24} />}
+            style={ICON_BUTTON_STYLE}
+          />
+          <DsIconButton
+            color="transparent"
+            size="medium"
+            shape="circle"
+            label="Undo"
+            disabled={state.past.length === 0}
+            onClick={actions.undo}
+            icon={<IconUndo size={24} />}
+            style={ICON_BUTTON_STYLE}
+          />
+          <DsIconButton
+            color="transparent"
+            size="medium"
+            shape="circle"
+            label="Go to start"
+            onClick={actions.jumpToStart}
+            icon={<IconSkipBack size={24} />}
+            style={ICON_BUTTON_STYLE}
+          />
+          <RecordButton
+            className="studio-mobile-record"
             aria-label={ui.recording ? "Stop recording" : "Start recording"}
-            aria-pressed={ui.recording}
+            title={ui.recording ? "Stop recording" : "Start recording"}
+            recording={ui.recording}
             onClick={actions.toggleRecord}
-            className="flex size-[58px] shrink-0 items-center justify-center rounded-full bg-brand text-white active:scale-95"
-          >
-            <span className={cn("size-4 rounded-full bg-white", ui.recording && "rounded-sm")} />
-          </button>
-          <button type="button" aria-label={ui.playing ? "Pause" : "Play"} onClick={actions.togglePlay} className="flex size-10 items-center justify-center rounded-full text-fg">
-            {ui.playing ? <span aria-hidden="true" className="flex gap-1"><span className="h-6 w-1.5 rounded-sm bg-fg" /><span className="h-6 w-1.5 rounded-sm bg-fg" /></span> : <IconPlay size={29} />}
-          </button>
-          <button type="button" aria-label="Redo" disabled={state.future.length === 0} onClick={actions.redo} className="flex size-10 items-center justify-center rounded-full text-fg-3 disabled:text-fg-4">
-            <IconRedo size={28} />
-          </button>
-          <button
-            type="button"
-            aria-label="Toggle metronome"
+          />
+          <DsIconButton
+            color="transparent"
+            size="medium"
+            shape="circle"
+            label={ui.playing ? "Pause" : "Play"}
+            onClick={actions.togglePlay}
+            icon={ui.playing ? <PauseGlyph /> : <IconPlay size={24} />}
+            style={ICON_BUTTON_STYLE}
+          />
+          <DsIconButton
+            color="transparent"
+            size="medium"
+            shape="circle"
+            label="Redo"
+            disabled={state.future.length === 0}
+            onClick={actions.redo}
+            icon={<IconRedo size={24} />}
+            style={ICON_BUTTON_STYLE}
+          />
+          <DsIconButton
+            color="transparent"
+            size="medium"
+            shape="circle"
+            className="mix-editor-toggle-button"
+            label="Toggle metronome"
             aria-pressed={doc.metronome}
             onClick={() => dispatch({ type: "TOGGLE_METRONOME" })}
-            className={cn("flex size-10 items-center justify-center rounded-full text-fg", doc.metronome && "text-green")}
-          >
-            <IconMetronome size={27} />
-          </button>
+            icon={<IconMetronome size={24} />}
+            style={
+              {
+                ...ICON_BUTTON_STYLE,
+                "--accent-color": "var(--ds-color-tint-green-base)",
+              } as CSSProperties
+            }
+          />
         </div>
       </footer>
 

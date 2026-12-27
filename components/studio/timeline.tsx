@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react"
@@ -397,37 +398,37 @@ export function Timeline() {
         </div>
       </div>
 
-      <div className="absolute right-0 top-0 z-50 flex h-10 bg-ink">
+      <div
+        className="studio-ruler-buttons top-0 z-50"
+        style={{ "--ruler-buttons-button-size": "40px" } as CSSProperties}
+      >
         <button
           type="button"
           title="Snap to Grid (G)"
           aria-label="Snap to grid"
           aria-pressed={doc.snap}
           onClick={() => dispatch({ type: "TOGGLE_SNAP" })}
-          className={cn(
-            "flex size-10 items-center justify-center transition-colors",
-            doc.snap ? "text-blue" : "text-fg-2 hover:text-fg",
-          )}
+          className="studio-ruler-button"
         >
-          <IconSnap size={20} />
+          <IconSnap size={16} />
         </button>
         <button
           type="button"
-          title="Zoom Out (⌘ -)"
+          title="Zoom Out (⌘ + -)"
           aria-label="Zoom out"
           onClick={() => dispatch({ type: "ZOOM", dir: -1 })}
-          className="flex size-10 items-center justify-center text-fg-2 transition-colors hover:text-fg"
+          className="studio-ruler-button"
         >
-          <IconZoomOut size={20} />
+          <IconZoomOut size={16} />
         </button>
         <button
           type="button"
-          title="Zoom In (⌘ +)"
+          title="Zoom In (⌘ + +)"
           aria-label="Zoom in"
           onClick={() => dispatch({ type: "ZOOM", dir: 1 })}
-          className="flex size-10 items-center justify-center text-fg-2 transition-colors hover:text-fg"
+          className="studio-ruler-button"
         >
-          <IconZoomIn size={20} />
+          <IconZoomIn size={16} />
         </button>
       </div>
     </div>

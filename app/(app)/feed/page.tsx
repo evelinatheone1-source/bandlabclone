@@ -1,12 +1,15 @@
 import type { Metadata } from "next"
+import { headers } from "next/headers"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Composer } from "@/components/app/composer"
+import { BandlabPhonePage } from "@/components/bandlab/phone-page"
 import { IconComment } from "@/components/app/icons"
 import { PostCard } from "@/components/app/post-card"
 import { TrackRow } from "@/components/app/track-row"
 import { Card, CardTitle, EmptyState } from "@/components/app/ui"
 import { getFeedPosts, getMyTracks, getProfile, searchTracks } from "@/lib/data"
+import { isPhoneUserAgent } from "@/lib/device"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Feed" }
@@ -20,6 +23,9 @@ export default async function FeedPage({ searchParams }: { searchParams: Promise
 
   const profile = await getProfile(user.id)
   if (!profile) redirect("/auth/login")
+
+  const requestHeaders = await headers()
+  if (isPhoneUserAgent(requestHeaders.get("user-agent"))) return <BandlabPhonePage name="feed" />
 
   const { q } = await searchParams
   const query = (q ?? "").trim().slice(0, 50)

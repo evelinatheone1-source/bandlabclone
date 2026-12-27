@@ -12,6 +12,7 @@ import {
   IconPlus,
   IconStretch,
 } from "./icons"
+import { DsButton, DsIconButton, FxPresetButton } from "./official"
 import { useStudio } from "./studio-context"
 import { dbToPercent, formatDb, percentToDb, trackHeight, type Track } from "./studio-state"
 import { Knob, VolumeSlider } from "./ui"
@@ -39,11 +40,11 @@ function TrackHeader({ track, index }: { track: Track; index: number }) {
             aria-label="Audio input settings"
             title="Audio Input"
             onClick={() => actions.openPanel("autopitch")}
-            className="-ml-1.5 flex size-6 shrink-0 items-center justify-center rounded text-accent transition-colors hover:bg-elev-2"
+            className="mix-editor-track-header-instrument mix-editor-track-header-icon-button -ml-1.5 size-6 shrink-0 rounded text-accent transition-colors hover:bg-elev-2"
           >
-            <IconMic size={18} />
+            <IconMic size={16} />
           </button>
-          <span className="w-[22px] shrink-0 text-[12px] font-medium leading-4 text-fg-2 tabular">
+          <span className="mix-editor-track-header-index w-[22px] shrink-0 text-[12px] font-medium leading-4 text-fg-2">
             {String(index + 1).padStart(2, "0")}
           </span>
           <input
@@ -62,23 +63,20 @@ function TrackHeader({ track, index }: { track: Track; index: number }) {
           <button
             type="button"
             aria-label="More actions"
-            className="flex w-3 shrink-0 justify-center text-fg-2 transition-colors hover:text-fg"
+            className="mix-editor-track-header-options-button shrink-0 justify-center text-fg-2 transition-colors hover:text-fg"
           >
             <IconMoreVertical size={12} />
           </button>
-          <div className="ml-1 flex h-[18px] shrink-0 items-center overflow-hidden rounded-[7px] bg-elev-2">
+          <div className="mix-editor-track-header-solo-mute ml-1 shrink-0">
             <button
               type="button"
               title="Mute (Shift + M)"
               aria-label="Mute"
               aria-pressed={track.muted}
               onClick={() => actions.toggleMute(track.id)}
-              className={cn(
-                "h-[18px] w-6 text-[12px] font-medium leading-none transition-colors",
-                track.muted ? "bg-amber text-ink" : "text-fg-2 hover:text-fg",
-              )}
+              className="mix-editor-track-header-mute"
             >
-              M
+              <span>M</span>
             </button>
             <button
               type="button"
@@ -86,12 +84,9 @@ function TrackHeader({ track, index }: { track: Track; index: number }) {
               aria-label="Solo"
               aria-pressed={track.solo}
               onClick={() => actions.toggleSolo(track.id)}
-              className={cn(
-                "h-[18px] w-6 text-[12px] font-medium leading-none transition-colors",
-                track.solo ? "bg-amber text-ink" : "text-fg-2 hover:text-fg",
-              )}
+              className="mix-editor-track-header-solo"
             >
-              S
+              <span>S</span>
             </button>
           </div>
           <button
@@ -100,7 +95,7 @@ function TrackHeader({ track, index }: { track: Track; index: number }) {
             aria-label={track.collapsed ? "Expand Track" : "Collapse Track"}
             aria-expanded={!track.collapsed}
             onClick={() => dispatch({ type: "TOGGLE_COLLAPSE", id: track.id })}
-            className="ml-1 flex size-6 shrink-0 items-center justify-center rounded-md bg-elev-2 text-fg-2 transition-colors hover:bg-elev-3 hover:text-fg"
+            className="track-header-collapse-button ml-1 shrink-0"
           >
             <IconChevronDown
               size={16}
@@ -112,14 +107,7 @@ function TrackHeader({ track, index }: { track: Track; index: number }) {
         {track.collapsed ? null : (
           <>
             <div className="mt-0.5 flex h-4 items-center pl-5">
-              <button
-                type="button"
-                title="Effects"
-                onClick={() => actions.openPanel("effects")}
-                className="flex h-4 items-center rounded-full bg-elev-2 px-2 text-[10px] font-semibold leading-none text-fg-2 transition-colors hover:bg-elev-3 hover:text-fg"
-              >
-                +FX
-              </button>
+              <FxPresetButton onClick={() => actions.openPanel("effects")} />
             </div>
 
             <div className="mt-[3px] flex h-8 items-center gap-4 pl-5">
@@ -180,43 +168,42 @@ export function TrackHeaderColumn() {
 
   return (
     <div className="flex w-[280px] shrink-0 flex-col">
-      <div className="flex h-10 shrink-0 items-center justify-between px-2">
-        <button
-          type="button"
+      <div className="mix-editor-headers-actionbar shrink-0">
+        <DsButton
+          id="mix-editor-add-track-button"
+          color="tertiary"
+          size="compact"
           title="Add Track (Shift + T)"
+          aria-haspopup="menu"
+          aria-expanded={false}
           onClick={() => actions.addTrack()}
-          className="flex h-8 items-center gap-1 rounded-full bg-elev-2 pl-2 pr-3 text-[14px] font-medium text-fg transition-colors hover:bg-elev-3"
+          icon={<IconPlus size={16} />}
         >
-          <IconPlus size={20} />
           Add Track
-        </button>
+        </DsButton>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <DsIconButton
+            color="tertiary"
+            size="compact"
+            shape="circle"
+            className="mix-editor-toggle-button"
+            label="Show/Hide Automation"
             title="Show/Hide Automation (A)"
-            aria-label="Show/Hide Automation"
             aria-pressed={ui.automationVisible}
             onClick={() => updateUi({ automationVisible: !ui.automationVisible })}
-            className={cn(
-              "flex size-8 items-center justify-center rounded-full bg-elev-2 transition-colors hover:bg-elev-3",
-              ui.automationVisible ? "text-blue" : "text-fg",
-            )}
-          >
-            <IconAutomation size={16} />
-          </button>
-          <button
-            type="button"
+            icon={<IconAutomation size={16} />}
+          />
+          <DsIconButton
+            color="tertiary"
+            size="compact"
+            shape="circle"
+            className="mix-editor-toggle-button"
+            label="Toggle Region Stretch Mode"
             title="Toggle Region Stretch Mode"
-            aria-label="Toggle Region Stretch Mode"
             aria-pressed={ui.stretchMode}
             onClick={() => updateUi({ stretchMode: !ui.stretchMode })}
-            className={cn(
-              "flex size-8 items-center justify-center rounded-full bg-elev-2 transition-colors hover:bg-elev-3",
-              ui.stretchMode ? "text-blue" : "text-fg",
-            )}
-          >
-            <IconStretch size={16} />
-          </button>
+            icon={<IconStretch size={16} />}
+          />
         </div>
       </div>
 

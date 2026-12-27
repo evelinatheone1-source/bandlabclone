@@ -29,6 +29,7 @@ import {
   scalePitches,
   type Track,
 } from "./studio-state"
+import { DsButton, DsIconButton } from "./official"
 import { Knob, Switch, VerticalSlider } from "./ui"
 import { AutoPitchPanel } from "./AutoPitchPanel"
 import { useAutoPitch } from "./use-auto-pitch"
@@ -132,22 +133,19 @@ function InputColumn() {
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
         <span className="text-[14px] text-fg">Input Level</span>
-        <button
-          type="button"
+        <DsButton
+          color={ui.monitoring ? "primary" : "tertiary"}
+          size="compact"
           aria-pressed={ui.monitoring}
           onClick={() => {
             const next = !ui.monitoring
             updateUi({ monitoring: next })
             engine.setMonitoring(next)
           }}
-          className={cn(
-            "flex h-8 items-center gap-2 rounded-full px-3 text-[14px] font-medium transition-colors",
-            ui.monitoring ? "bg-elev-3 text-fg" : "bg-elev-2 text-fg hover:bg-elev-3",
-          )}
+          icon={<IconHeadphones size={16} />}
         >
-          <IconHeadphones size={16} />
           Monitoring
-        </button>
+        </DsButton>
       </div>
       <div
         className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-elev-2"
@@ -374,8 +372,9 @@ function AutoPitchCard() {
           AutoPitch™
         </span>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <DsButton
+            color="tertiary"
+            size="tiny"
             disabled={detecting}
             aria-busy={detecting}
             title={detecting ? "Listening to the microphone…" : "Detect the project key from the microphone"}
@@ -393,24 +392,20 @@ function AutoPitchCard() {
                 }
               })
             }}
-            className="flex h-6 items-center rounded-full bg-elev-2 px-2.5 text-[12px] font-medium text-fg transition-colors hover:bg-elev-3 disabled:cursor-default disabled:text-fg-2"
           >
             {detecting ? `Listening… ${Math.round(snapshot.detectProgress * 100)}%` : "AutoDetect Key"}
-          </button>
-          <button
-            type="button"
-            aria-label="Advanced Settings"
+          </DsButton>
+          <DsIconButton
+            color="tertiary"
+            size="tiny"
+            shape="circle"
+            className="mix-editor-toggle-button relative"
+            label="Advanced Settings"
             aria-pressed={ui.autoPitchAdvanced}
             title="Advanced Settings"
             onClick={() => updateUi({ autoPitchAdvanced: !ui.autoPitchAdvanced })}
-            className={cn(
-              "relative flex size-6 items-center justify-center rounded-full text-fg transition-colors",
-              ui.autoPitchAdvanced ? "bg-elev-3" : "bg-elev-2 hover:bg-elev-3",
-            )}
-          >
-            <IconSliders size={14} />
-            <span aria-hidden="true" className="absolute right-0 top-0 size-2 rounded-full bg-blue" />
-          </button>
+            icon={<IconSliders size={16} />}
+          />
         </div>
       </div>
 
@@ -702,9 +697,9 @@ export function BottomPanel() {
           aria-label="Close input panel"
           title="Close input panel"
           onClick={actions.closePanel}
-          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-elev-2 text-fg transition-colors hover:bg-elev-3"
+          className="ds-close-button ds-close-button-size-compact ds-close-button-color-translucent mix-editor-audio-input-close-button shrink-0"
         >
-          <IconX size={14} />
+          <IconX size={16} />
         </button>
         <IconMic size={20} className="shrink-0 text-accent" />
         <span className="truncate text-[14px] font-medium text-fg">

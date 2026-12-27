@@ -1,0 +1,34 @@
+/* ---------------------------------------------------------------------------
+   Phone (iPhone) Feed, Library, Profile, Notifications and Settings.
+
+   The captures put <body>-level styles on the document; here those pages
+   render inside a root element, so the body rules from bandlab-home.css are
+   restated against that root (same approach as bandlab-home-phone.css).
+   --------------------------------------------------------------------------- */
+.bandlab-phone-page {
+  font-family: "Combining Diacritical Marks", "BandLab Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ds-color-glyphs-primary);
+  -webkit-font-smoothing: antialiased;
+  text-underline-position: from-font;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  min-width: 320px;
+  background-color: #ffffff;
+}
+
+/* The capture's title bar only holds the web "get the app" promo banner; the
+   native iPhone app has no such banner. The bar itself stays in the layout
+   (the phone tab bar measures against it), only its contents are hidden. */
+.bandlab-phone-page #download-app-banner,
+.bandlab-phone-page .title-bar > div {
+  display: none;
+}
+
+/* The root layout paints html/body with the app's dark shell. */
+html:has(.bandlab-phone-page),
+body:has(.bandlab-phone-page) {
+  background-color: #ffffff;
+  color-scheme: light;
+}

@@ -3,9 +3,6 @@ import path from "node:path"
 import type { CSSProperties } from "react"
 import "./bandlab-home.css"
 
-// BandLab's desktop/iPad Home page (bandlab.com/discover, Hot Now), copied as-is from the captured markup.
-const homeMarkup = fs.readFileSync(path.join(process.cwd(), "app", "(home)", "bandlab-home.html"), "utf8")
-
 // Attributes the captured markup had on <body>; the page puts them on its root element.
 const BODY_CLASS = "media-tab-default-experiment-enabled nav-bar-visible state-discover-hotnow scrolled"
 
@@ -26,7 +23,10 @@ const BODY_STYLE: CSSProperties = {
   overflow: "visible",
 }
 
+/** BandLab's desktop/iPad Home page (bandlab.com/discover, Hot Now) from its captured markup. */
 export function BandlabHomeDesktop() {
+  const homeMarkup = fs.readFileSync(path.join(process.cwd(), "app", "(home)", "bandlab-home.html"), "utf8")
+
   return (
     <div
       className={`bandlab-home-root ${BODY_CLASS}`}
