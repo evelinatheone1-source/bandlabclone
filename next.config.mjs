@@ -6,6 +6,9 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  outputFileTracingIncludes: {
+    "/": ["./app/(home)/bandlab-home.html"],
+  },
 }
 
 export default nextConfig
