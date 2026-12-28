@@ -11,6 +11,8 @@ export type SideTab = "lyrics" | "loops" | "beats" | "history" | "mastering"
 export interface UiState {
   playing: boolean
   recording: boolean
+  recordingTrackId: string | null
+  recordingStartBeat: number | null
   panelOpen: boolean
   bottomTab: BottomTab
   sideTab: SideTab | null
