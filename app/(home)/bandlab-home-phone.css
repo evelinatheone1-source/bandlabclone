@@ -1,0 +1,42 @@
+/* ---------------------------------------------------------------------------
+   Phone (iPhone) Home — BandLab's mobile Discover › Hot Now capture.
+
+   The capture put these classes on <body>; here the page renders inside a
+   root element instead, so the three body-scoped rules from bandlab-home.css
+   are restated against that root.
+   --------------------------------------------------------------------------- */
+.bandlab-home-phone {
+  font-family: "Combining Diacritical Marks", "BandLab Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ds-color-glyphs-primary);
+  -webkit-font-smoothing: antialiased;
+  text-underline-position: from-font;
+  -webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+  min-width: 320px;
+}
+
+@media screen and (max-width: 767.9375px) {
+  .bandlab-home-phone.media-tab-default-experiment-enabled[class*="state-discover-"] {
+    --media-feed-current-height: calc(100dvh - var(--nav-bar-current-height));
+    --top-bar-current-height: 0px;
+  }
+
+  .bandlab-home-phone.media-tab-default-experiment-enabled[class*="state-discover-"] .view-main {
+    padding-top: 0;
+  }
+
+  .bandlab-home-phone.media-tab-default-experiment-enabled[class*="state-discover-"] .title-bar {
+    display: none;
+  }
+}
+
+/* The root layout paints html/body with the app's own shell; BandLab's feed
+   fills the viewport by itself and never scrolls the document. */
+html:has(.bandlab-home-phone),
+body:has(.bandlab-home-phone) {
+  height: 100%;
+  background-color: #f0f3f5;
+  overflow: hidden;
+}

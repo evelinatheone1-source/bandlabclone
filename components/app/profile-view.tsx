@@ -44,11 +44,7 @@ export function ProfileView({
       <div className="relative h-36 overflow-hidden rounded-3xl bg-panel-2 sm:h-48">
         {profile.cover_url ? (
           <img src={mediaUrl(profile.cover_url) ?? undefined} alt="" className="size-full object-cover" />
-        ) : (
-          <div className="flex size-full items-center justify-center text-[12px] font-medium uppercase tracking-[0.14em] text-fg-3">
-            SoufLee &amp; BandLab
-          </div>
-        )}
+        ) : null}
       </div>
 
       <div className="relative px-2 sm:px-4">

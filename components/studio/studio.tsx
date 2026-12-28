@@ -10,7 +10,9 @@ import {
   useState,
   type ChangeEvent,
 } from "react"
+import { Snowfall } from "@/components/christmas/christmas-scene"
 import { publishStudioTrack, saveStudioProject } from "@/lib/actions"
+import { CONFETTI_ANIMATION } from "@/lib/bandlab-official"
 import { createClient } from "@/lib/supabase/client"
 import { StudioContext, type StudioActions, type StudioContextValue, type UiState } from "./studio-context"
 import {
@@ -18,11 +20,18 @@ import {
   createInitialState,
   formatBarsBeats,
   formatTime,
+  mobilePxPerBeat,
   studioReducer,
   type StudioDoc,
   type Track,
 } from "./studio-state"
-import { StudioAudio, renderMixdown } from "./studio-audio"
+import { StudioAudio, computePeaks, renderMixdown } from "./studio-audio"
+import {
+  AutoPitchEngine,
+  buildProcessorSettings,
+  type AutoPitchInsert,
+} from "@/src/audio/autopitch/AutoPitchEngine"
+import { DEFAULT_AUTOPITCH_SETTINGS } from "@/src/audio/autopitch/types"
 import { StudioHeader } from "./header"
 import { TrackHeaderColumn } from "./track-headers"
 import { Timeline } from "./timeline"
@@ -30,6 +39,10 @@ import { BottomPanel } from "./bottom-panel"
 import { StudioFooter } from "./footer"
 import { SidePanel } from "./side-panel"
 import { ShortcutsFlyout } from "./shortcuts-flyout"
+import { LottiePlayer } from "./lottie-player"
+import { MobileStudio } from "./mobile-studio"
+import { cn } from "@/lib/utils"
+import "./bandlab-official.css"
 
 const INITIAL_UI: UiState = {
   playing: false,
@@ -38,9 +51,7 @@ const INITIAL_UI: UiState = {
   bottomTab: "autopitch",
   sideTab: null,
   shortcutsOpen: false,
-  autoPitchOn: false,
-  autoPitchPreset: "classic",
-  autoPitchIntensity: 100,
+  autoPitchAdvanced: false,
   monitoring: false,
   regionNameActive: true,
   saving: false,
@@ -69,16 +80,20 @@ const EMPTY_TRACK: Omit<Track, "id" | "name"> = {
   reverb: 0,
   collapsed: false,
   regions: [],
+  autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
 }
 
 export function Studio({
   userId,
   initialDoc = null,
   savedLabel: initialSavedLabel = "Not saved yet",
+  layout = "auto",
 }: {
   userId: string
   initialDoc?: StudioDoc | null
   savedLabel?: string
+  /** "phone" / "desktop" pin the layout from the preview switch; "auto" follows the CSS breakpoint. */
+  layout?: "auto" | "phone" | "desktop"
 }) {
   const router = useRouter()
   const [state, dispatch] = useReducer(studioReducer, initialDoc ?? undefined, createInitialState)
@@ -88,6 +103,7 @@ export function Studio({
   const [savedLabel, setSavedLabel] = useState(initialSavedLabel)
   const [notice, setNotice] = useState<string | null>(null)
   const noticeTimerRef = useRef<number | null>(null)
+  const [celebration, setCelebration] = useState(0)
 
   const showNotice = useCallback((message: string | null) => {
     setNotice(message)
@@ -111,13 +127,35 @@ export function Studio({
     return audioRef.current
   }, [])
 
+  const engineRef = useRef<AutoPitchEngine | null>(null)
+  const engineDisposeTimerRef = useRef<number | null>(null)
+  const getEngine = useCallback((): AutoPitchEngine => {
+    if (!engineRef.current) {
+      const engine = new AutoPitchEngine({
+        getContext: () => getAudio().ensureContext(),
+        onError: (message) => showNotice(message),
+      })
+      engineRef.current = engine
+      getAudio().setInsertFactory((context, track) => {
+        const current = docRef.current
+        const settings = buildProcessorSettings(track.autopitch, current.keyRoot, current.scale)
+        return engine.createInsert(track.id, settings) as Promise<AutoPitchInsert | null>
+      })
+    }
+    return engineRef.current
+  }, [getAudio, showNotice])
+
   const playheadElRef = useRef<HTMLDivElement | null>(null)
+  const mobilePlayheadElRef = useRef<HTMLDivElement | null>(null)
   const timeDisplayElRef = useRef<HTMLSpanElement | null>(null)
+  const mobileTimeDisplayElRef = useRef<HTMLSpanElement | null>(null)
+  const mobileTimeTenthsElRef = useRef<HTMLSpanElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const playheadRef = useRef(doc.playhead)
   const playingRef = useRef(false)
   const recordingRef = useRef(false)
+  const finishRecordingRef = useRef<(() => void) | null>(null)
   const anchorRef = useRef({ wall: 0, beats: 0 })
   const nextClickRef = useRef(0)
   const rafRef = useRef<number | null>(null)
@@ -130,14 +168,17 @@ export function Studio({
   const paint = useCallback(() => {
     const current = docRef.current
     const beats = playheadRef.current
-    const el = playheadElRef.current
-    if (el) el.style.transform = `translate3d(${beats * current.pxPerBeat}px, 0, 0)`
-    const span = timeDisplayElRef.current
-    if (span) {
-      const seconds = (beats * 60) / current.bpm
-      span.textContent =
-        uiRef.current.timeMode === "time" ? formatTime(seconds) : formatBarsBeats(beats)
+    if (playheadElRef.current) playheadElRef.current.style.transform = `translate3d(${beats * current.pxPerBeat}px, 0, 0)`
+    if (mobilePlayheadElRef.current) {
+      mobilePlayheadElRef.current.style.transform = `translate3d(${beats * mobilePxPerBeat(current.pxPerBeat)}px, 0, 0)`
     }
+    const seconds = (beats * 60) / current.bpm
+    const timeMode = uiRef.current.timeMode === "time"
+    const text = timeMode ? formatTime(seconds) : formatBarsBeats(beats)
+    if (timeDisplayElRef.current) timeDisplayElRef.current.textContent = text
+    // The phone timecode dims its tenths ("00:00" + ".0"), so they are painted in their own span.
+    if (mobileTimeDisplayElRef.current) mobileTimeDisplayElRef.current.textContent = timeMode ? text.slice(0, -2) : text
+    if (mobileTimeTenthsElRef.current) mobileTimeTenthsElRef.current.textContent = timeMode ? text.slice(-2) : ""
   }, [])
 
   const anchorAudio = useCallback(
@@ -150,6 +191,12 @@ export function Studio({
   )
 
   const pauseTransport = useCallback(() => {
+    // Stopping the transport (space bar, stop button, project end) while a
+    // vocal take is recording finalizes the take instead of dropping it.
+    if (recordingRef.current && finishRecordingRef.current) {
+      finishRecordingRef.current()
+      return
+    }
     if (!playingRef.current) return
     playingRef.current = false
     recordingRef.current = false
@@ -188,7 +235,10 @@ export function Studio({
 
     if (current.metronome) {
       while (nextClickRef.current <= beats + 1e-4) {
-        getAudio().click(Math.round(nextClickRef.current) % BEATS_PER_BAR === 0)
+        getAudio().click(
+          Math.round(nextClickRef.current) % BEATS_PER_BAR === 0,
+          current.metronomeSound,
+        )
         nextClickRef.current += 1
       }
     } else {
@@ -253,16 +303,79 @@ export function Studio({
     seek(0)
   }, [pauseTransport, seek])
 
+  const recordingStartBeatRef = useRef(0)
+
+  const finishRecording = useCallback(() => {
+    if (!recordingRef.current) return
+    recordingRef.current = false
+    const engine = engineRef.current
+    void (async () => {
+      let take: { pcm: Float32Array; sampleRate: number } | null = null
+      try {
+        take = engine ? await engine.stopRecording() : null
+      } catch (error) {
+        console.log("[v0] AutoPitch recording stop failed:", error)
+      }
+      pauseTransport()
+      if (!take || take.pcm.length === 0) {
+        showNotice("No vocal audio was captured.")
+        return
+      }
+      try {
+        const ctx = getAudio().ensureContext()
+        const buffer = ctx.createBuffer(1, take.pcm.length, take.sampleRate)
+        buffer.copyToChannel(take.pcm, 0)
+        const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
+        const bufferId = nextId("buf")
+        const audio = getAudio()
+        audio.assets.set(bufferId, asset)
+        const current = docRef.current
+        const fallbackTrack =
+          current.tracks.find((track) => track.id === current.selectedTrackId) ?? current.tracks[0]
+        if (!fallbackTrack) return
+        const maxBeats = current.projectBars * BEATS_PER_BAR
+        const start = Math.max(0, Math.min(maxBeats, recordingStartBeatRef.current))
+        const lengthBeats = Math.max(1, asset.duration * (current.bpm / 60))
+        const region = { id: nextId("region"), name: "", start, length: lengthBeats, bufferId }
+        dispatch({ type: "ADD_REGION", trackId: fallbackTrack.id, region })
+        if (!fallbackTrack.name) {
+          dispatch({ type: "SET_TRACK_NAME", id: fallbackTrack.id, name: "Vocal take" })
+        }
+        setUiState((prev) => ({
+          ...prev,
+          assetsVersion: prev.assetsVersion + 1,
+          selectedRegionId: region.id,
+          regionNameActive: false,
+        }))
+      } catch (error) {
+        console.log("[v0] Could not store recorded take:", error)
+        showNotice("Could not store the recorded take.")
+      }
+    })()
+  }, [getAudio, pauseTransport, showNotice])
+
+  finishRecordingRef.current = finishRecording
+
   const toggleRecord = useCallback(() => {
     if (recordingRef.current) {
-      recordingRef.current = false
-      pauseTransport()
+      finishRecording()
       return
     }
     recordingRef.current = true
+    recordingStartBeatRef.current = playheadRef.current
     if (!playingRef.current) startTransport(playheadRef.current)
     setUiState((prev) => ({ ...prev, recording: true }))
-  }, [pauseTransport, startTransport])
+    void getEngine()
+      .startRecording()
+      .catch((error: unknown) => {
+        console.log("[v0] AutoPitch recording failed to start:", error)
+        if (recordingRef.current) {
+          recordingRef.current = false
+          pauseTransport()
+          showNotice(error instanceof Error ? error.message : "Could not start recording.")
+        }
+      })
+  }, [finishRecording, getEngine, pauseTransport, showNotice, startTransport])
 
   const undo = useCallback(() => {
     dispatch({ type: "UNDO" })
@@ -304,6 +417,7 @@ export function Studio({
               return
             }
             showNotice(`Published "${currentDoc.name}" to your Library.`)
+            setCelebration((count) => count + 1)
             router.refresh()
           }
 
@@ -393,11 +507,9 @@ export function Studio({
     [getAudio],
   )
 
-  const addTrack = useCallback(() => {
+  const addTrack = useCallback((options?: { name?: string; kind?: Track["kind"] }) => {
     const id = nextId("track")
-    const index = docRef.current.tracks.length + 1
-    void index
-    dispatch({ type: "ADD_TRACK", id })
+    dispatch({ type: "ADD_TRACK", id, ...options })
   }, [])
 
   const duplicateTrack = useCallback((id: string) => {
@@ -528,6 +640,12 @@ export function Studio({
     if (playingRef.current) anchorAudio(playheadRef.current)
   }, [doc.bpm, anchorAudio])
 
+  // Decode the official BandLab metronome clicks as soon as the metronome is enabled.
+  useEffect(() => {
+    if (!doc.metronome) return
+    void getAudio().prepareMetronome(doc.metronomeSound)
+  }, [doc.metronome, doc.metronomeSound, getAudio])
+
   // Live mix changes while playing.
   useEffect(() => {
     const audio = audioRef.current
@@ -538,6 +656,34 @@ export function Studio({
       audio.setTrackMix(track.id, track.volumeDb, track.pan, !track.muted && (!anySolo || track.solo))
     }
   }, [doc.masterVolumeDb, doc.tracks])
+
+  const selectedTrack = useMemo(
+    () => doc.tracks.find((track) => track.id === doc.selectedTrackId) ?? doc.tracks[0],
+    [doc.tracks, doc.selectedTrackId],
+  )
+
+  // Keep AutoPitch settings, project key and the selected track in sync with the engine.
+  useEffect(() => {
+    const engine = engineRef.current
+    if (!engine) return
+    engine.setSelectedTrack(selectedTrack?.id ?? null)
+    for (const track of doc.tracks) {
+      engine.updateTrackSettings(
+        track.id,
+        buildProcessorSettings(track.autopitch, doc.keyRoot, doc.scale),
+      )
+    }
+    if (selectedTrack) {
+      engine.setLiveSettings(buildProcessorSettings(selectedTrack.autopitch, doc.keyRoot, doc.scale))
+      engine.setLiveEnabled(selectedTrack.autopitch.enabled, false)
+    } else {
+      engine.setLiveEnabled(false, false)
+    }
+  }, [doc.tracks, doc.keyRoot, doc.scale, selectedTrack])
+
+  useEffect(() => {
+    engineRef.current?.setMonitoring(ui.monitoring)
+  }, [ui.monitoring])
 
   useEffect(() => {
     document.title = `${doc.name} - Studio`
@@ -551,6 +697,23 @@ export function Studio({
       if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
       audioRef.current?.dispose()
       audioRef.current = null
+    }
+  }, [])
+
+  // Dispose the AutoPitch engine when the studio unmounts. Teardown is deferred
+  // a tick so React StrictMode's simulated unmount/remount keeps the same engine
+  // instance (the settings sync effect depends on it).
+  useEffect(() => {
+    if (engineDisposeTimerRef.current !== null) {
+      window.clearTimeout(engineDisposeTimerRef.current)
+      engineDisposeTimerRef.current = null
+    }
+    return () => {
+      engineDisposeTimerRef.current = window.setTimeout(() => {
+        engineDisposeTimerRef.current = null
+        engineRef.current?.dispose()
+        engineRef.current = null
+      }, 0)
     }
   }, [])
 
@@ -729,6 +892,7 @@ export function Studio({
 
   const serialized = useMemo(() => JSON.stringify(doc), [doc])
   const dirty = serialized !== savedJson
+  const engine = useMemo(() => getEngine(), [getEngine])
 
   const handleFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
@@ -752,16 +916,62 @@ export function Studio({
       notice,
       showNotice,
       playheadElRef,
+      mobilePlayheadElRef,
       timeDisplayElRef,
+      mobileTimeDisplayElRef,
+      mobileTimeTenthsElRef,
       getAudio,
+      engine,
     }),
-    [state, doc, dispatch, ui, updateUi, actions, dirty, savedLabel, notice, showNotice, getAudio],
+    [
+      state,
+      doc,
+      dispatch,
+      ui,
+      updateUi,
+      actions,
+      dirty,
+      savedLabel,
+      notice,
+      showNotice,
+      playheadElRef,
+      mobilePlayheadElRef,
+      timeDisplayElRef,
+      mobileTimeDisplayElRef,
+      mobileTimeTenthsElRef,
+      getAudio,
+      engine,
+    ],
   )
+
+  const phoneLayout = layout === "phone"
+  const desktopLayout = layout === "desktop"
 
   return (
     <StudioContext.Provider value={value}>
-      <div className="h-dvh w-full overflow-x-auto overflow-y-hidden bg-ink [color-scheme:dark]">
-        <div className="relative flex h-full min-w-[1180px] flex-col overflow-hidden">
+      <div
+        className={cn(
+          "bl-official relative isolate h-dvh w-full overflow-hidden bg-ink [color-scheme:dark]",
+          !phoneLayout &&
+            (desktopLayout ? "overflow-x-auto overflow-y-hidden" : "md:overflow-x-auto md:overflow-y-hidden"),
+        )}
+        data-theme="dark"
+      >
+        <div
+          className={cn(
+            "christmas-scene studio-scene",
+            phoneLayout ? "hidden" : desktopLayout ? "block" : "hidden md:block",
+          )}
+          aria-hidden="true"
+        >
+          <Snowfall />
+        </div>
+        <div
+          className={cn(
+            "mix-editor-content relative z-10 h-full min-w-[1180px] flex-col overflow-hidden",
+            phoneLayout ? "hidden" : desktopLayout ? "flex" : "hidden md:flex",
+          )}
+        >
           <StudioHeader />
           <div className="relative flex min-h-0 flex-1">
             <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -793,6 +1003,21 @@ export function Studio({
             onChange={handleFileChange}
           />
         </div>
+        <div className={cn("relative z-10 h-full w-full", phoneLayout ? "block" : desktopLayout ? "hidden" : "md:hidden")}>
+          <MobileStudio />
+        </div>
+        {celebration > 0 ? (
+          <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
+            <LottiePlayer
+              key={celebration}
+              src={CONFETTI_ANIMATION}
+              loop={false}
+              fit="slice"
+              className="size-full"
+              onComplete={() => setCelebration(0)}
+            />
+          </div>
+        ) : null}
       </div>
     </StudioContext.Provider>
   )

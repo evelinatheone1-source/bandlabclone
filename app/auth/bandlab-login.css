@@ -1,0 +1,237 @@
+@font-face {
+  font-display: swap;
+  font-family: "BandLab Sans";
+  font-style: italic;
+  font-weight: 400;
+  src: url("/fonts/bandlab-sans/BandLabSans-BookItalic.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "BandLab Sans";
+  font-style: normal;
+  font-weight: 400;
+  src: url("/fonts/bandlab-sans/BandLabSans-Book.woff2") format("woff2");
+}
+
+@font-face {
+  font-display: swap;
+  font-family: "BandLab Sans";
+  font-style: normal;
+  font-weight: 500;
+  src: url("/fonts/bandlab-sans/BandLabSans-Medium.woff2") format("woff2");
+}
+
+.bandlab-auth-page {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  height: auto;
+  background: #fff;
+  color: var(--ds-color-glyphs-primary);
+  font-family: "BandLab Sans", ui-sans-serif, system-ui, sans-serif;
+  line-height: 1;
+  text-underline-position: from-font;
+  -webkit-font-smoothing: antialiased;
+}
+
+.bandlab-auth-page main {
+  position: relative;
+  z-index: 10;
+  flex: 1 0 auto;
+  width: 100%;
+  margin: 0;
+  height: auto;
+  /* The brand pattern (and the mobile white fill) was opaque; the Christmas banner sits behind the page now. */
+  background: transparent;
+}
+
+.bandlab-auth-page > section {
+  position: relative;
+  z-index: 10;
+}
+
+.bandlab-auth-page > section {
+  flex-shrink: 0;
+}
+
+/* Tailwind's preflight makes svg elements block-level, which breaks the centred logotype. */
+.bandlab-auth-page .auth-logotype svg {
+  display: inline;
+}
+
+.bandlab-auth-error {
+  margin: 0;
+  color: var(--ds-color-glyphs-error);
+  font-size: var(--ds-typography-font-size-200);
+  font-weight: 400;
+  line-height: var(--ds-typography-line-height-200);
+  text-align: left;
+}
+
+.bandlab-auth-notice {
+  margin: 0;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: var(--ds-typography-font-size-200);
+  font-weight: 400;
+  line-height: var(--ds-typography-line-height-200);
+  text-align: left;
+}
+
+.bandlab-auth-hint {
+  margin: 6px 0 0;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: var(--ds-typography-font-size-100);
+  font-weight: 400;
+  line-height: var(--ds-typography-line-height-100);
+  text-align: left;
+}
+
+.bandlab-auth-hint-error {
+  color: var(--ds-color-glyphs-error);
+}
+
+.bandlab-auth-inline-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--ds-color-glyphs-secondary);
+  font: inherit;
+  font-size: var(--ds-typography-font-size-200);
+  font-weight: 500;
+  line-height: var(--ds-typography-line-height-200);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.bandlab-auth-inline-button:hover {
+  color: var(--ds-color-glyphs-primary);
+}
+
+.bandlab-auth-inline-button:focus-visible {
+  outline: 2px solid var(--ds-color-glyphs-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.bandlab-auth-title {
+  margin: 0 0 8px;
+  color: var(--ds-color-glyphs-primary);
+  font-size: var(--ds-typography-font-size-600);
+  font-weight: 500;
+  line-height: var(--ds-typography-line-height-600);
+  text-align: center;
+}
+
+.bandlab-auth-copy {
+  margin: 0 0 8px;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: var(--ds-typography-font-size-200);
+  font-weight: 400;
+  line-height: var(--ds-typography-line-height-200);
+  text-align: center;
+}
+
+.bandlab-auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.bandlab-auth-actions .ds-button {
+  text-decoration: none;
+}
+
+/* ---------------------------------------------------------------------------
+   BandLab motion. The @keyframes these rules use live in app/globals.css and
+   BandLab's own accounts stylesheet; the timings come from BandLab itself.
+   --------------------------------------------------------------------------- */
+
+/* The auth card slides up on mount, the way BandLab's song starter panels do. */
+.bandlab-auth-page .auth {
+  animation: song-starter-slide-up-enter 0.3s ease-out both;
+}
+
+/* Field errors fade up; inline notices use BandLab's reactions wrapper fade. */
+.bandlab-auth-page .bandlab-auth-error {
+  animation: 0.2s ease-out forwards error-fade-in;
+}
+
+.bandlab-auth-page .bandlab-auth-notice {
+  animation: 0.2s ease-out both reactions-wrapper-fade;
+}
+
+/* Links and inline text buttons: 0.1s cubic-bezier(0, 0, 0.2, 1) colour/opacity. */
+.bandlab-auth-page .auth-form a,
+.bandlab-auth-page .bandlab-auth-inline-button {
+  transition:
+    color 0.1s cubic-bezier(0, 0, 0.2, 1),
+    opacity 0.1s cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* Eye toggle and icon-only actions keep the 0.1s curve for colour and 0.25s ease-out for surface. */
+.bandlab-auth-page .ds-icon-action,
+.bandlab-auth-page .ds-text-input-action {
+  transition:
+    color 0.1s cubic-bezier(0, 0, 0.2, 1),
+    background 0.25s ease-out,
+    border 0.25s ease-out,
+    opacity 0.25s ease-out;
+}
+
+/* Text inputs transition their border over 0.15s ease-in-out. */
+.bandlab-auth-page .ds-text-input {
+  transition:
+    border 0.15s ease-in-out,
+    background-color 0.1s ease-in-out;
+}
+
+/* Social buttons give the small pop of BandLab's reaction pill on press. */
+.bandlab-auth-page .auth-form-sns .ds-icon-button:active {
+  animation: 0.4s reactions-emoji-change;
+}
+
+/* While logging in, BandLab dims the whole form. Keep the fields readable and let the
+   submit button carry the loading state: rotating spinner plus a shimmer sweep. */
+.bandlab-auth-page .auth-form form.loading {
+  opacity: 1;
+  cursor: progress;
+}
+
+.bandlab-auth-page .auth-form form.loading .ds-text-input {
+  opacity: 0.6;
+}
+
+.bandlab-auth-page .auth-form form.loading .ds-button-color-primary:disabled {
+  --button-background: var(--ds-button-primary-background-color);
+  --button-text-color: var(--ds-button-primary-text-color);
+  --ds-button-loading-icon-color: var(--ds-button-primary-text-color);
+  overflow: hidden;
+}
+
+.bandlab-auth-page .auth-form form.loading .ds-button-color-primary:disabled::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
+  background-size: 200% 100%;
+  opacity: 0.8;
+  animation: shimmer 1.1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bandlab-auth-page .auth,
+  .bandlab-auth-page .bandlab-auth-error,
+  .bandlab-auth-page .bandlab-auth-notice,
+  .bandlab-auth-page .auth-form-sns .ds-icon-button:active,
+  .bandlab-auth-page .auth-form form.loading .ds-button-color-primary:disabled::after,
+  .bandlab-auth-page .ds-button-loading-icon {
+    animation: none;
+  }
+}
+

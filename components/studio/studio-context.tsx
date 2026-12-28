@@ -1,8 +1,9 @@
 "use client"
 
 import { createContext, useContext, type Dispatch, type RefObject } from "react"
-import type { StudioAction, StudioDoc, StudioState } from "./studio-state"
+import type { StudioAction, StudioDoc, StudioState, Track } from "./studio-state"
 import type { StudioAudio } from "./studio-audio"
+import type { AutoPitchEngine } from "@/src/audio/autopitch/AutoPitchEngine"
 
 export type BottomTab = "autopitch" | "effects" | "editor"
 export type SideTab = "lyrics" | "loops" | "beats" | "history" | "mastering"
@@ -14,9 +15,7 @@ export interface UiState {
   bottomTab: BottomTab
   sideTab: SideTab | null
   shortcutsOpen: boolean
-  autoPitchOn: boolean
-  autoPitchPreset: string
-  autoPitchIntensity: number
+  autoPitchAdvanced: boolean
   monitoring: boolean
   regionNameActive: boolean
   saving: boolean
@@ -41,8 +40,8 @@ export interface StudioActions {
   toggleRecord: () => void
   save: (publish?: boolean) => void
   openFilePicker: () => void
-  importFiles: (files: File[], beat?: number) => void
-  addTrack: () => void
+  importFiles: (files: File[], beat?: number) => Promise<void>
+  addTrack: (options?: { name?: string; kind?: Track["kind"] }) => void
   duplicateTrack: (id: string) => void
   deleteTrack: (id: string) => void
   selectTrack: (id: string) => void
@@ -69,8 +68,13 @@ export interface StudioContextValue {
   notice: string | null
   showNotice: (message: string | null) => void
   playheadElRef: RefObject<HTMLDivElement | null>
+  mobilePlayheadElRef: RefObject<HTMLDivElement | null>
   timeDisplayElRef: RefObject<HTMLSpanElement | null>
+  mobileTimeDisplayElRef: RefObject<HTMLSpanElement | null>
+  /** The dimmed ".0" tenths of the phone timecode, painted separately from the seconds. */
+  mobileTimeTenthsElRef: RefObject<HTMLSpanElement | null>
   getAudio: () => StudioAudio
+  engine: AutoPitchEngine
 }
 
 export const StudioContext = createContext<StudioContextValue | null>(null)

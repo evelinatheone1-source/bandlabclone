@@ -1,0 +1,357 @@
+/* ---------------------------------------------------------------------------
+   Phone (iPhone) Settings — no capture exists for this screen, so it is built
+   from BandLab's own phone chrome: the 64px tab-bar header of Library /
+   Notifications, the tab bar at the bottom, and the design system's text
+   inputs and buttons.
+   --------------------------------------------------------------------------- */
+.bandlab-settings-phone .view-main {
+  display: block;
+  min-height: 100vh;
+  /* BandLab reserves the phone tab-bar height here; this page brings its own header. */
+  padding-top: env(safe-area-inset-top, 0px);
+  background-color: var(--ds-color-surface-inactive-screen, #fff);
+}
+
+.settings-phone-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 64px;
+  padding: 0 16px;
+}
+
+.settings-phone-title {
+  margin: 0;
+  color: var(--ds-color-glyphs-primary);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 28px;
+  letter-spacing: 0;
+}
+
+.settings-phone-header-avatar {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: var(--ds-color-surface-inactive-contrast, #e3e9ed);
+  color: var(--ds-color-glyphs-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.settings-phone-header-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.settings-phone-body {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px 40px;
+}
+
+.settings-phone-form {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Identity: cover, then the avatar tucked over its bottom edge. */
+.settings-phone-identity {
+  display: flex;
+  flex-direction: column;
+}
+
+.settings-phone-cover {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 148px;
+  overflow: hidden;
+  border-radius: 16px;
+  background-color: var(--ds-color-surface-inactive-neutral, #f0f3f5);
+}
+
+.settings-phone-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.settings-phone-cover-empty {
+  color: var(--ds-color-glyphs-tertiary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.settings-phone-cover .settings-phone-chip {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  background-color: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 10px rgba(17, 28, 46, 0.16);
+}
+
+.settings-phone-avatar-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  height: 88px;
+  margin-top: -44px;
+  padding: 0 4px;
+}
+
+.settings-phone-avatar {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 3px solid var(--ds-color-surface-inactive-screen, #fff);
+  border-radius: 50%;
+  background-color: var(--ds-color-surface-inactive-contrast, #e3e9ed);
+  color: var(--ds-color-glyphs-primary);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.settings-phone-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.settings-phone-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.settings-phone-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--ds-color-surface-interactive-tertiary-feedback, rgba(64, 102, 128, 0.12));
+  color: var(--ds-color-glyphs-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.settings-phone-chip:disabled {
+  opacity: 0.6;
+}
+
+.settings-phone-chip:active {
+  opacity: 0.7;
+}
+
+.settings-phone-chip-quiet {
+  background-color: transparent;
+  color: var(--ds-color-glyphs-secondary);
+}
+
+.settings-phone-chip:focus-visible,
+.settings-phone-submit:focus-visible,
+.settings-phone-header-avatar:focus-visible {
+  outline: 2px solid var(--ds-color-tint-red-base, #f12c18);
+  outline-offset: 2px;
+}
+
+/* Section headings and cards. */
+.settings-phone-heading {
+  margin: 26px 4px 10px;
+  color: var(--ds-color-glyphs-primary);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.settings-phone-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background-color: var(--ds-color-surface-inactive-neutral, #f0f3f5);
+}
+
+.settings-phone-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.settings-phone-body .ds-text-input-container {
+  width: 100%;
+}
+
+.settings-phone-body .ds-text-input.ds-text-input {
+  width: 100%;
+  background-color: var(--ds-color-surface-inactive-screen, #fff);
+  border-radius: 12px;
+  color: var(--ds-color-glyphs-primary);
+  font-size: 16px;
+  line-height: 22px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.settings-phone-body .ds-text-input.ds-text-input:focus {
+  border-color: var(--ds-color-tint-red-base, #f12c18);
+  outline: none;
+}
+
+.settings-phone-textarea.ds-text-input-container {
+  display: block;
+}
+
+.settings-phone-textarea .ds-text-input.ds-text-input {
+  height: auto;
+  min-height: 92px;
+  padding: 12px;
+  line-height: 22px;
+  resize: none;
+}
+
+.settings-phone-submit {
+  margin-top: 16px;
+  min-height: 48px;
+  border-radius: 999px;
+}
+
+.settings-phone-status {
+  margin: 12px 4px 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.settings-phone-status-error {
+  color: var(--ds-color-glyphs-error, #9f2715);
+}
+
+.settings-phone-status-ok {
+  color: var(--ds-color-glyphs-primary);
+}
+
+.settings-phone-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background-color: var(--ds-color-surface-inactive-neutral, #f0f3f5);
+}
+
+.settings-phone-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.settings-phone-row-label {
+  color: var(--ds-color-glyphs-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.settings-phone-row-value {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ds-color-glyphs-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-phone-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.settings-phone-stat strong {
+  color: var(--ds-color-glyphs-primary);
+  font-weight: 600;
+}
+
+.settings-phone-password {
+  gap: 14px;
+}
+
+.settings-phone-password .ds-button {
+  min-height: 48px;
+  border-radius: 999px;
+  background-color: var(--ds-color-surface-inactive-screen, #fff);
+  color: var(--ds-color-glyphs-primary);
+}
+
+.settings-phone-session {
+  gap: 12px;
+}
+
+.settings-phone-note {
+  margin: 0;
+  color: var(--ds-color-glyphs-secondary);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.settings-phone-note strong {
+  color: var(--ds-color-glyphs-primary);
+  font-weight: 600;
+}
+
+.settings-phone-session .ds-button {
+  min-height: 48px;
+  border-radius: 999px;
+  background-color: var(--ds-color-surface-inactive-screen, #fff);
+}
+
+.settings-phone-signout-text {
+  color: var(--ds-color-glyphs-error, #9f2715);
+}
+
+.settings-phone-footnote {
+  margin: 20px 0 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.settings-phone-footnote a {
+  color: var(--ds-color-glyphs-secondary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

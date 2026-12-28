@@ -1,4 +1,23 @@
-import type { StudioDoc } from "./studio-state"
+import type { StudioDoc, Track } from "./studio-state"
+import { metronomeSampleUrl, type MetronomeSoundId } from "@/lib/bandlab-official"
+
+/** A real-time insert effect created for a single track's playback. */
+export interface TrackInsertHandle {
+  input: AudioNode
+  output: AudioNode
+  latencyFrames: number
+  dispose: () => void
+}
+
+export type TrackInsertFactory = (context: AudioContext, track: Track) => Promise<TrackInsertHandle | null>
+
+interface PlaybackPlan {
+  track: Track
+  asset: AudioAsset
+  offset: number
+  duration: number
+  regionStartSec: number
+}
 
 export interface AudioAsset {
   buffer: AudioBuffer
@@ -13,7 +32,7 @@ function dbToGain(db: number): number {
   return Math.pow(10, db / 20)
 }
 
-function computePeaks(buffer: AudioBuffer): Float32Array {
+export function computePeaks(buffer: AudioBuffer): Float32Array {
   const peaks = new Float32Array(PEAK_BUCKETS)
   const channels = Math.min(buffer.numberOfChannels, 2)
   const length = buffer.length
@@ -45,9 +64,19 @@ export class StudioAudio {
   private sources: AudioBufferSourceNode[] = []
   private trackGains = new Map<string, GainNode>()
   private trackPanners = new Map<string, StereoPannerNode>()
+  private activeInserts: TrackInsertHandle[] = []
+  private extraNodes: AudioNode[] = []
+  private insertFactory: TrackInsertFactory | null = null
+  private playToken = 0
+  private metronomeBuffers = new Map<string, AudioBuffer>()
+  private metronomePending = new Map<string, Promise<void>>()
 
   get context(): AudioContext | null {
     return this.ctx
+  }
+
+  setInsertFactory(factory: TrackInsertFactory | null) {
+    this.insertFactory = factory
   }
 
   ensureContext(): AudioContext {
@@ -94,45 +123,131 @@ export class StudioAudio {
     const master = this.master
     if (!master) return
     this.setMasterDb(doc.masterVolumeDb)
+    const token = this.playToken
 
     const beatsPerSecond = doc.bpm / 60
     const startSec = startBeat / beatsPerSecond
     const anySolo = doc.tracks.some((track) => track.solo)
-    const now = ctx.currentTime + 0.03
+    const audibleTracks = doc.tracks.filter((track) => !track.muted && (!anySolo || track.solo))
 
-    for (const track of doc.tracks) {
-      const audible = !track.muted && (!anySolo || track.solo)
-      if (!audible) continue
+    const plans: PlaybackPlan[] = []
+    for (const track of audibleTracks) {
       for (const region of track.regions) {
         const asset = region.bufferId ? this.assets.get(region.bufferId) : undefined
         if (!asset) continue
         const regionStartSec = region.start / beatsPerSecond
         const regionEndSec = (region.start + region.length) / beatsPerSecond
         if (regionEndSec <= startSec + 0.01) continue
-
-        const gain = ctx.createGain()
-        gain.gain.value = dbToGain(track.volumeDb)
-        const panner = ctx.createStereoPanner()
-        panner.pan.value = Math.max(-1, Math.min(1, track.pan / 100))
-        gain.connect(panner)
-        panner.connect(master)
-
-        const source = ctx.createBufferSource()
-        source.buffer = asset.buffer
-        source.connect(gain)
         const offset = Math.max(0, startSec - regionStartSec)
-        const when = now + Math.max(0, regionStartSec - startSec)
         const duration = Math.min(regionEndSec - regionStartSec - offset, asset.duration - offset)
         if (duration <= 0.01) continue
-        source.start(when, offset, duration)
-        this.sources.push(source)
-        this.trackGains.set(track.id, gain)
-        this.trackPanners.set(track.id, panner)
+        plans.push({ track, asset, offset, duration, regionStartSec })
       }
+    }
+    if (plans.length === 0) return
+
+    const factory = this.insertFactory
+    const insertTracks = factory
+      ? audibleTracks.filter(
+          (track) =>
+            track.autopitch?.enabled &&
+            track.regions.some((region) => region.bufferId && this.assets.has(region.bufferId)),
+        )
+      : []
+    if (!factory || insertTracks.length === 0) {
+      this.schedulePlayback(plans, 0, startSec, beatsPerSecond)
+      return
+    }
+
+    // AutoPitch inserts load their worklet lazily; schedule once they exist.
+    void (async () => {
+      const created = new Map<string, TrackInsertHandle>()
+      await Promise.all(
+        insertTracks.map(async (track) => {
+          try {
+            const handle = await factory(ctx, track)
+            if (handle) created.set(track.id, handle)
+          } catch (error) {
+            console.log("[v0] AutoPitch insert could not be created:", error)
+          }
+        }),
+      )
+      if (token !== this.playToken) {
+        created.forEach((handle) => handle.dispose())
+        return
+      }
+      if (created.size === 0) {
+        this.schedulePlayback(plans, 0, startSec, beatsPerSecond)
+        return
+      }
+      const latencyFrames = Math.max(
+        0,
+        ...Array.from(created.values()).map((handle) => handle.latencyFrames),
+      )
+      this.activeInserts = Array.from(created.values())
+      this.schedulePlayback(plans, latencyFrames, startSec, beatsPerSecond, created)
+    })()
+  }
+
+  private schedulePlayback(
+    plans: PlaybackPlan[],
+    latencyFrames: number,
+    startSec: number,
+    beatsPerSecond: number,
+    inserts: Map<string, TrackInsertHandle> = new Map(),
+  ) {
+    const ctx = this.ctx
+    const master = this.master
+    if (!ctx || !master) return
+    const now = ctx.currentTime + 0.04
+    const latencySec = latencyFrames / ctx.sampleRate
+
+    const trackOutputs = new Map<string, GainNode>()
+    const ensureOutput = (track: Track): GainNode => {
+      const existing = trackOutputs.get(track.id)
+      if (existing) return existing
+      const gain = ctx.createGain()
+      gain.gain.value = dbToGain(track.volumeDb)
+      const panner = ctx.createStereoPanner()
+      panner.pan.value = Math.max(-1, Math.min(1, track.pan / 100))
+      gain.connect(panner)
+
+      const insert = inserts.get(track.id)
+      if (insert) {
+        insert.output.connect(gain)
+      } else if (latencySec > 0.0001) {
+        // Keep unprocessed tracks aligned with the AutoPitch insert's latency.
+        const delay = ctx.createDelay(Math.max(1, latencySec + 0.05))
+        delay.delayTime.value = latencySec
+        panner.connect(delay)
+        delay.connect(master)
+        this.extraNodes.push(delay)
+      } else {
+        panner.connect(master)
+      }
+
+      this.trackGains.set(track.id, gain)
+      this.trackPanners.set(track.id, panner)
+      trackOutputs.set(track.id, gain)
+      return gain
+    }
+
+    for (const plan of plans) {
+      const { track, asset, offset, duration, regionStartSec } = plan
+      const output = ensureOutput(track)
+      const insert = inserts.get(track.id)
+      const source = ctx.createBufferSource()
+      source.buffer = asset.buffer
+      if (insert) source.connect(insert.input)
+      else source.connect(output)
+      const when = now + Math.max(0, regionStartSec - startSec)
+      source.start(when, offset, duration)
+      this.sources.push(source)
     }
   }
 
   stop() {
+    this.playToken += 1
     for (const source of this.sources) {
       try {
         source.stop()
@@ -146,11 +261,57 @@ export class StudioAudio {
     this.trackPanners.forEach((panner) => panner.disconnect())
     this.trackGains.clear()
     this.trackPanners.clear()
+    for (const node of this.extraNodes) node.disconnect()
+    this.extraNodes = []
+    const inserts = this.activeInserts
+    this.activeInserts = []
+    inserts.forEach((insert) => {
+      try {
+        insert.dispose()
+      } catch {
+        // already disposed
+      }
+    })
   }
 
-  click(accent: boolean) {
+  /** Decodes and caches the official BandLab Mix Editor click clips for a metronome sound. */
+  prepareMetronome(sound: MetronomeSoundId): Promise<void> {
+    const ctx = this.ensureContext()
+    const tasks = [true, false].map((accented) => {
+      const url = metronomeSampleUrl(sound, accented)
+      if (this.metronomeBuffers.has(url)) return Promise.resolve()
+      const pending = this.metronomePending.get(url)
+      if (pending) return pending
+      const task = (async () => {
+        try {
+          const response = await fetch(url)
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+          this.metronomeBuffers.set(url, buffer)
+        } catch (error) {
+          console.log("[v0] Could not load metronome sound:", url, error)
+        } finally {
+          this.metronomePending.delete(url)
+        }
+      })()
+      this.metronomePending.set(url, task)
+      return task
+    })
+    return Promise.all(tasks).then(() => undefined)
+  }
+
+  click(accent: boolean, sound: MetronomeSoundId = "sineburst") {
     const ctx = this.ensureContext()
     const now = ctx.currentTime
+    const sample = this.metronomeBuffers.get(metronomeSampleUrl(sound, accent))
+    if (sample) {
+      const source = ctx.createBufferSource()
+      source.buffer = sample
+      source.connect(ctx.destination)
+      source.start(now)
+      return
+    }
+    // Synth fallback while the official click clips are still decoding.
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
     osc.type = "triangle"
@@ -170,6 +331,8 @@ export class StudioAudio {
     this.ctx = null
     this.master = null
     this.assets.clear()
+    this.metronomeBuffers.clear()
+    this.metronomePending.clear()
   }
 }
 

@@ -1,7 +1,9 @@
 import type { Metadata } from "next"
 import { notFound, redirect } from "next/navigation"
 import { ProfileView } from "@/components/app/profile-view"
+import { BandlabPhonePage } from "@/components/bandlab/phone-page"
 import { getProfileByUsername, getProfilePageData } from "@/lib/data"
+import { getDeviceContext } from "@/lib/device"
 import { createClient } from "@/lib/supabase/server"
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
@@ -10,7 +12,7 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
   if (!profile) return { title: "Artist not found" }
   return {
     title: `${profile.display_name} (@${profile.username})`,
-    description: profile.bio ?? `Listen to ${profile.display_name} on SoufLee & BandLab.`,
+    description: profile.bio ?? `Listen to ${profile.display_name} on BandLab.`,
   }
 }
 
@@ -31,6 +33,9 @@ export default async function ArtistPage({
   const data = await getProfilePageData(user.id, username)
   if (!data) notFound()
   if (data.isOwn) redirect("/profile")
+
+  const device = await getDeviceContext()
+  if (device.phone) return <BandlabPhonePage name="profile" />
 
   const { tab } = await searchParams
 

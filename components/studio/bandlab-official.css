@@ -1,0 +1,1340 @@
+/* BandLab Studio controls and design tokens, extracted from the captured studio page
+   (data-theme="dark"). Rules are scoped to .bl-official so they only style Studio. */
+@font-face { font-display: swap; font-family: "BandLab Sans"; font-style: italic; font-weight: 400; src: url("/fonts/bandlab-sans/BandLabSans-BookItalic.woff2") format("woff2"); }
+@font-face { font-display: swap; font-family: "BandLab Sans"; font-style: normal; font-weight: 400; src: url("/fonts/bandlab-sans/BandLabSans-Book.woff2") format("woff2"); }
+@font-face { font-display: swap; font-family: "BandLab Sans"; font-style: normal; font-weight: 500; src: url("/fonts/bandlab-sans/BandLabSans-Medium.woff2") format("woff2"); }
+.bl-official {
+  --accent-color: #2f93f6;
+  --accounts-background-image: url(https://www.bandlab.com/web-app/images/accounts/accounts-light-background-7c3d699dff.svg);
+  --ai-tokens-topbar-height: 48px;
+  --alert-error-left-detail-icon-color: #f12c18;
+  --alert-info-left-detail-icon-color: #2f93f6;
+  --alert-inline-background-color: #c2d7f214;
+  --alert-inline-border-color: #0000;
+  --alert-membership-background-color: #ffaf1333;
+  --alert-membership-border-color: #ffaf1333;
+  --alert-membership-left-detail-icon-color: #ffaf13;
+  --alert-neutral-left-detail-icon-color: #c2d7f2a3;
+  --alert-overlay-background-color: #101214;
+  --alert-overlay-border-color: #c2d7f229;
+  --alert-success-left-detail-icon-color: #00c37d;
+  --alert-warning-left-detail-icon-color: #ffaf13;
+  --artist-service-form-scrolled-border-color: #0000;
+  --audio-editor-waveform-height: 266px;
+  --audio-input-background-color: var(--ds-color-surface-inactive-neutral);
+  --audio-input-height: calc(356px + var(--audio-input-scrollbar-size, 0));
+  --audio-progress-bar-background-color: var(--ds-color-glyphs-secondary);
+  --audio-progress-bar-color: var(--ds-color-border-contrast);
+  --audio-progress-bar-container-margin: 0 4px 8px 4px;
+  --audio-progress-bar-container-padding: 5px 0;
+  --audio-progress-bar-handle-border-color: var(--ds-color-glyphs-primary);
+  --audio-progress-bar-handle-border-width: 2px;
+  --audio-progress-bar-handle-color: var(--ds-color-glyphs-primary);
+  --audio-progress-bar-handle-size: 8px;
+  --audio-progress-bar-thickness: 2px;
+  --avatar-stack-item-background-color: #c2d7f214;
+  --avatar-stack-item-border-color: #c2d7f229;
+  --avatar-stack-more-border-color: #c2d7f229;
+  --avatar-stack-more-text-color: #c2d7f2a3;
+  --badge-blue-background-color: #2f93f6;
+  --badge-blue-text-color: #fff;
+  --badge-contrast-background-color: #fff;
+  --badge-contrast-text-color: #010101;
+  --badge-cyan-background-color: #00c6d1;
+  --badge-cyan-text-color: #fff;
+  --badge-green-background-color: #00c37d;
+  --badge-green-text-color: #fff;
+  --badge-inverted-background-color: #010101;
+  --badge-inverted-text-color: #fff;
+  --badge-low-contrast-background-color: #c2d7f214;
+  --badge-low-contrast-text-color: #c2d7f2a3;
+  --badge-neutral-background-color: #181b1f;
+  --badge-neutral-text-color: #fff;
+  --badge-orange-background-color: #ff690d;
+  --badge-orange-text-color: #fff;
+  --badge-overlay-background-color: #01010166;
+  --badge-overlay-hover-background-color: #01010199;
+  --badge-overlay-text-color: #fff;
+  --badge-permanent-white-background-color: #fff;
+  --badge-permanent-white-text-color: #010101;
+  --badge-purple-background-color: #b400ff;
+  --badge-purple-text-color: #fff;
+  --badge-red-background-color: #f12c18;
+  --badge-red-text-color: #fff;
+  --badge-translucent-background-color: #c2d7f214;
+  --badge-translucent-text-color: #fff;
+  --badge-yellow-background-color: #ffaf13;
+  --badge-yellow-text-color: #010101;
+  --bandlab-brand-color-black: #000;
+  --bandlab-brand-color-blue: #2f93f6;
+  --bandlab-brand-color-cool-grey: #e1e0de;
+  --bandlab-brand-color-cyan: #29dbe5;
+  --bandlab-brand-color-green: #00c37d;
+  --bandlab-brand-color-orange: #ff690d;
+  --bandlab-brand-color-purple: #b400ff;
+  --bandlab-brand-color-red: #f12c18;
+  --bandlab-brand-color-white: #fff;
+  --bandlab-brand-color-yellow: #fcc931;
+  --bandlab-logotype-logo-color: #f12c18;
+  --bandlab-logotype-type-color: #fff;
+  --boost-modal-border: .5px solid var(--ds-color-border-neutral);
+  --carousel-dot-background-color: #fff;
+  --carousel-slider-arrow-background-color: #010101;
+  --chat-avatar-size: 40px;
+  --chat-bubble-border-less-rounded-radius: 4px;
+  --chat-bubble-border-radius: 16px;
+  --chat-bubble-width: 360px;
+  --chat-horizontal-spacing: 12px;
+  --chat-message-separator-max-width: 100%;
+  --checkbox-box-background-color: #c2d7f21f;
+  --checkbox-box-border-color: #c2d7f229;
+  --checkbox-box-icon-color: #010101;
+  --checkbox-cell-description-text-color: #c2d7f2a3;
+  --checkbox-cell-disabled-description-text-color: #c2d7f23d;
+  --checkbox-cell-disabled-label-text-color: #c2d7f23d;
+  --checkbox-cell-label-text-color: #fff;
+  --checkbox-checked-box-background-color: #fff;
+  --checkbox-checked-box-border-color: #0000;
+  --checkbox-checked-hover-box-background-color: #e3e9ed;
+  --checkbox-disabled-box-background-color: #c2d7f214;
+  --checkbox-disabled-box-border-color: #0000;
+  --checkbox-disabled-box-icon-color: #c2d7f23d;
+  --checkbox-hover-box-background-color: #c2d7f229;
+  --checkout-select-card-image-filter: invert(1);
+  --checkout-top-bar-height: 64px;
+  --close-button-disabled-background-color: #c2d7f214;
+  --close-button-disabled-text-color: #c2d7f23d;
+  --close-button-overlay-background-color: #01010166;
+  --close-button-overlay-hover-background-color: #01010199;
+  --close-button-overlay-text-color: #fff;
+  --close-button-translucent-background-color: #c2d7f21f;
+  --close-button-translucent-hover-background-color: #c2d7f229;
+  --close-button-translucent-inverted-background-color: #fff;
+  --close-button-translucent-inverted-hover-background-color: #e3e9ed;
+  --close-button-translucent-inverted-text-color: #010101;
+  --close-button-translucent-text-color: #fff;
+  --close-button-transparent-background-color: #0000;
+  --close-button-transparent-hover-background-color: #c2d7f229;
+  --close-button-transparent-inverted-background-color: #0000;
+  --close-button-transparent-inverted-hover-background-color: #c2d7f229;
+  --close-button-transparent-inverted-text-color: #010101;
+  --close-button-transparent-text-color: #fff;
+  --countdown-timer-label-text-color: var(--ds-color-glyphs-permanent-secondary-ondark);
+  --countdown-timer-value-text-color: var(--ds-color-tint-yellow-base);
+  --counter-disabled-background-color: #c2d7f214;
+  --counter-disabled-text-color: #c2d7f23d;
+  --counter-highlighted-background-color: #f12c18;
+  --counter-highlighted-text-color: #fff;
+  --counter-inverted-background-color: #010101;
+  --counter-inverted-text-color: #fff;
+  --counter-primary-background-color: #fff;
+  --counter-primary-text-color: #010101;
+  --counter-secondary-background-color: #c2d7f214;
+  --counter-secondary-text-color: #c2d7f2a3;
+  --css-scroll-divider-shadow-color: #c2d7f229;
+  --date-input-background-color: #c2d7f214;
+  --date-input-disabled-background-color: #c2d7f214;
+  --date-input-disabled-text-color: #c2d7f23d;
+  --date-input-error-background-color: #f12c1833;
+  --date-input-focus-border-color: #c2d7f229;
+  --date-input-placeholder-text-color: #c2d7f27a;
+  --date-picker-background-color: #c2d7f214;
+  --date-picker-disabled-background-color: #c2d7f214;
+  --date-picker-disabled-text-color: #c2d7f23d;
+  --date-picker-error-background-color: #f12c1833;
+  --date-picker-focus-border-color: #c2d7f229;
+  --date-picker-placeholder-text-color: #c2d7f27a;
+  --default-accordion-background-color: #101214;
+  --default-accordion-border-color: #c2d7f229;
+  --default-accordion-toggle-button-icon-color: #c2d7f2a3;
+  --dropdown-menu-background-color: #101214;
+  --dropdown-menu-border-color: #c2d7f229;
+  --dropdown-menu-divider-color: var(--dropdown-menu-border-color);
+  --dropdown-menu-hover-background-color: #c2d7f229;
+  --dropdown-menu-icon-color: #c2d7f2a3;
+  --dropdown-menu-icon-disabled-color: #c2d7f23d;
+  --dropdown-menu-text-color: #fff;
+  --dropdown-menu-text-disabled-color: #c2d7f23d;
+  --dropdown-picker-icon-color: #c2d7f2a3;
+  --ds-avatar-border-color: #c2d7f229;
+  --ds-avatar-overlay-background-color: #010101cc;
+  --ds-avatar-overlay-icon-color: #fff;
+  --ds-border-radius-12: 12px;
+  --ds-border-radius-16: 16px;
+  --ds-border-radius-2: 2px;
+  --ds-border-radius-24: 24px;
+  --ds-border-radius-32: 32px;
+  --ds-border-radius-4: 4px;
+  --ds-border-radius-6: 6px;
+  --ds-border-radius-8: 8px;
+  --ds-border-radius-9999: 9999px;
+  --ds-box-shadow: 0 0 4px #0000000f, 0 4px 8px #0000000f;
+  --ds-button-boost-background-color: #b400ff;
+  --ds-button-boost-hover-background-color: #9610d1;
+  --ds-button-boost-text-color: #fff;
+  --ds-button-brand-red-background-color: #f12c18;
+  --ds-button-brand-red-hover-background-color: #c72a17;
+  --ds-button-brand-red-text-color: #fff;
+  --ds-button-destructive-primary-background-color: #f12c18;
+  --ds-button-destructive-primary-hover-background-color: #c72a17;
+  --ds-button-destructive-primary-text-color: #fff;
+  --ds-button-destructive-secondary-background-color: #f12c1833;
+  --ds-button-destructive-secondary-hover-background-color: #f12c1880;
+  --ds-button-destructive-secondary-text-color: #ffc8b6;
+  --ds-button-disabled-background-color: #c2d7f214;
+  --ds-button-disabled-on-surface-inactive-neutral-background-color: #1e2125;
+  --ds-button-disabled-on-surface-inactive-screen-background-color: #101214;
+  --ds-button-disabled-text-color: #c2d7f23d;
+  --ds-button-facebook-background-color: #1877f2;
+  --ds-button-facebook-hover-background-color: #0a54b3;
+  --ds-button-facebook-text-color: #fff;
+  --ds-button-fader-background-color: #01010166;
+  --ds-button-fader-hover-background-color: #01010199;
+  --ds-button-fader-text-color: #fff;
+  --ds-button-google-background-color: #fff;
+  --ds-button-google-hover-background-color: #d9d9d9;
+  --ds-button-google-text-color: #222529;
+  --ds-button-loading-background-color: #c2d7f214;
+  --ds-button-loading-icon-color: #c2d7f23d;
+  --ds-button-loading-on-surface-inactive-neutral-background-color: #1e2125;
+  --ds-button-loading-on-surface-inactive-screen-background-color: #101214;
+  --ds-button-monetization-background-color: #ffaf13;
+  --ds-button-monetization-hover-background-color: #d29118;
+  --ds-button-monetization-primary-background-color: #fff;
+  --ds-button-monetization-primary-hover-background-color: #e3e9ed;
+  --ds-button-monetization-primary-icon-color: #ffaf13;
+  --ds-button-monetization-primary-text-color: #010101;
+  --ds-button-monetization-secondary-background-color: #c2d7f233;
+  --ds-button-monetization-secondary-hover-background-color: #c2d7f247;
+  --ds-button-monetization-secondary-icon-color: #ffaf13;
+  --ds-button-monetization-secondary-text-color: #fff;
+  --ds-button-monetization-tertiary-background-color: #c2d7f21f;
+  --ds-button-monetization-tertiary-hover-background-color: #c2d7f229;
+  --ds-button-monetization-tertiary-icon-color: #ffaf13;
+  --ds-button-monetization-tertiary-text-color: #fff;
+  --ds-button-monetization-text-color: #010101;
+  --ds-button-monetization-transparent-background-color: #0000;
+  --ds-button-monetization-transparent-disabled-background-color: #0000;
+  --ds-button-monetization-transparent-hover-background-color: #c2d7f229;
+  --ds-button-monetization-transparent-icon-color: #ffaf13;
+  --ds-button-monetization-transparent-loading-background-color: #0000;
+  --ds-button-monetization-transparent-text-color: #fff;
+  --ds-button-permanent-secondary-ondark-background-color: #c2d7f233;
+  --ds-button-permanent-secondary-ondark-disabled-background-color: #c2d7f214;
+  --ds-button-permanent-secondary-ondark-disabled-text-color: #c2d7f23d;
+  --ds-button-permanent-secondary-ondark-hover-background-color: #c2d7f247;
+  --ds-button-permanent-secondary-ondark-loading-background-color: #c2d7f214;
+  --ds-button-permanent-secondary-ondark-loading-icon-color: #c2d7f23d;
+  --ds-button-permanent-secondary-ondark-text-color: #fff;
+  --ds-button-permanent-white-background-color: #fff;
+  --ds-button-permanent-white-hover-background-color: #e3e9ed;
+  --ds-button-permanent-white-text-color: #010101;
+  --ds-button-primary-background-color: #fff;
+  --ds-button-primary-hover-background-color: #e3e9ed;
+  --ds-button-primary-text-color: #010101;
+  --ds-button-secondary-background-color: #c2d7f233;
+  --ds-button-secondary-hover-background-color: #c2d7f247;
+  --ds-button-secondary-text-color: #fff;
+  --ds-button-size-large-membership-tier-vertical-align: -7px;
+  --ds-button-size-medium-membership-tier-vertical-align: -5px;
+  --ds-button-tertiary-background-color: #c2d7f21f;
+  --ds-button-tertiary-hover-background-color: #c2d7f229;
+  --ds-button-tertiary-on-surface-inactive-screen-background-color: #181b1e;
+  --ds-button-tertiary-on-surface-inactive-screen-hover-background-color: #202328;
+  --ds-button-tertiary-text-color: #fff;
+  --ds-button-tint-blue-background-color: #2f93f633;
+  --ds-button-tint-blue-hover-background-color: #2f93f680;
+  --ds-button-tint-blue-text-color: #2f93f6;
+  --ds-button-tint-cyan-background-color: #00c6d133;
+  --ds-button-tint-cyan-hover-background-color: #00c6d180;
+  --ds-button-tint-cyan-text-color: #00c6d1;
+  --ds-button-tint-green-background-color: #00c37d33;
+  --ds-button-tint-green-hover-background-color: #00c37d80;
+  --ds-button-tint-green-text-color: #00c37d;
+  --ds-button-tint-orange-background-color: #ff690d33;
+  --ds-button-tint-orange-hover-background-color: #ff690d80;
+  --ds-button-tint-orange-text-color: #ff690d;
+  --ds-button-tint-pink-background-color: #f443c233;
+  --ds-button-tint-pink-hover-background-color: #f443c280;
+  --ds-button-tint-pink-text-color: #f443c2;
+  --ds-button-tint-purple-background-color: #b400ff33;
+  --ds-button-tint-purple-hover-background-color: #b400ff80;
+  --ds-button-tint-purple-text-color: #b400ff;
+  --ds-button-tint-red-background-color: #f12c1833;
+  --ds-button-tint-red-hover-background-color: #f12c1880;
+  --ds-button-tint-red-text-color: #f12c18;
+  --ds-button-tint-yellow-background-color: #ffaf1333;
+  --ds-button-tint-yellow-hover-background-color: #ffaf1380;
+  --ds-button-tint-yellow-text-color: #ffaf13;
+  --ds-button-transparent-background-color: #0000;
+  --ds-button-transparent-disabled-background-color: #0000;
+  --ds-button-transparent-hover-background-color: #c2d7f229;
+  --ds-button-transparent-loading-background-color: #0000;
+  --ds-button-transparent-on-surface-inactive-screen-hover-background-color: #202328;
+  --ds-button-transparent-text-color: #fff;
+  --ds-color-border-contrast: #fff;
+  --ds-color-border-intense: #c2d7f252;
+  --ds-color-border-intense-solid: #3a4048;
+  --ds-color-border-inverted: #010101;
+  --ds-color-border-neutral: #c2d7f229;
+  --ds-color-border-neutral-solid: #202328;
+  --ds-color-border-permanent-black: #010101;
+  --ds-color-border-permanent-neutral-ondark: #c2d7f229;
+  --ds-color-border-permanent-neutral-onlight: #4066801f;
+  --ds-color-border-permanent-white: #fff;
+  --ds-color-glyphs-disabled: #c2d7f23d;
+  --ds-color-glyphs-error: #fa5b3c;
+  --ds-color-glyphs-inverted: #010101;
+  --ds-color-glyphs-inverted-disabled: #0c203d3d;
+  --ds-color-glyphs-inverted-secondary: #111c2ea3;
+  --ds-color-glyphs-inverted-tertiary: #0c203d7a;
+  --ds-color-glyphs-link: #4fa3f7;
+  --ds-color-glyphs-overlay: #fff;
+  --ds-color-glyphs-overlay-disabled: #ffffff3d;
+  --ds-color-glyphs-overlay-secondary: #ffffffa3;
+  --ds-color-glyphs-overlay-tertiary: #ffffff7a;
+  --ds-color-glyphs-permanent-black: #010101;
+  --ds-color-glyphs-permanent-disabled-ondark: #c2d7f23d;
+  --ds-color-glyphs-permanent-disabled-onlight: #0c203d3d;
+  --ds-color-glyphs-permanent-secondary-ondark: #c2d7f2a3;
+  --ds-color-glyphs-permanent-secondary-onlight: #111c2ea3;
+  --ds-color-glyphs-permanent-tertiary-ondark: #c2d7f27a;
+  --ds-color-glyphs-permanent-tertiary-onlight: #0c203d7a;
+  --ds-color-glyphs-permanent-white: #fff;
+  --ds-color-glyphs-primary: #fff;
+  --ds-color-glyphs-secondary: #c2d7f2a3;
+  --ds-color-glyphs-tertiary: #c2d7f27a;
+  --ds-color-overlay-dimmer-default: #010101cc;
+  --ds-color-overlay-dimmer-soft: #01010166;
+  --ds-color-overlay-highlighter-default: #ffffff4d;
+  --ds-color-overlay-highlighter-soft: #ffffff26;
+  --ds-color-overlay-surface-inverted: #fffc;
+  --ds-color-overlay-surface-modal: #101214;
+  --ds-color-surface-elevated-contrast: #c2d7f21f;
+  --ds-color-surface-elevated-neutral: #c2d7f214;
+  --ds-color-surface-inactive-contrast: #181b1f;
+  --ds-color-surface-inactive-inverted: #fff;
+  --ds-color-surface-inactive-neutral: #101214;
+  --ds-color-surface-inactive-neutral-2: #101214;
+  --ds-color-surface-inactive-permanent-black: #010101;
+  --ds-color-surface-inactive-permanent-dark-neutral: #101214;
+  --ds-color-surface-inactive-permanent-translucent-ondark: #c2d7f214;
+  --ds-color-surface-inactive-permanent-white: #fff;
+  --ds-color-surface-inactive-screen: #010101;
+  --ds-color-surface-inactive-screen-2: #010101;
+  --ds-color-surface-inactive-translucent: #c2d7f214;
+  --ds-color-surface-interactive-fader-feedback: #01010199;
+  --ds-color-surface-interactive-fader-rested: #01010166;
+  --ds-color-surface-interactive-permanent-black-feedback: #010101;
+  --ds-color-surface-interactive-permanent-black-rested: #222529;
+  --ds-color-surface-interactive-permanent-secondary-ondark-feedback: #c2d7f247;
+  --ds-color-surface-interactive-permanent-secondary-ondark-rested: #c2d7f233;
+  --ds-color-surface-interactive-permanent-secondary-onlight-feedback: #4066803d;
+  --ds-color-surface-interactive-permanent-secondary-onlight-rested: #40668029;
+  --ds-color-surface-interactive-permanent-tertiary-ondark-feedback: #c2d7f229;
+  --ds-color-surface-interactive-permanent-tertiary-ondark-rested: #c2d7f21f;
+  --ds-color-surface-interactive-permanent-tertiary-onlight-feedback: #4066801f;
+  --ds-color-surface-interactive-permanent-tertiary-onlight-rested: #40668014;
+  --ds-color-surface-interactive-permanent-white-feedback: #e3e9ed;
+  --ds-color-surface-interactive-permanent-white-rested: #fff;
+  --ds-color-surface-interactive-primary-feedback: #e3e9ed;
+  --ds-color-surface-interactive-primary-rested: #fff;
+  --ds-color-surface-interactive-secondary-feedback: #c2d7f247;
+  --ds-color-surface-interactive-secondary-rested: #c2d7f233;
+  --ds-color-surface-interactive-tertiary-feedback: #c2d7f229;
+  --ds-color-surface-interactive-tertiary-rested: #c2d7f21f;
+  --ds-color-tint-blue-20: #2f93f633;
+  --ds-color-tint-blue-50: #2f93f680;
+  --ds-color-tint-blue-base: #2f93f6;
+  --ds-color-tint-blue-feedback: #2e7aca;
+  --ds-color-tint-blue-text: #cdddfd;
+  --ds-color-tint-cyan-20: #00c6d133;
+  --ds-color-tint-cyan-50: #00c6d180;
+  --ds-color-tint-cyan-base: #00c6d1;
+  --ds-color-tint-cyan-feedback: #18a3ac;
+  --ds-color-tint-cyan-text: #caeef1;
+  --ds-color-tint-green-20: #00c37d33;
+  --ds-color-tint-green-50: #00c37d80;
+  --ds-color-tint-green-base: #00c37d;
+  --ds-color-tint-green-feedback: #17a168;
+  --ds-color-tint-green-text: #c7eed7;
+  --ds-color-tint-orange-20: #ff690d33;
+  --ds-color-tint-orange-50: #ff690d80;
+  --ds-color-tint-orange-base: #ff690d;
+  --ds-color-tint-orange-feedback: #d25911;
+  --ds-color-tint-orange-text: #ffd5bc;
+  --ds-color-tint-pink-20: #f443c233;
+  --ds-color-tint-pink-50: #f443c280;
+  --ds-color-tint-pink-base: #f443c2;
+  --ds-color-tint-pink-feedback: #d90d9f;
+  --ds-color-tint-pink-text: #fdddf4;
+  --ds-color-tint-purple-20: #b400ff33;
+  --ds-color-tint-purple-50: #b400ff80;
+  --ds-color-tint-purple-base: #b400ff;
+  --ds-color-tint-purple-feedback: #9610d1;
+  --ds-color-tint-purple-text: #f0c3ff;
+  --ds-color-tint-red-20: #f12c1833;
+  --ds-color-tint-red-50: #f12c1880;
+  --ds-color-tint-red-base: #f12c18;
+  --ds-color-tint-red-feedback: #c72a17;
+  --ds-color-tint-red-text: #ffc8b6;
+  --ds-color-tint-yellow-20: #ffaf1333;
+  --ds-color-tint-yellow-50: #ffaf1380;
+  --ds-color-tint-yellow-base: #ffaf13;
+  --ds-color-tint-yellow-feedback: #d29118;
+  --ds-color-tint-yellow-text: #ffe7c1;
+  --ds-cover-border-color: #c2d7f229;
+  --ds-cover-overlay-background-color: #010101cc;
+  --ds-cover-overlay-icon-color: #fff;
+  --ds-dominant-color-border-neutral-mix: #000 50%;
+  --ds-dominant-color-border-neutral-mix-for-dark-base: #0001 48%;
+  --ds-dominant-color-border-neutral-mix-for-light-base: #0001 72%;
+  --ds-dominant-color-glyphs-disabled-mix: #000 40%;
+  --ds-dominant-color-glyphs-disabled-mix-for-dark-base: #fff3 56%;
+  --ds-dominant-color-glyphs-disabled-mix-for-light-base: #fff1 72%;
+  --ds-dominant-color-glyphs-inverted-mix: #000 80%;
+  --ds-dominant-color-glyphs-inverted-mix-for-dark-base: #000 76%;
+  --ds-dominant-color-glyphs-inverted-mix-for-light-base: #000 80%;
+  --ds-dominant-color-glyphs-primary-mix: #fff 80%;
+  --ds-dominant-color-glyphs-primary-mix-for-dark-base: #fff 80%;
+  --ds-dominant-color-glyphs-primary-mix-for-light-base: #fff 80%;
+  --ds-dominant-color-glyphs-secondary-mix: #fff 20%;
+  --ds-dominant-color-glyphs-secondary-mix-for-dark-base: #fffc 72%;
+  --ds-dominant-color-glyphs-secondary-mix-for-light-base: #fff1 24%;
+  --ds-dominant-color-glyphs-tertiary-mix: #000 20%;
+  --ds-dominant-color-glyphs-tertiary-mix-for-dark-base: #fff9 64%;
+  --ds-dominant-color-glyphs-tertiary-mix-for-light-base: #fff1 48%;
+  --ds-dominant-color-surface-inactive-contrast-mix: #000 60%;
+  --ds-dominant-color-surface-inactive-contrast-mix-for-dark-base: #000 44%;
+  --ds-dominant-color-surface-inactive-contrast-mix-for-light-base: #000 60%;
+  --ds-dominant-color-surface-inactive-inverted-mix: #fff 80%;
+  --ds-dominant-color-surface-inactive-inverted-mix-for-dark-base: #fff 80%;
+  --ds-dominant-color-surface-inactive-inverted-mix-for-light-base: #fff 80%;
+  --ds-dominant-color-surface-inactive-neutral-2-mix: #000 68%;
+  --ds-dominant-color-surface-inactive-neutral-2-mix-for-dark-base: #000 56%;
+  --ds-dominant-color-surface-inactive-neutral-2-mix-for-light-base: #000 68%;
+  --ds-dominant-color-surface-inactive-neutral-mix: #000 68%;
+  --ds-dominant-color-surface-inactive-neutral-mix-for-dark-base: #000 56%;
+  --ds-dominant-color-surface-inactive-neutral-mix-for-light-base: #000 68%;
+  --ds-dominant-color-surface-inactive-screen-2-mix: #000 80%;
+  --ds-dominant-color-surface-inactive-screen-2-mix-for-dark-base: #000 76%;
+  --ds-dominant-color-surface-inactive-screen-2-mix-for-light-base: #000 80%;
+  --ds-dominant-color-surface-inactive-screen-mix: #000 80%;
+  --ds-dominant-color-surface-inactive-screen-mix-for-dark-base: #000 76%;
+  --ds-dominant-color-surface-inactive-screen-mix-for-light-base: #000 80%;
+  --ds-dominant-color-surface-inactive-translucent-mix: #0001 84%;
+  --ds-dominant-color-surface-inactive-translucent-mix-for-dark-base: #0001 72%;
+  --ds-dominant-color-surface-inactive-translucent-mix-for-light-base: #0001 84%;
+  --ds-dominant-color-surface-interactive-primary-feedback-mix: #fff 64%;
+  --ds-dominant-color-surface-interactive-primary-feedback-mix-for-dark-base: #fff 64%;
+  --ds-dominant-color-surface-interactive-primary-feedback-mix-for-light-base: #fff 64%;
+  --ds-dominant-color-surface-interactive-primary-rested-mix: #fff 80%;
+  --ds-dominant-color-surface-interactive-primary-rested-mix-for-dark-base: #fff 80%;
+  --ds-dominant-color-surface-interactive-primary-rested-mix-for-light-base: #fff 80%;
+  --ds-dominant-color-surface-interactive-secondary-feedback-mix: #000 20%;
+  --ds-dominant-color-surface-interactive-secondary-feedback-mix-for-dark-base: #0001 32%;
+  --ds-dominant-color-surface-interactive-secondary-feedback-mix-for-light-base: #0001 56%;
+  --ds-dominant-color-surface-interactive-secondary-rested-mix: #000 30%;
+  --ds-dominant-color-surface-interactive-secondary-rested-mix-for-dark-base: #0001 44%;
+  --ds-dominant-color-surface-interactive-secondary-rested-mix-for-light-base: #0001 64%;
+  --ds-dominant-color-surface-interactive-tertiary-feedback-mix: #000 40%;
+  --ds-dominant-color-surface-interactive-tertiary-feedback-mix-for-dark-base: #0001 48%;
+  --ds-dominant-color-surface-interactive-tertiary-feedback-mix-for-light-base: #0001 72%;
+  --ds-dominant-color-surface-interactive-tertiary-rested-mix: #000 50%;
+  --ds-dominant-color-surface-interactive-tertiary-rested-mix-for-dark-base: #0001 56%;
+  --ds-dominant-color-surface-interactive-tertiary-rested-mix-for-light-base: #0001 80%;
+  --ds-dropdown-list-background-color: #101214;
+  --ds-dropdown-list-border-color: #c2d7f229;
+  --ds-dropdown-list-item-background-color: #0000;
+  --ds-dropdown-list-item-disabled-glyphs-color: #c2d7f23d;
+  --ds-dropdown-list-item-feedback-background-color: #c2d7f229;
+  --ds-dropdown-list-item-left-detail-icon-color: #c2d7f2a3;
+  --ds-dropdown-list-item-right-detail-glyphs-color: #c2d7f2a3;
+  --ds-dropdown-list-item-right-detail-selected-icon-color: #c2d7f2a3;
+  --ds-dropdown-list-item-subtitle-glyphs-color: #c2d7f2a3;
+  --ds-dropdown-list-item-text-color: #fff;
+  --ds-dropdown-list-loading-icon-color: #fff;
+  --ds-dropdown-list-section-title-text-color: #c2d7f2a3;
+  --ds-dropdown-list-separator-color: #c2d7f229;
+  --ds-dropdown-menu-background-color: #101214;
+  --ds-dropdown-menu-border-color: #c2d7f229;
+  --ds-dropdown-menu-item-background-color: #0000;
+  --ds-dropdown-menu-item-destructive-glyphs-color: #f12c18;
+  --ds-dropdown-menu-item-disabled-glyphs-color: #c2d7f23d;
+  --ds-dropdown-menu-item-feedback-background-color: #c2d7f229;
+  --ds-dropdown-menu-item-left-detail-icon-color: #c2d7f2a3;
+  --ds-dropdown-menu-item-right-detail-checked-icon-color: #c2d7f2a3;
+  --ds-dropdown-menu-item-right-detail-glyphs-color: #c2d7f2a3;
+  --ds-dropdown-menu-item-right-detail-submenu-icon-color: #c2d7f27a;
+  --ds-dropdown-menu-item-subtitle-glyphs-color: #c2d7f2a3;
+  --ds-dropdown-menu-item-text-color: #fff;
+  --ds-dropdown-menu-loading-icon-color: #fff;
+  --ds-dropdown-menu-section-title-text-color: #c2d7f2a3;
+  --ds-dropdown-menu-separator-color: #c2d7f229;
+  --ds-dropdown-picker-chevron-color: #c2d7f2a3;
+  --ds-dropdown-picker-text-color: #fff;
+  --ds-focus-ring: 2px solid var(--ds-focus-ring-color);
+  --ds-focus-ring-color: #2f93f6;
+  --ds-icon-action-destructive-feedback-icon-color: #c72a17;
+  --ds-icon-action-destructive-icon-color: #f12c18;
+  --ds-icon-action-disabled-icon-color: #c2d7f23d;
+  --ds-icon-action-loading-icon-color: #c2d7f23d;
+  --ds-icon-action-overlay-primary-disabled-icon-color: #ffffff3d;
+  --ds-icon-action-overlay-primary-feedback-icon-color: #ffffffa3;
+  --ds-icon-action-overlay-primary-icon-color: #fff;
+  --ds-icon-action-overlay-secondary-disabled-icon-color: #ffffff3d;
+  --ds-icon-action-overlay-secondary-feedback-icon-color: #ffffff7a;
+  --ds-icon-action-overlay-secondary-icon-color: #ffffffa3;
+  --ds-icon-action-primary-feedback-icon-color: #c2d7f2a3;
+  --ds-icon-action-primary-icon-color: #fff;
+  --ds-icon-action-secondary-feedback-icon-color: #c2d7f27a;
+  --ds-icon-action-secondary-icon-color: #c2d7f2a3;
+  --ds-imagery-outline-width: 1px;
+  --ds-indicator-dot-blue-color: #2f93f6;
+  --ds-indicator-dot-cyan-color: #00c6d1;
+  --ds-indicator-dot-green-color: #00c37d;
+  --ds-indicator-dot-orange-color: #ff690d;
+  --ds-indicator-dot-pink-color: #f443c2;
+  --ds-indicator-dot-purple-color: #b400ff;
+  --ds-indicator-dot-red-color: #f12c18;
+  --ds-indicator-dot-yellow-color: #ffaf13;
+  --ds-info-message-error-illustration-icon-color: #ffc8b6;
+  --ds-info-message-error-illustration-shape-color: #f12c1833;
+  --ds-info-message-info-illustration-icon-color: #cdddfd;
+  --ds-info-message-info-illustration-shape-color: #2f93f633;
+  --ds-info-message-modal-background-color: #101214;
+  --ds-info-message-modal-border-color: #c2d7f229;
+  --ds-info-message-success-illustration-icon-color: #c7eed7;
+  --ds-info-message-success-illustration-shape-color: #00c37d33;
+  --ds-info-message-warning-illustration-icon-color: #ffe7c1;
+  --ds-info-message-warning-illustration-shape-color: #ffaf1333;
+  --ds-inline-tag-background-color: #c2d7f21f;
+  --ds-inline-tag-border-color: #c2d7f229;
+  --ds-inline-tag-hover-background-color: linear-gradient(#c2d7f229 0 0),
+    linear-gradient(#c2d7f21f 0 0);
+  --ds-inline-tag-remove-button-icon-color: #c2d7f2a3;
+  --ds-inline-tag-text-color: #fff;
+  --ds-inline-tag-text-secondary-color: #c2d7f2a3;
+  --ds-loading-icon-animation: rotate-clockwise 1s infinite linear;
+  --ds-meta-glyphs-color: #c2d7f2a3;
+  --ds-modal-background-color: #101214;
+  --ds-modal-border-color: #c2d7f229;
+  --ds-modal-fill-screen-background-color: #010101;
+  --ds-modal-scroll-divider-color: #c2d7f229;
+  --ds-modal-text-color: #fff;
+  --ds-overlay-badge-blue-background-color: #2f93f6;
+  --ds-overlay-badge-blue-icon-color: #010101;
+  --ds-overlay-badge-cyan-background-color: #00c6d1;
+  --ds-overlay-badge-cyan-icon-color: #010101;
+  --ds-overlay-badge-green-background-color: #00c37d;
+  --ds-overlay-badge-green-icon-color: #010101;
+  --ds-overlay-badge-neutral-background-color: #181b1f;
+  --ds-overlay-badge-neutral-icon-color: #fff;
+  --ds-overlay-badge-orange-background-color: #ff690d;
+  --ds-overlay-badge-orange-icon-color: #010101;
+  --ds-overlay-badge-purple-background-color: #b400ff;
+  --ds-overlay-badge-purple-icon-color: #010101;
+  --ds-overlay-badge-red-background-color: #f12c18;
+  --ds-overlay-badge-red-icon-color: #010101;
+  --ds-overlay-badge-yellow-background-color: #ffaf13;
+  --ds-overlay-badge-yellow-icon-color: #010101;
+  --ds-payment-card-border-color: #c2d7f229;
+  --ds-payment-card-placeholder-background-color: #181b1f;
+  --ds-payment-card-placeholder-glyph-color: #c2d7f27a;
+  --ds-placeholder-background-color: #181b1f;
+  --ds-placeholder-icon-color: #c2d7f27a;
+  --ds-play-button-disabled-background-color: #c2d7f214;
+  --ds-play-button-disabled-text-color: #c2d7f23d;
+  --ds-play-button-overlay-background-color: #01010166;
+  --ds-play-button-overlay-border-color: #fff;
+  --ds-play-button-overlay-hover-background-color: #01010199;
+  --ds-play-button-overlay-text-color: #fff;
+  --ds-play-button-primary-background-color: #fff;
+  --ds-play-button-primary-hover-background-color: #e3e9ed;
+  --ds-play-button-primary-text-color: #010101;
+  --ds-play-button-secondary-background-color: #c2d7f233;
+  --ds-play-button-secondary-hover-background-color: #c2d7f247;
+  --ds-play-button-secondary-text-color: #fff;
+  --ds-play-button-tertiary-background-color: #c2d7f21f;
+  --ds-play-button-tertiary-hover-background-color: #c2d7f229;
+  --ds-play-button-tertiary-text-color: #fff;
+  --ds-popover-background-color: #101214;
+  --ds-popover-border-color: #202328;
+  --ds-popover-text-color: #fff;
+  --ds-side-nav-divider-color: #c2d7f229;
+  --ds-side-nav-item-link-background-color: #0000;
+  --ds-side-nav-item-link-current-item-background-color: #c2d7f21f;
+  --ds-side-nav-item-link-feedback-background-color: #c2d7f229;
+  --ds-side-nav-item-link-left-detail-icon-color: #c2d7f2a3;
+  --ds-side-nav-item-link-right-detail-glyphs-color: #c2d7f2a3;
+  --ds-side-nav-item-link-subtitle-glyphs-color: #c2d7f2a3;
+  --ds-side-nav-section-title-color: #c2d7f2a3;
+  --ds-side-nav-subnav-item-link-background-color: #0000;
+  --ds-side-nav-subnav-item-link-current-item-background-color: #c2d7f21f;
+  --ds-side-nav-subnav-item-link-feedback-background-color: #c2d7f229;
+  --ds-side-nav-subnav-item-link-left-detail-icon-color: #c2d7f2a3;
+  --ds-side-nav-subnav-item-link-right-detail-glyphs-color: #c2d7f2a3;
+  --ds-side-nav-subnav-item-link-subtitle-glyphs-color: #c2d7f2a3;
+  --ds-skeleton-background-color: #c2d7f214;
+  --ds-slider-disabled-thumb-color: #c2d7f252;
+  --ds-slider-disabled-tickmark-color: #3a4048;
+  --ds-slider-disabled-track-filled-color: #c2d7f252;
+  --ds-slider-disabled-track-unfilled-color: #c2d7f229;
+  --ds-slider-discrete-disabled-thumb-color: #3a4048;
+  --ds-slider-discrete-style-filled-disabled-track-filled-color: #3a4048;
+  --ds-slider-thumb-color: #fff;
+  --ds-slider-tickmark-filled-color: #fff;
+  --ds-slider-tickmark-unfilled-color: #3a4048;
+  --ds-slider-track-filled-color: #fff;
+  --ds-slider-track-unfilled-color: #c2d7f229;
+  --ds-slider-value-background-color: #101214;
+  --ds-slider-value-border-color: #c2d7f229;
+  --ds-space-10: 10px;
+  --ds-space-12: 12px;
+  --ds-space-120: 120px;
+  --ds-space-16: 16px;
+  --ds-space-2: 2px;
+  --ds-space-20: 20px;
+  --ds-space-24: 24px;
+  --ds-space-32: 32px;
+  --ds-space-4: 4px;
+  --ds-space-40: 40px;
+  --ds-space-44: 44px;
+  --ds-space-48: 48px;
+  --ds-space-56: 56px;
+  --ds-space-6: 6px;
+  --ds-space-64: 64px;
+  --ds-space-72: 72px;
+  --ds-space-8: 8px;
+  --ds-space-80: 80px;
+  --ds-space-96: 96px;
+  --ds-spin-button-background-color: #c2d7f214;
+  --ds-spin-button-control-button-disabled-glyph-color: #c2d7f23d;
+  --ds-spin-button-control-button-feedback-background-color: #c2d7f229;
+  --ds-spin-button-control-button-glyph-color: #c2d7f2a3;
+  --ds-spin-button-focus-border-color: #c2d7f229;
+  --ds-spin-button-value-disabled-glyph-color: #c2d7f23d;
+  --ds-spin-button-value-edited-glyph-color: #2f93f6;
+  --ds-tab-nav-overlay-false-current-item-text-color: #fff;
+  --ds-tab-nav-overlay-false-item-text-color: #c2d7f2a3;
+  --ds-tab-nav-overlay-false-scroll-button-feedback-icon-color: #fff;
+  --ds-tab-nav-overlay-false-scroll-button-icon-color: #c2d7f2a3;
+  --ds-tab-nav-overlay-true-current-item-text-color: #fff;
+  --ds-tab-nav-overlay-true-item-text-color: #ffffffa3;
+  --ds-tab-nav-overlay-true-scroll-button-feedback-icon-color: #fff;
+  --ds-tab-nav-overlay-true-scroll-button-icon-color: #ffffffa3;
+  --ds-tile-blue-background-color: #2f93f6;
+  --ds-tile-blue-icon-color: #fff;
+  --ds-tile-blue-transparent-background-color: #2f93f633;
+  --ds-tile-blue-transparent-border-color: #2f93f633;
+  --ds-tile-blue-transparent-icon-color: #cdddfd;
+  --ds-tile-cyan-background-color: #00c6d1;
+  --ds-tile-cyan-icon-color: #fff;
+  --ds-tile-cyan-transparent-background-color: #00c6d133;
+  --ds-tile-cyan-transparent-border-color: #00c6d133;
+  --ds-tile-cyan-transparent-icon-color: #caeef1;
+  --ds-tile-green-background-color: #00c37d;
+  --ds-tile-green-icon-color: #fff;
+  --ds-tile-green-transparent-background-color: #00c37d33;
+  --ds-tile-green-transparent-border-color: #00c37d33;
+  --ds-tile-green-transparent-icon-color: #c7eed7;
+  --ds-tile-neutral-background-color: #181b1f;
+  --ds-tile-neutral-border-color: #c2d7f229;
+  --ds-tile-neutral-icon-color: #fff;
+  --ds-tile-neutral-transparent-background-color: #c2d7f214;
+  --ds-tile-neutral-transparent-border-color: #c2d7f229;
+  --ds-tile-neutral-transparent-icon-color: #fff;
+  --ds-tile-orange-background-color: #ff690d;
+  --ds-tile-orange-icon-color: #fff;
+  --ds-tile-orange-transparent-background-color: #ff690d33;
+  --ds-tile-orange-transparent-border-color: #ff690d33;
+  --ds-tile-orange-transparent-icon-color: #ffd5bc;
+  --ds-tile-purple-background-color: #b400ff;
+  --ds-tile-purple-icon-color: #fff;
+  --ds-tile-purple-transparent-background-color: #b400ff33;
+  --ds-tile-purple-transparent-border-color: #b400ff33;
+  --ds-tile-purple-transparent-icon-color: #f0c3ff;
+  --ds-tile-red-background-color: #f12c18;
+  --ds-tile-red-icon-color: #fff;
+  --ds-tile-red-transparent-background-color: #f12c1833;
+  --ds-tile-red-transparent-border-color: #f12c1833;
+  --ds-tile-red-transparent-icon-color: #ffc8b6;
+  --ds-tile-yellow-background-color: #ffaf13;
+  --ds-tile-yellow-icon-color: #010101;
+  --ds-tile-yellow-transparent-background-color: #ffaf1333;
+  --ds-tile-yellow-transparent-border-color: #ffaf1333;
+  --ds-tile-yellow-transparent-icon-color: #ffe7c1;
+  --ds-typography-font-size-100: 12px;
+  --ds-typography-font-size-200: 14px;
+  --ds-typography-font-size-300: 16px;
+  --ds-typography-font-size-400: 18px;
+  --ds-typography-font-size-50: 10px;
+  --ds-typography-font-size-500: 20px;
+  --ds-typography-font-size-600: 24px;
+  --ds-typography-font-size-700: 28px;
+  --ds-typography-font-size-800: 32px;
+  --ds-typography-font-size-900: 40px;
+  --ds-typography-line-height-100: 16px;
+  --ds-typography-line-height-200: 20px;
+  --ds-typography-line-height-300: 24px;
+  --ds-typography-line-height-400: 28px;
+  --ds-typography-line-height-50: 12px;
+  --ds-typography-line-height-500: 32px;
+  --ds-typography-line-height-600: 40px;
+  --ds-typography-line-height-700: 48px;
+  --ds-zerocase-illustration-icon-color: #c2d7f2a3;
+  --ds-zerocase-illustration-shape-color: #c2d7f214;
+  --faq-accordion-background-color: #0000;
+  --faq-accordion-border-color: #c2d7f229;
+  --faq-accordion-link-color: #4fa3f7;
+  --faq-accordion-toggle-button-icon-color: #c2d7f2a3;
+  --features-accordion-background-color: #101214;
+  --features-accordion-border-color: #c2d7f229;
+  --features-accordion-progress-bar-background-color: var(--ds-color-surface-inactive-inverted);
+  --field-radio-cells-group-background-color: #c2d7f214;
+  --field-radio-cells-group-hover-background-color: #c2d7f229;
+  --field-radio-cells-group-selected-background-color: #c2d7f21f;
+  --flyout-menu-background-color: var(--ds-color-overlay-surface-modal);
+  --flyout-menu-border-color: var(--ds-color-border-neutral-solid);
+  --flyout-text-active-color: var(--ds-color-glyphs-primary);
+  --flyout-text-rest-color: var(--ds-color-glyphs-secondary);
+  --form-element-description-text-color: #c2d7f2a3;
+  --form-element-error-message-text-color: #fa5b3c;
+  --form-element-label-option-text-color: #c2d7f27a;
+  --form-element-label-required-text-color: #c2d7f27a;
+  --form-element-label-text-color: #fff;
+  --global-player-current-height: 0px;
+  --graduation-fill: #7e899933;
+  --interactive-feedback: var(--ds-color-surface-interactive-tertiary-feedback);
+  --interactive-rested: var(--ds-color-surface-interactive-tertiary-rested);
+  --interactive-tag-disabled-background-color: #c2d7f214;
+  --interactive-tag-disabled-text-color: #c2d7f23d;
+  --interactive-tag-hover-background-color: #c2d7f229;
+  --landing-page-cover-gallery-card-description-color: #c2d7f2a3;
+  --landing-page-cover-gallery-card-footer-background-color: #101214;
+  --landing-page-cover-gallery-card-headline-color: #fff;
+  --landing-page-sign-up-block-text-color: #fff;
+  --landing-page-testimonials-long-review-block-secondary-text-color: #c2d7f2a3;
+  --landing-page-testimonials-long-review-block-text-color: #fff;
+  --landing-page-testimonials-short-review-block-secondary-text-color: #c2d7f2a3;
+  --landing-page-testimonials-short-review-block-text-color: #fff;
+  --landing-page-testimonials-short-review-yellow-text-color: #ffaf13;
+  --media-feed-post-preview-area-bottom-offset: 16px;
+  --membership-banner-content-flex-direction: column;
+  --membership-banner-content-text-flex-basis: auto;
+  --membership-sharing-dashboard-topbar-height: 56px;
+  --membership-sharing-dashboard-topbar-mobile-background-color: var(--ds-color-surface-inactive-screen-2);
+  --mentions-suggestion-hover-background-color: #c2d7f229;
+  --mentions-suggestions-background-color: #101214;
+  --mentions-suggestions-border-color: #c2d7f229;
+  --mentions-suggestions-text-color: #fff;
+  --midi-editor-background-color: var(--ds-color-surface-inactive-neutral);
+  --midi-editor-drum-pattern-white-fill: #23282c;
+  --midi-editor-octave-pattern-black-fill: #181c1e;
+  --midi-editor-pad-label-background: var(--ds-color-surface-interactive-tertiary-rested);
+  --midi-editor-pad-label-background-disabled: var(--ds-color-surface-inactive-neutral);
+  --midi-editor-pad-label-background-hover: var(--ds-color-surface-interactive-tertiary-feedback);
+  --midi-editor-piano-roll-row-count: 128;
+  --midi-editor-roll-labels-width: 40px;
+  --midi-editor-roll-piano-keys-white-ctoe-1-height: 16px;
+  --midi-editor-roll-piano-keys-white-ctoe-2-height: 18px;
+  --midi-editor-roll-piano-keys-white-ftob-1-height: 17px;
+  --midi-editor-roll-piano-keys-white-ftob-2-height: 18px;
+  --midi-editor-roll-piano-keys-width: 58px;
+  --midi-editor-ruler-buttons-group-width: 96px;
+  --midi-roll-key-simple-height: 16px;
+  --midi-roll-key-skeuomorphic-height: 10px;
+  --mix-editor-area-selection-background-color: #d3dce21a;
+  --mix-editor-area-selection-box-shadow: #d3dce24d;
+  --mix-editor-arrangement-view-grid-height: 0px;
+  --mix-editor-background-color: var(--ds-color-surface-inactive-screen);
+  --mix-editor-body-background-color: var(--ds-color-surface-inactive-screen);
+  --mix-editor-border-color: #7e899933;
+  --mix-editor-button-transition: color .2s, border-color .2s, background-color .1s, opacity .2s;
+  --mix-editor-footer-background-color: var(--ds-color-surface-inactive-neutral);
+  --mix-editor-panel-height: 320px;
+  --mix-editor-region-selected-box-shadow: inset 0 0 0 1px #fff;
+  --mix-editor-region-top: 2px;
+  --mix-editor-region-vertical-guide: #fff;
+  --mix-editor-ruler-buttons-group-width: 120px;
+  --mix-editor-ruler-height: 40px;
+  --mix-editor-scrollbar-active-color: #fff3;
+  --mix-editor-scrollbar-color: #ffffff4d;
+  --mix-editor-scrollbar-container-color: #0000004d;
+  --mix-editor-sidetab-bg-color: var(--ds-color-overlay-surface-modal);
+  --mix-editor-sidetab-border-color: #191b20;
+  --mix-editor-take-lane-height: 28px;
+  --mix-editor-take-region-top: 2.5px;
+  --mix-editor-take-waveform-height: 22px;
+  --mix-editor-text-color: var(--ds-color-glyphs-primary);
+  --mix-editor-track-background-color: #181d20;
+  --mix-editor-track-border-color: var(--ds-color-border-inverted);
+  --mix-editor-track-collapsed-height: 28px;
+  --mix-editor-track-group-header-height: 30px;
+  --mix-editor-track-header-background-color: var(--ds-color-surface-interactive-tertiary-rested);
+  --mix-editor-track-header-border-color: var(--ds-color-border-inverted);
+  --mix-editor-track-header-dropping-background-color: var(--ds-color-surface-interactive-secondary-feedback);
+  --mix-editor-track-header-frozen-background-color: var(--ds-color-surface-interactive-secondary-rested);
+  --mix-editor-track-header-muted-background-color: var(--ds-color-surface-interactive-tertiary-rested);
+  --mix-editor-track-header-selected-background-color: var(--ds-color-surface-interactive-tertiary-feedback);
+  --mix-editor-track-headers-container-border-color: #181d20;
+  --mix-editor-track-height: 82px;
+  --mix-editor-waveform-collapsed-height: 24px;
+  --mix-editor-waveform-height: 61px;
+  --modal-background: #101214;
+  --modal-color: #fff;
+  --nav-bar-current-height: 0px;
+  --new-intensity-knob-cursor-color: #fff;
+  --new-intensity-knob-name-color: var(--ds-color-glyphs-secondary);
+  --new-intensity-knob-shape-color: #181d20;
+  --new-knob-name-color: #d3dce2;
+  --new-knob-name-color-inactive: var(--ds-color-glyphs-secondary);
+  --new-slider-background-color: #282c32;
+  --new-slider-cursor-shape-background-color: #fff;
+  --notification-badge-background-color: #f12c18;
+  --notification-badge-text-color: #fff;
+  --notification-bottom-safe-area: env(safe-area-inset-bottom);
+  --page-control-item-active-color: #fff;
+  --page-control-item-inactive-color: #ffffff4d;
+  --paywall-background-color: var(--ds-color-surface-inactive-permanent-black);
+  --paywall-page-container-margin-y: 80px;
+  --pedal-background-color: var(--ds-color-surface-inactive-neutral);
+  --pedal-background-color-inactive: var(--ds-color-surface-inactive-neutral);
+  --radio-button-background-color: #c2d7f21f;
+  --radio-button-border-color: #c2d7f229;
+  --radio-button-cell-description-text-color: #c2d7f2a3;
+  --radio-button-cell-disabled-description-text-color: #c2d7f23d;
+  --radio-button-cell-disabled-label-text-color: #c2d7f23d;
+  --radio-button-cell-label-text-color: #fff;
+  --radio-button-checked-background-color: #fff;
+  --radio-button-checked-border-color: #0000;
+  --radio-button-checked-hover-background-color: #e3e9ed;
+  --radio-button-checked-indicator-color: #010101;
+  --radio-button-disabled-background-color: #c2d7f214;
+  --radio-button-disabled-border-color: #0000;
+  --radio-button-disabled-checked-indicator-color: #c2d7f23d;
+  --radio-button-hover-background-color: #c2d7f229;
+  --region-fade-bg-color: #01010133;
+  --removable-tag-remove-button-icon-color: #c2d7f2a3;
+  --report-other-steps-background-color: #c2d7f214;
+  --sampler-display-waveform-fade: var(--ds-color-overlay-dimmer-soft);
+  --sampler-pad-not-mapped-background: var(--ds-color-surface-inactive-contrast);
+  --sampler-pad-selected-border-color: var(--ds-color-border-contrast);
+  --sampler-pad-width: 62px;
+  --search-form-button-color: #c2d7f2a3;
+  --search-form-input-background-color: #c2d7f214;
+  --search-form-input-border-color: #c2d7f229;
+  --search-form-input-color: #fff;
+  --search-form-input-placeholder-color: #c2d7f27a;
+  --segmented-control-background-color: #c2d7f214;
+  --segmented-control-contrast-false-item-color: #c2d7f2a3;
+  --segmented-control-contrast-false-selected-item-background-color: #c2d7f21f;
+  --segmented-control-contrast-false-selected-item-border-color: #c2d7f229;
+  --segmented-control-contrast-false-selected-item-color: #fff;
+  --segmented-control-contrast-true-item-color: #fff;
+  --segmented-control-contrast-true-selected-item-background-color: #fff;
+  --segmented-control-contrast-true-selected-item-border-color: #0000;
+  --segmented-control-contrast-true-selected-item-color: #010101;
+  --segmented-control-disabled-item-color: #c2d7f23d;
+  --segmented-control-disabled-selected-item-background-color: #c2d7f214;
+  --segmented-control-disabled-selected-item-border-color: #0000;
+  --segmented-control-disabled-selected-item-color: #c2d7f23d;
+  --select-background-color: #c2d7f214;
+  --select-disabled-background-color: #c2d7f214;
+  --select-disabled-icon-color: #c2d7f23d;
+  --select-disabled-text-color: #c2d7f23d;
+  --select-error-background-color: #f12c1833;
+  --select-focus-border-color: #c2d7f229;
+  --select-icon-color: #c2d7f2a3;
+  --select-option-background-color: #101214;
+  --select-placeholder-text-color: #c2d7f27a;
+  --selectable-tag-selected-background-color: #fff;
+  --selectable-tag-selected-hover-background-color: #e3e9ed;
+  --selectable-tag-selected-text-color: #010101;
+  --selectable-tag-selected-text-secondary-color: #111c2ea3;
+  --settings-inline-option-background-color: #c2d7f21f;
+  --settings-inline-option-hover-background-color: #c2d7f229;
+  --show-for-dark-theme-display: block;
+  --show-for-light-theme-display: none;
+  --step-pagination-control-static-item-active-background-color: #fff;
+  --step-pagination-control-static-item-rested-background-color: #ffffff4d;
+  --streaks-dashboard-hero-background-color: var(--ds-color-tint-green-50);
+  --studio-region-fade-handler-hitbox-scale: 2;
+  --studio-region-selected-border-width: 1px;
+  --switch-cell-description-text-color: #c2d7f2a3;
+  --switch-cell-disabled-description-text-color: #c2d7f23d;
+  --switch-cell-disabled-label-text-color: #c2d7f23d;
+  --switch-cell-label-text-color: #fff;
+  --switch-disabled-button-background-color: #c2d7f214;
+  --switch-disabled-thumb-background-color: #c2d7f23d;
+  --switch-off-button-background-color: #c2d7f233;
+  --switch-off-hover-button-background-color: #c2d7f247;
+  --switch-on-button-background-color: #fff;
+  --switch-on-hover-button-background-color: #e3e9ed;
+  --switch-thumb-background-color: #010101;
+  --tab-bar-current-height: 64px;
+  --tab-nav-arrow-background-color: #010101;
+  --tab-nav-arrow-icon-color: #c2d7f2a3;
+  --tab-nav-current-height: 40px;
+  --tab-nav-item-current-item-text-color: #fff;
+  --tab-nav-item-text-color: #c2d7f2a3;
+  --tag-background-color: #c2d7f21f;
+  --tag-text-color: #fff;
+  --tag-text-secondary-color: #c2d7f2a3;
+  --text-area-background-color: #c2d7f214;
+  --text-area-character-counter-disabled-text-color: #c2d7f23d;
+  --text-area-character-counter-text-color: #c2d7f2a3;
+  --text-area-disabled-background-color: #c2d7f214;
+  --text-area-disabled-text-color: #c2d7f23d;
+  --text-area-error-background-color: #f12c1833;
+  --text-area-focus-border-color: #c2d7f229;
+  --text-area-placeholder-text-color: #c2d7f27a;
+  --text-input-background-color: #c2d7f214;
+  --text-input-disabled-background-color: #c2d7f214;
+  --text-input-disabled-icon-color: #c2d7f23d;
+  --text-input-disabled-text-color: #c2d7f23d;
+  --text-input-error-background-color: #f12c1833;
+  --text-input-error-border-color: #f12c18;
+  --text-input-focus-border-color: #c2d7f229;
+  --text-input-icon-color: #c2d7f2a3;
+  --text-input-placeholder-text-color: #c2d7f27a;
+  --tidal-alt-1: #f7f7f7;
+  --tidal-alt-2: #d3d6e5;
+  --time-picker-background-color: #c2d7f214;
+  --time-picker-disabled-background-color: #c2d7f214;
+  --time-picker-disabled-text-color: #c2d7f23d;
+  --time-picker-error-background-color: #f12c1833;
+  --time-picker-focus-border-color: #c2d7f229;
+  --time-picker-placeholder-text-color: #c2d7f27a;
+  --title-bar-background-color: #010101;
+  --title-bar-border-bottom-color: #c2d7f229;
+  --tooltip-background-color: #fff;
+  --tooltip-text-color: #010101;
+  --top-bar-current-height: 64px;
+  --user-content-area-emphasis-color: #c2d7f2a3;
+  --user-content-area-link-color: #4fa3f7;
+  --user-content-area-text-color: #fff;
+  --user-content-area-time-color: #2f93f6;
+  --video-track-container-bottom-offset: 20px;
+  --walkthrough-popover-background-color: #101214;
+  --walkthrough-popover-color: #fff;
+}
+
+.bl-official { font-family: "BandLab Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+.bl-official button { font-family: inherit; }
+
+
+.bl-official .comment-author-name, .bl-official .conversation-input-attachment .conversation-input-attachment-info-title, .bl-official .dropdown-menu-link, .bl-official .fanreach-creation-form-step-1-attachment, .bl-official .global-player-artist, .bl-official .global-player-song, .bl-official .landing-page-cover-gallery-card-headline, .bl-official .mentions-suggestions-fullname, .bl-official .mentions-suggestions-username, .bl-official .mix-editor-header-project-name, .bl-official .mix-editor-select-value, .bl-official .mix-editor-track-header-name input, .bl-official .notification-tile-metadata, .bl-official .post-card-header-attachment .post-card-header-content-group, .bl-official .post-card-header-subtitle, .bl-official .post-card-header-title a, .bl-official .post-card-header > :nth-child(2), .bl-official .post-tile-body, .bl-official .post-tile-subtitle, .bl-official .post-tile-title, .bl-official .profile-tile-subtitle, .bl-official .profile-tile-title, .bl-official .profile-tile-title :is(a, span), .bl-official .revision-player-subtitle, .bl-official .revision-player-title, .bl-official .select-multiple-users-tag .tag-text, .bl-official .sounds-browse-chart-pack-description, .bl-official .sounds-filters-grid-search, .bl-official .sounds-search-results-count, .bl-official .tab-bar-title, .bl-official .text-truncate, .bl-official .tooltip-text, .bl-official .user-badge-container, .bl-official :is(.fanreach-creation-form-step-1-attachment, .fanreach-creation-form-step-2-attachment) > .attachment-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.bl-official .ds-glyphs-secondary { color: var(--ds-color-glyphs-secondary) }
+.bl-official .angularjs-ds-info-message-button:active, .bl-official .angularjs-ds-info-message-button:focus, .bl-official .angularjs-ds-info-message-button:hover, .bl-official .angularjs-ds-zerocase-button:active, .bl-official .angularjs-ds-zerocase-button:focus, .bl-official .angularjs-ds-zerocase-button:hover, .bl-official .ds-button:active, .bl-official .ds-button:focus, .bl-official .ds-button:hover, .bl-official .ds-icon-button:active, .bl-official .ds-icon-button:focus, .bl-official .ds-icon-button:hover, .bl-official .undecorated-anchor:active, .bl-official .undecorated-anchor:focus, .bl-official .undecorated-anchor:hover, .bl-official a { text-decoration: none }
+.bl-official .typography-footnote-regular { font-weight: 400; letter-spacing: 0.0125em }
+.bl-official .typography-footnote-medium, .bl-official .typography-footnote-regular { font-size: var(--ds-typography-font-size-100); line-height: var(--ds-typography-line-height-100); margin: 0px }
+.bl-official .typography-footnote-medium { font-weight: 500 }
+.bl-official .typography-footnote-compact-regular { font-weight: 400; letter-spacing: 0.0125em }
+.bl-official .typography-footnote-compact-medium, .bl-official .typography-footnote-compact-regular { font-size: var(--ds-typography-font-size-50); line-height: var(--ds-typography-line-height-50); margin: 0px }
+.bl-official .typography-footnote-compact-medium { font-weight: 500 }
+.bl-official .angularjs-ds-info-message-button, .bl-official .angularjs-ds-zerocase-button, .bl-official .ds-button, .bl-official .ds-icon-button { align-items: center; background: var(--button-background); border: medium; border-radius: var(--button-border-radius,9999px); color: var(--button-text-color); cursor: var(--button-cursor,pointer); display: inline-flex; font-style: inherit; font-variant-caps: inherit; font-weight: inherit; font-width: inherit; font-size: inherit; line-height: inherit; font-family: inherit; font-size-adjust: inherit; font-kerning: inherit; font-variant-alternates: inherit; font-variant-ligatures: inherit; font-variant-east-asian: inherit; font-variant-position: inherit; font-variant-emoji: inherit; font-feature-settings: inherit; font-optical-sizing: inherit; font-variation-settings: inherit; font-variant-numeric: tabular-nums; gap: 4px; justify-content: center; min-height: var(--button-min-height); padding: var(--button-padding); position: relative; text-align: center; transition-duration: 0.1s; transition-property: background, color; transition-timing-function: cubic-bezier(0, 0, 0.2, 1) }
+@media (hover) and (pointer: fine) {
+  .bl-official .angularjs-ds-info-message-button:not(:disabled, [aria-disabled="true"]):hover, .bl-official .angularjs-ds-zerocase-button:not(:disabled, [aria-disabled="true"]):hover, .bl-official .ds-button:not(:disabled, [aria-disabled="true"]):hover, .bl-official .ds-icon-button:not(:disabled, [aria-disabled="true"]):hover { background: var(--button-hover-background) }
+}
+.bl-official .angularjs-ds-info-message-button:focus-visible, .bl-official .angularjs-ds-zerocase-button:focus-visible, .bl-official .ds-button:focus-visible, .bl-official .ds-icon-button:focus-visible { outline: var(--ds-focus-ring); outline-offset: 1px }
+.bl-official .angularjs-ds-info-message-button:is(:disabled, [aria-disabled="true"]), .bl-official .angularjs-ds-zerocase-button:is(:disabled, [aria-disabled="true"]), .bl-official .ds-button:is(:disabled, [aria-disabled="true"]), .bl-official .ds-icon-button:is(:disabled, [aria-disabled="true"]) { --button-background: var(--ds-button-disabled-background-color); --button-icon-color: var(--ds-button-disabled-text-color); --button-text-color: var(--ds-button-disabled-text-color); cursor: default; opacity: 1; pointer-events: auto }
+.bl-official .ds-button[aria-pressed="true"][aria-pressed="true"], .bl-official .ds-icon-button[aria-pressed="true"][aria-pressed="true"], .bl-official [aria-pressed="true"][aria-pressed="true"].angularjs-ds-info-message-button, .bl-official [aria-pressed="true"][aria-pressed="true"].angularjs-ds-zerocase-button { background: var(--button-pressed-background,var(--button-background)); color: var(--button-pressed-text-color,var(--button-text-color)) }
+@media (hover) and (pointer: fine) {
+  .bl-official .ds-button[aria-pressed="true"][aria-pressed="true"]:not(:disabled, [aria-disabled="true"]):hover, .bl-official .ds-icon-button[aria-pressed="true"][aria-pressed="true"]:not(:disabled, [aria-disabled="true"]):hover, .bl-official [aria-pressed="true"][aria-pressed="true"].angularjs-ds-info-message-button:not(:disabled, [aria-disabled="true"]):hover, .bl-official [aria-pressed="true"][aria-pressed="true"].angularjs-ds-zerocase-button:not(:disabled, [aria-disabled="true"]):hover { background: var(--button-pressed-hover-background,var(--button-pressed-background,var(--button-background))); color: var(--button-pressed-hover-color,var(--button-pressed-text-color,var(--button-text-color))) }
+}
+.bl-official .ds-button.is-loading, .bl-official .ds-icon-button.is-loading, .bl-official .is-loading.angularjs-ds-info-message-button, .bl-official .is-loading.angularjs-ds-zerocase-button { --button-background: var(--ds-button-loading-background-color); --button-icon-color: #0000; --button-text-color: #0000 }
+.bl-official :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button, .ds-icon-button) svg { flex-shrink: 0 }
+.bl-official .ds-button-size-large { --button-min-height: 48px; --button-padding: 12px 16px; --button-icon-height: 24px; --button-membership-tier-vertical-align: var(--ds-button-size-large-membership-tier-vertical-align) }
+.bl-official .ds-button-size-large, .bl-official .ds-button-size-medium { --button-text-padding-inline: 4px; font-size: var(--ds-typography-font-size-300); font-weight: 500; letter-spacing: -0.005em; line-height: var(--ds-typography-line-height-300); margin: 0px }
+.bl-official .ds-button-size-medium { --button-min-height: 40px; --button-padding: 8px 12px; --button-icon-height: 20px; --button-membership-tier-vertical-align: var(--ds-button-size-medium-membership-tier-vertical-align) }
+.bl-official .ds-button-size-compact { --button-min-height: 32px; --button-padding: 6px 12px }
+.bl-official .ds-button-size-compact, .bl-official .ds-button-size-tiny { --button-icon-height: 16px; --button-text-padding-inline: 2px; --button-membership-tier-vertical-align: -3px; font-size: var(--ds-typography-font-size-200); font-weight: 500; letter-spacing: 0.005em; line-height: var(--ds-typography-line-height-200); margin: 0px }
+.bl-official .ds-button-size-tiny { --button-min-height: 28px; --button-padding: 4px 10px }
+.bl-official .ds-icon-button-size-large:where(.ds-icon-button-shape-circle) { flex-shrink: 0; --button-icon-height: 24px; height: 48px; width: 48px }
+.bl-official .ds-icon-button-size-large:where(.ds-icon-button-shape-pill) { flex-shrink: 0; --button-icon-height: 24px; height: 48px; width: 64px }
+.bl-official .ds-icon-button-size-medium:where(.ds-icon-button-shape-circle) { flex-shrink: 0; --button-icon-height: 20px; height: 40px; width: 40px }
+.bl-official .ds-icon-button-size-medium:where(.ds-icon-button-shape-pill) { flex-shrink: 0; --button-icon-height: 20px; height: 40px; width: 52px }
+.bl-official .ds-icon-button-size-compact:where(.ds-icon-button-shape-circle) { flex-shrink: 0; --button-icon-height: 16px; height: 32px; width: 32px }
+.bl-official .ds-icon-button-size-compact:where(.ds-icon-button-shape-pill) { flex-shrink: 0; --button-icon-height: 16px; height: 32px; width: 40px }
+.bl-official .ds-icon-button-size-tiny:where(.ds-icon-button-shape-circle) { flex-shrink: 0; --button-icon-height: 16px; height: 28px; width: 28px }
+.bl-official .ds-icon-button-size-tiny:where(.ds-icon-button-shape-pill) { flex-shrink: 0; --button-icon-height: 16px; height: 28px; width: 36px }
+.bl-official .ds-button-full-width { width: 100% }
+.bl-official .ds-button-with-min-width { min-width: calc(2 * var(--button-min-height)) }
+.bl-official .ds-button-color-primary, .bl-official .ds-button-color-primary-on-surface-inactive-screen { --button-background: var(--ds-button-primary-background-color); --button-text-color: var(--ds-button-primary-text-color); --button-hover-background: var(--ds-button-primary-hover-background-color) }
+.bl-official .ds-button-color-primary-on-surface-inactive-screen, .bl-official .ds-button-color-tertiary-on-surface-inactive-screen { --ds-button-disabled-background-color: var(--ds-button-disabled-on-surface-inactive-screen-background-color); --ds-button-loading-background-color: var(--ds-button-loading-on-surface-inactive-screen-background-color) }
+.bl-official .ds-button-color-secondary { --button-background: var(--ds-button-secondary-background-color); --button-text-color: var(--ds-button-secondary-text-color); --button-hover-background: var(--ds-button-secondary-hover-background-color) }
+.bl-official .ds-button-color-tertiary { --button-background: var(--ds-button-tertiary-background-color); --button-text-color: var(--ds-button-tertiary-text-color); --button-hover-background: var(--ds-button-tertiary-hover-background-color) }
+.bl-official .ds-button-color-tertiary-on-surface-inactive-screen { --button-background: var(--ds-button-tertiary-on-surface-inactive-screen-background-color); --button-text-color: var(--ds-button-tertiary-text-color); --button-hover-background: var(--ds-button-tertiary-on-surface-inactive-screen-hover-background-color) }
+.bl-official .ds-button-color-transparent { --button-hover-background: var(--ds-button-transparent-hover-background-color) }
+.bl-official .ds-button-color-transparent, .bl-official .ds-button-color-transparent-on-surface-inactive-screen { --button-background: var(--ds-button-transparent-background-color); --button-text-color: var(--ds-button-transparent-text-color); --ds-button-disabled-background-color: var(--ds-button-transparent-disabled-background-color); --ds-button-loading-background-color: var(--ds-button-transparent-loading-background-color) }
+.bl-official .ds-button-color-transparent-on-surface-inactive-screen { --button-hover-background: var(--ds-button-transparent-on-surface-inactive-screen-hover-background-color) }
+.bl-official .ds-button-color-destructive-primary { --button-background: var(--ds-button-destructive-primary-background-color); --button-text-color: var(--ds-button-destructive-primary-text-color); --button-hover-background: var(--ds-button-destructive-primary-hover-background-color) }
+.bl-official .ds-button-color-destructive-secondary { --button-background: var(--ds-button-destructive-secondary-background-color); --button-text-color: var(--ds-button-destructive-secondary-text-color); --button-hover-background: var(--ds-button-destructive-secondary-hover-background-color) }
+.bl-official .ds-button-color-fader { --button-background: var(--ds-button-fader-background-color); --button-text-color: var(--ds-button-fader-text-color); --button-hover-background: var(--ds-button-fader-hover-background-color) }
+.bl-official .ds-button-color-permanent-white { --button-background: var(--ds-button-permanent-white-background-color); --button-text-color: var(--ds-button-permanent-white-text-color); --button-hover-background: var(--ds-button-permanent-white-hover-background-color) }
+.bl-official .ds-button-color-permanent-secondary-ondark { --button-background: var(--ds-button-permanent-secondary-ondark-background-color); --button-text-color: var(--ds-button-permanent-secondary-ondark-text-color); --button-hover-background: var(--ds-button-permanent-secondary-ondark-hover-background-color); --ds-button-disabled-background-color: var(--ds-button-permanent-secondary-ondark-disabled-background-color); --ds-button-disabled-text-color: var(--ds-button-permanent-secondary-ondark-disabled-text-color); --ds-button-loading-background-color: var(--ds-button-permanent-secondary-ondark-loading-background-color); --ds-button-loading-icon-color: var(--ds-button-permanent-secondary-ondark-loading-icon-color) }
+.bl-official .ds-button-color-monetization-primary { --button-background: var(--ds-button-monetization-primary-background-color); --button-icon-color: var(--ds-button-monetization-primary-icon-color); --button-text-color: var(--ds-button-monetization-primary-text-color); --button-hover-background: var(--ds-button-monetization-primary-hover-background-color) }
+.bl-official .ds-button-color-monetization-secondary { --button-background: var(--ds-button-monetization-secondary-background-color); --button-icon-color: var(--ds-button-monetization-secondary-icon-color); --button-text-color: var(--ds-button-monetization-secondary-text-color); --button-hover-background: var(--ds-button-monetization-secondary-hover-background-color) }
+.bl-official .ds-button-color-monetization-tertiary { --button-background: var(--ds-button-monetization-tertiary-background-color); --button-icon-color: var(--ds-button-monetization-tertiary-icon-color); --button-text-color: var(--ds-button-monetization-tertiary-text-color); --button-hover-background: var(--ds-button-monetization-tertiary-hover-background-color) }
+.bl-official .ds-button-color-monetization-transparent { --button-background: var(--ds-button-monetization-transparent-background-color); --button-icon-color: var(--ds-button-monetization-transparent-icon-color); --button-text-color: var(--ds-button-monetization-transparent-text-color); --button-hover-background: var(--ds-button-monetization-transparent-hover-background-color); --ds-button-disabled-background-color: var(--ds-button-monetization-transparent-disabled-background-color); --ds-button-loading-background-color: var(--ds-button-monetization-transparent-loading-background-color) }
+.bl-official .ds-button-color-dominant-primary { --button-background: var(--ds-dominant-color-surface-interactive-primary-rested); --button-text-color: var(--ds-dominant-color-glyphs-inverted); --button-hover-background: var(--ds-dominant-color-surface-interactive-primary-feedback) }
+.bl-official .ds-button-color-dominant-secondary { --button-background: var(--ds-dominant-color-surface-interactive-secondary-rested); --button-text-color: var(--ds-dominant-color-glyphs-primary); --button-hover-background: var(--ds-dominant-color-surface-interactive-secondary-feedback) }
+.bl-official .ds-button-color-dominant-tertiary { --button-background: var(--ds-dominant-color-surface-interactive-tertiary-rested); --button-text-color: var(--ds-dominant-color-glyphs-primary); --button-hover-background: var(--ds-dominant-color-surface-interactive-tertiary-feedback) }
+.bl-official .ds-button-color-brand-red, .bl-official .ds-button-color-brand-red-on-surface-inactive-screen { --button-background: var(--ds-button-brand-red-background-color); --button-text-color: var(--ds-button-brand-red-text-color); --button-hover-background: var(--ds-button-brand-red-hover-background-color) }
+.bl-official .ds-button-color-brand-red-on-surface-inactive-screen { --ds-button-disabled-background-color: var(--ds-button-disabled-on-surface-inactive-screen-background-color); --ds-button-loading-background-color: var(--ds-button-loading-on-surface-inactive-screen-background-color) }
+.bl-official .ds-button-color-boost, .bl-official .ds-button-color-boost-on-surface-inactive-neutral { --button-background: var(--ds-button-boost-background-color); --button-text-color: var(--ds-button-boost-text-color); --button-hover-background: var(--ds-button-boost-hover-background-color) }
+.bl-official .ds-button-color-boost-on-surface-inactive-neutral, .bl-official .ds-button-color-monetization-on-surface-inactive-neutral { --ds-button-disabled-background-color: var(--ds-button-disabled-on-surface-inactive-neutral-background-color); --ds-button-loading-background-color: var(--ds-button-loading-on-surface-inactive-neutral-background-color) }
+.bl-official .ds-button-color-monetization, .bl-official .ds-button-color-monetization-on-surface-inactive-neutral { --button-background: var(--ds-button-monetization-background-color); --button-text-color: var(--ds-button-monetization-text-color); --button-hover-background: var(--ds-button-monetization-hover-background-color) }
+.bl-official .ds-button-color-tint-green { --button-background: var(--ds-button-tint-green-background-color); --button-text-color: var(--ds-button-tint-green-text-color); --button-hover-background: var(--ds-button-tint-green-hover-background-color) }
+.bl-official .ds-button-color-tint-cyan { --button-background: var(--ds-button-tint-cyan-background-color); --button-text-color: var(--ds-button-tint-cyan-text-color); --button-hover-background: var(--ds-button-tint-cyan-hover-background-color) }
+.bl-official .ds-button-color-tint-blue { --button-background: var(--ds-button-tint-blue-background-color); --button-text-color: var(--ds-button-tint-blue-text-color); --button-hover-background: var(--ds-button-tint-blue-hover-background-color) }
+.bl-official .ds-button-color-tint-purple { --button-background: var(--ds-button-tint-purple-background-color); --button-text-color: var(--ds-button-tint-purple-text-color); --button-hover-background: var(--ds-button-tint-purple-hover-background-color) }
+.bl-official .ds-button-color-tint-red { --button-background: var(--ds-button-tint-red-background-color); --button-text-color: var(--ds-button-tint-red-text-color); --button-hover-background: var(--ds-button-tint-red-hover-background-color) }
+.bl-official .ds-button-color-tint-orange { --button-background: var(--ds-button-tint-orange-background-color); --button-text-color: var(--ds-button-tint-orange-text-color); --button-hover-background: var(--ds-button-tint-orange-hover-background-color) }
+.bl-official .ds-button-color-tint-yellow { --button-background: var(--ds-button-tint-yellow-background-color); --button-text-color: var(--ds-button-tint-yellow-text-color); --button-hover-background: var(--ds-button-tint-yellow-hover-background-color) }
+.bl-official .ds-button-color-tint-pink { --button-background: var(--ds-button-tint-pink-background-color); --button-text-color: var(--ds-button-tint-pink-text-color); --button-hover-background: var(--ds-button-tint-pink-hover-background-color) }
+.bl-official .ds-button-color-brand-facebook { --button-background: var(--ds-button-facebook-background-color); --button-text-color: var(--ds-button-facebook-text-color); --button-hover-background: var(--ds-button-facebook-hover-background-color) }
+.bl-official .ds-button-color-brand-google { --button-background: var(--ds-button-google-background-color); --button-text-color: var(--ds-button-google-text-color); --button-hover-background: var(--ds-button-google-hover-background-color) }
+.bl-official .ds-button-text { padding-left: var(--button-text-padding-inline); padding-right: var(--button-text-padding-inline) }
+.bl-official .ds-button-icon, .bl-official .ds-button-loading-icon { height: var(--button-icon-height); width: auto }
+.bl-official :where(.ds-button-icon) { color: var(--button-icon-color,inherit) }
+.bl-official .ds-button-loading-icon { animation: var(--ds-loading-icon-animation); color: var(--ds-button-loading-icon-color); position: absolute }
+.bl-official .ds-button-membership-tier { align-items: center; color: var(--button-icon-color,inherit); display: inline-flex; gap: 4px; vertical-align: var(--button-membership-tier-vertical-align) }
+.bl-official .ds-button-group { display: flex; gap: var(--ds-button-group-gap) }
+.bl-official .ds-button-group-size-compact, .bl-official .ds-button-group-size-large, .bl-official .ds-button-group-size-medium { --ds-button-group-gap: 8px }
+.bl-official .ds-button-group-size-tiny { --ds-button-group-gap: 4px }
+.bl-official .ds-grouped-buttons > :is(.ds-button, .angularjs-ds-zerocase-button, .angularjs-ds-info-message-button, .ds-icon-button) { border-radius: 0px }
+.bl-official .ds-grouped-buttons > :is(.ds-button, .angularjs-ds-zerocase-button, .angularjs-ds-info-message-button, .ds-icon-button):first-child { border-end-start-radius: 9999px; border-start-start-radius: 9999px }
+.bl-official .ds-grouped-buttons > :is(.ds-button, .angularjs-ds-zerocase-button, .angularjs-ds-info-message-button, .ds-icon-button):last-child { border-end-end-radius: 9999px; border-start-end-radius: 9999px }
+.bl-official .angularjs-banner-close-button, .bl-official .angularjs-ds-modal-close-button, .bl-official .ds-close-button { box-sizing: border-box; align-items: center; background-color: var(--ds-close-button-background-color); border: 1px solid rgba(0, 0, 0, 0); border-radius: 9999px; color: var(--ds-close-button-text-color); cursor: pointer; display: inline-flex; flex-shrink: 0; height: var(--ds-close-button-height); justify-content: center; transition-duration: 0.1s; transition-property: background-color; transition-timing-function: cubic-bezier(0, 0, 0.2, 1); width: var(--ds-close-button-width) }
+.bl-official .angularjs-banner-close-button:focus-visible, .bl-official .angularjs-ds-modal-close-button:focus-visible, .bl-official .ds-close-button:focus-visible { outline: var(--ds-focus-ring); outline-offset: 1px }
+@media (hover) and (pointer: fine) {
+  .bl-official .angularjs-banner-close-button:hover, .bl-official .angularjs-ds-modal-close-button:hover, .bl-official .ds-close-button:hover { background-color: var(--ds-close-button-hover-background-color) }
+}
+.bl-official .angularjs-banner-close-button:is(:disabled, [aria-disabled="true"]), .bl-official .angularjs-ds-modal-close-button:is(:disabled, [aria-disabled="true"]), .bl-official .ds-close-button:is(:disabled, [aria-disabled="true"]) { background-color: var(--close-button-disabled-background-color); color: var(--close-button-disabled-text-color); cursor: default }
+.bl-official :is(.angularjs-banner-close-button, .angularjs-ds-modal-close-button, .ds-close-button) svg { height: var(--ds-close-button-icon-size); width: var(--ds-close-button-icon-size) }
+.bl-official .ds-close-button-size-large { --ds-close-button-height: 48px; --ds-close-button-width: 48px; --ds-close-button-icon-size: 24px }
+.bl-official .angularjs-banner-close-button, .bl-official .angularjs-ds-modal-close-button, .bl-official .ds-close-button-size-compact { --ds-close-button-height: 32px; --ds-close-button-width: 32px; --ds-close-button-icon-size: 16px }
+.bl-official .angularjs-ds-modal-close-button, .bl-official .ds-close-button-color-transparent { --ds-close-button-background-color: var(--close-button-transparent-background-color); --ds-close-button-text-color: var(--close-button-transparent-text-color); --ds-close-button-hover-background-color: var(--close-button-transparent-hover-background-color) }
+.bl-official .ds-close-button-color-transparent-inverted { --ds-close-button-background-color: var(--close-button-transparent-inverted-background-color); --ds-close-button-text-color: var(--close-button-transparent-inverted-text-color); --ds-close-button-hover-background-color: var(--close-button-transparent-inverted-hover-background-color) }
+.bl-official .ds-close-button-color-translucent { --ds-close-button-background-color: var(--close-button-translucent-background-color); --ds-close-button-text-color: var(--close-button-translucent-text-color); --ds-close-button-hover-background-color: var(--close-button-translucent-hover-background-color) }
+.bl-official .ds-close-button-color-translucent-inverted { --ds-close-button-background-color: var(--close-button-translucent-inverted-background-color); --ds-close-button-text-color: var(--close-button-translucent-inverted-text-color); --ds-close-button-hover-background-color: var(--close-button-translucent-inverted-hover-background-color) }
+.bl-official .ds-close-button-color-overlay { --ds-close-button-background-color: var(--close-button-overlay-background-color); --ds-close-button-text-color: var(--close-button-overlay-text-color); --ds-close-button-hover-background-color: var(--close-button-overlay-hover-background-color) }
+.bl-official .ds-alert-content:has(.ds-button, .angularjs-ds-zerocase-button, .angularjs-ds-info-message-button) { gap: 12px }
+.bl-official .ds-alert-title, .bl-official .ds-alert-title + :is(.ds-badge, .ds-counter) { vertical-align: middle }
+.bl-official .ds-counter { align-items: center; background-color: var(--counter-background-color); border-radius: 9999px; color: var(--counter-text-color); display: inline-flex; font-variant-numeric: tabular-nums; justify-content: center; min-width: var(--counter-min-width); padding-left: var(--counter-padding-inline); padding-right: var(--counter-padding-inline); transition-duration: 0.1s; transition-property: background-color, color; transition-timing-function: cubic-bezier(0, 0, 0.2, 1) }
+.bl-official .ds-counter-size-large { --counter-min-width: 24px; font-size: var(--ds-typography-font-size-300); font-weight: 400; line-height: var(--ds-typography-line-height-300); margin: 0px }
+.bl-official .ds-counter-size-large.has-multiple-digits { --counter-padding-inline: 8px }
+.bl-official .ds-counter-size-medium { --counter-min-width: 20px; font-size: var(--ds-typography-font-size-200); font-weight: 400; letter-spacing: 0.0125em; line-height: var(--ds-typography-line-height-200); margin: 0px }
+.bl-official .ds-counter-size-medium.has-multiple-digits { --counter-padding-inline: 6px }
+.bl-official .ds-counter-size-compact { --counter-min-width: 16px; font-size: var(--ds-typography-font-size-100); font-weight: 400; letter-spacing: 0.0125em; line-height: var(--ds-typography-line-height-100); margin: 0px }
+.bl-official .ds-counter-size-compact.has-multiple-digits { --counter-padding-inline: 4px }
+.bl-official .ds-counter-color-primary { --counter-background-color: var(--counter-primary-background-color); --counter-text-color: var(--counter-primary-text-color) }
+.bl-official .ds-counter-color-secondary { --counter-background-color: var(--counter-secondary-background-color); --counter-text-color: var(--counter-secondary-text-color) }
+.bl-official .ds-counter-color-inverted { --counter-background-color: var(--counter-inverted-background-color); --counter-text-color: var(--counter-inverted-text-color) }
+.bl-official .ds-counter-color-highlighted { --counter-background-color: var(--counter-highlighted-background-color); --counter-text-color: var(--counter-highlighted-text-color) }
+.bl-official .form-label.form-label.form-label + .select + .field-info, .bl-official .form-label.form-label.form-label + :is(.input-text, .segmented-control, .select, .share-private-link-text, .textarea-emoji-wrapper), .bl-official .form-label.form-label.form-label + input[type="text"].share-copy-link-new { margin-top: 8px }
+.bl-official .ds-indicator-dot { background-color: var(--ds-indicator-dot-color); border-radius: 9999px; display: inline-block; flex-shrink: 0; height: var(--ds-indicator-dot-size); width: var(--ds-indicator-dot-size) }
+@media (forced-colors: active) {
+  .bl-official .ds-indicator-dot { background-color: canvastext }
+}
+.bl-official .ds-indicator-dot-color-green { --ds-indicator-dot-color: var(--ds-indicator-dot-green-color) }
+.bl-official .ds-indicator-dot-color-cyan { --ds-indicator-dot-color: var(--ds-indicator-dot-cyan-color) }
+.bl-official .ds-indicator-dot-color-blue { --ds-indicator-dot-color: var(--ds-indicator-dot-blue-color) }
+.bl-official .ds-indicator-dot-color-purple { --ds-indicator-dot-color: var(--ds-indicator-dot-purple-color) }
+.bl-official .ds-indicator-dot-color-red { --ds-indicator-dot-color: var(--ds-indicator-dot-red-color) }
+.bl-official .ds-indicator-dot-color-orange { --ds-indicator-dot-color: var(--ds-indicator-dot-orange-color) }
+.bl-official .ds-indicator-dot-color-yellow { --ds-indicator-dot-color: var(--ds-indicator-dot-yellow-color) }
+.bl-official .ds-indicator-dot-color-pink { --ds-indicator-dot-color: var(--ds-indicator-dot-pink-color) }
+.bl-official .ds-indicator-dot-size-medium { --ds-indicator-dot-size: 8px }
+.bl-official .ds-indicator-dot-size-compact { --ds-indicator-dot-size: 6px }
+.bl-official .ds-modal-footer-two-buttons > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { flex: 1 0 calc(50% - 4px); max-width: 100% }
+.bl-official .ds-modal-footer-two-buttons > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) > .ds-button-text { width: max-content }
+.bl-official .ds-info-message-modal-footer-two-buttons > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { flex: 1 0 calc(50% - 4px); max-width: 100% }
+.bl-official .ds-info-message-modal-footer-two-buttons > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) > .ds-button-text { width: max-content }
+.bl-official .ds-section-header-title > .ds-counter { vertical-align: var(--ds-section-header-title-counter-vertical-align) }
+.bl-official .segmented-control { background-color: var(--segmented-control-background-color); border-radius: 9999px; display: grid; grid-auto-flow: column; min-height: var(--segmented-control-min-height); padding: 2px; position: relative }
+.bl-official .segmented-control input { border: 0px; clip: rect(0px, 0px, 0px, 0px); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px }
+.bl-official .segmented-control button:focus-visible, .bl-official .segmented-control input:focus-visible + label { outline: var(--ds-focus-ring) }
+.bl-official .segmented-control :is(button, label) { align-items: center; border-radius: 9999px; color: var(--segmented-control-item-color); cursor: pointer; display: flex; gap: 4px; justify-content: center; min-height: calc(-4px + var(--segmented-control-min-height)); padding: var(--segmented-control-item-padding); position: relative; text-align: center; transition-duration: 0.1s; transition-property: color; transition-timing-function: cubic-bezier(0, 0, 0.2, 1) }
+.bl-official .segmented-control button { background: rgba(0, 0, 0, 0); border: medium; height: 100%; margin: 0px }
+.bl-official .segmented-control .label.active, .bl-official .segmented-control [aria-pressed="true"], .bl-official .segmented-control input:checked + label { color: var(--segmented-control-selected-item-color) }
+.bl-official .segmented-control button:disabled, .bl-official .segmented-control input:disabled + label { cursor: default }
+.bl-official .segmented-control::before { background-image:; background-position-x:; background-position-y:; background-size:; background-repeat:; background-attachment:; background-origin:; background-clip:; background-color: var(--segmented-control-selected-item-background-color); border: .5px solid var(--segmented-control-selected-item-border-color); border-radius: 9999px; box-shadow: var(--segmented-control-selected-item-box-shadow); content: ""; height: calc(100% - 4px); position: absolute; transform: translateX(var(--segmented-control-selected-item-background-position-x)) translateY(2px); transition-duration: 0.1s; transition-property: background-color; transition-timing-function: cubic-bezier(0, 0, 0.2, 1); width: var(--segmented-control-selected-item-width) }
+.bl-official .segmented-control.active::before { transition-property: background-color, transform, width }
+.bl-official .segmented-control-contrast-false { --segmented-control-item-color: var(--segmented-control-contrast-false-item-color); --segmented-control-selected-item-background-color: var(--segmented-control-contrast-false-selected-item-background-color); --segmented-control-selected-item-border-color: var(--segmented-control-contrast-false-selected-item-border-color); --segmented-control-selected-item-box-shadow: var(--ds-box-shadow); --segmented-control-selected-item-color: var(--segmented-control-contrast-false-selected-item-color) }
+.bl-official .segmented-control-contrast-true { --segmented-control-item-color: var(--segmented-control-contrast-true-item-color); --segmented-control-selected-item-background-color: var(--segmented-control-contrast-true-selected-item-background-color); --segmented-control-selected-item-border-color: var(--segmented-control-contrast-true-selected-item-border-color); --segmented-control-selected-item-box-shadow: none; --segmented-control-selected-item-color: var(--segmented-control-contrast-true-selected-item-color) }
+.bl-official .segmented-control-disabled { --segmented-control-item-color: var(--segmented-control-disabled-item-color); --segmented-control-selected-item-background-color: var(--segmented-control-disabled-selected-item-background-color); --segmented-control-selected-item-border-color: var(--segmented-control-disabled-selected-item-border-color); --segmented-control-selected-item-box-shadow: none; --segmented-control-selected-item-color: var(--segmented-control-disabled-selected-item-color) }
+.bl-official .segmented-control-with-equal-item-width { grid-auto-columns: 1fr }
+.bl-official .segmented-control-item-icon { flex-shrink: 0; height: var(--segmented-control-item-icon-size); width: auto }
+.bl-official .segmented-control-item-text { padding-left: var(--segmented-control-item-text-padding-inline); padding-right: var(--segmented-control-item-text-padding-inline) }
+.bl-official .segmented-control-compact { --segmented-control-min-height: 32px; --segmented-control-item-padding: 4px 12px; --segmented-control-item-icon-size: 16px; --segmented-control-item-text-padding-inline: 2px }
+.bl-official .segmented-control-compact :is(button, label) { font-size: var(--ds-typography-font-size-200); font-weight: 500; letter-spacing: 0.005em; line-height: var(--ds-typography-line-height-200); margin: 0px }
+.bl-official .segmented-control-medium { --segmented-control-min-height: 40px; --segmented-control-item-padding: 6px 16px; --segmented-control-item-icon-size: 20px; --segmented-control-item-text-padding-inline: 4px }
+.bl-official .segmented-control-large :is(button, label), .bl-official .segmented-control-medium :is(button, label) { font-size: var(--ds-typography-font-size-300); font-weight: 500; letter-spacing: -0.005em; line-height: var(--ds-typography-line-height-300); margin: 0px }
+.bl-official .segmented-control-large { --segmented-control-min-height: 48px; --segmented-control-item-padding: 10px 16px; --segmented-control-item-icon-size: 24px; --segmented-control-item-text-padding-inline: 4px }
+.bl-official .ds-side-nav-item-link-title-detail > :is(.ds-badge, .ds-counter) { vertical-align: 1px }
+.bl-official .ds-side-nav-subnav-item-link-title-detail > :is(.ds-badge, .ds-counter) { vertical-align: 1px }
+.bl-official .ds-side-nav-section-title-title-detail > :is(.ds-badge, .ds-counter) { vertical-align: 1px }
+.bl-official .selectable-tag-label .ds-counter { --counter-background-color: var(--counter-secondary-background-color); --counter-text-color: var(--counter-secondary-text-color) }
+.bl-official :checked:where(:not(:disabled)) + .selectable-tag-label .ds-counter { --counter-background-color: var(--counter-inverted-background-color); --counter-text-color: var(--counter-inverted-text-color) }
+.bl-official .tag.is-disabled .ds-counter, .bl-official :disabled + .selectable-tag-label .ds-counter { --counter-background-color: var(--counter-disabled-background-color); --counter-text-color: var(--counter-disabled-text-color) }
+.bl-official :is(.ds-title-container, .ds-title-detail-container) > .ds-counter { vertical-align: var(--ds-title-counter-vertical-align) }
+.bl-official :is(.ds-title-container, .ds-title-detail-container) > .ds-indicator-dot { vertical-align: var(--ds-title-indicator-dot-vertical-align) }
+.bl-official .ds-title-container-layout-truncate-all :is(.ds-badge, .ds-counter, .ds-title-icon) { flex-shrink: 0 }
+.bl-official .boosted-user-card-compact > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { z-index: 2 }
+.bl-official band-card .profile-card-actions :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { flex: 1 1 0% }
+.bl-official .profile-card-follow-button-for-medium-down:not(:has(.ds-button-text)) { flex-shrink: 0; --button-icon-height: 16px; height: 32px; width: 40px }
+.bl-official .follow-back-button .ds-button-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.bl-official .feed-entrypoint-card-content :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { align-self: flex-start }
+.bl-official .profile-tile-actions .button, .bl-official .profile-tile-actions button:not(.follow-icon, .ds-button, .angularjs-ds-zerocase-button, .angularjs-ds-info-message-button, .ds-icon-button, .ds-icon-action, .post-create-boost, .angularjs-ds-alert-close-button) { border: medium; box-shadow: none; margin-bottom: 0px }
+.bl-official .pedal-header-toggletip-popover.ds-popover > :is(.angularjs-banner-close-button, .angularjs-ds-modal-close-button, .ds-close-button) { right: 6px; top: 6px }
+.bl-official .ds-play-button { box-sizing: border-box; align-items: center; background-color: var(--ds-play-button-background-color); border: 2px solid var(--ds-play-button-border-color); border-radius: 9999px; color: var(--ds-play-button-icon-color); cursor: pointer; display: flex; flex-shrink: 0; height: var(--ds-play-button-size); justify-content: center; transition-duration: 0.1s; transition-property: background-color, color; transition-timing-function: cubic-bezier(0, 0, 0.2, 1); -webkit-user-select: none; user-select: none; width: var(--ds-play-button-size) }
+.bl-official .ds-play-button:focus-visible { outline: var(--ds-focus-ring); outline-offset: 1px }
+@media (hover) and (pointer: fine) {
+  .bl-official .ds-play-button:hover { background-color: var(--ds-play-button-hover-background-color) }
+}
+.bl-official .ds-play-button:is(:disabled, [aria-disabled="true"]) { background-color: var(--ds-play-button-disabled-background-color); border-color: rgba(0, 0, 0, 0); color: var(--ds-play-button-disabled-text-color); cursor: default }
+.bl-official .ds-play-button-type-primary { --ds-play-button-background-color: var(--ds-play-button-primary-background-color); --ds-play-button-border-color: #0000; --ds-play-button-icon-color: var(--ds-play-button-primary-text-color); --ds-play-button-hover-background-color: var(--ds-play-button-primary-hover-background-color) }
+.bl-official .ds-play-button-type-secondary { --ds-play-button-background-color: var(--ds-play-button-secondary-background-color); --ds-play-button-border-color: #0000; --ds-play-button-icon-color: var(--ds-play-button-secondary-text-color); --ds-play-button-hover-background-color: var(--ds-play-button-secondary-hover-background-color) }
+.bl-official .ds-play-button-type-tertiary { --ds-play-button-background-color: var(--ds-play-button-tertiary-background-color); --ds-play-button-border-color: #0000; --ds-play-button-icon-color: var(--ds-play-button-tertiary-text-color); --ds-play-button-hover-background-color: var(--ds-play-button-tertiary-hover-background-color) }
+.bl-official .ds-play-button-type-overlay { --ds-play-button-background-color: var(--ds-play-button-overlay-background-color); --ds-play-button-border-color: var(--ds-play-button-overlay-border-color); --ds-play-button-icon-color: var(--ds-play-button-overlay-text-color); --ds-play-button-hover-background-color: var(--ds-play-button-overlay-hover-background-color) }
+.bl-official .ds-play-button-type-dominant { --ds-play-button-background-color: var(--ds-dominant-color-surface-interactive-tertiary-rested); --ds-play-button-border-color: #0000; --ds-play-button-icon-color: var(--ds-dominant-color-glyphs-primary); --ds-play-button-hover-background-color: var(--ds-dominant-color-surface-interactive-tertiary-feedback) }
+.bl-official .ds-play-button-size-large { --ds-play-button-size: 56px; --ds-play-button-icon-size: 28px }
+.bl-official .ds-play-button-size-medium { --ds-play-button-size: 48px; --ds-play-button-icon-size: 24px }
+.bl-official .ds-play-button-size-compact { --ds-play-button-size: 32px; --ds-play-button-icon-size: 16px }
+.bl-official .ds-play-button-icon { height: var(--ds-play-button-icon-size); width: var(--ds-play-button-icon-size) }
+.bl-official .ds-play-button-icon-loading { animation: var(--ds-loading-icon-animation) }
+.bl-official .streaks-days-counter-dot :is(.ds-counter, .streaks-days-counter-dot-active) { border-radius: 50%; display: grid; min-height: 20px; min-width: 20px; place-items: center }
+.bl-official .streaks-days-counter-dot .ds-counter-size-medium { font-weight: 500 }
+.bl-official .user-profile-pictures-modal :is(.angularjs-banner-close-button, .angularjs-ds-modal-close-button, .ds-close-button) { z-index: 1 }
+.bl-official .video-frame-post-preview .ds-icon-button { align-items: center; display: flex; flex-direction: column; justify-content: center }
+.bl-official .view-overlay :is(.angularjs-banner-close-button, .angularjs-ds-modal-close-button, .ds-close-button) { position: absolute; right: 8px; top: 8px; z-index: 1 }
+.bl-official :is(.ds-info-message-button-group, .ds-zerocase-button-group) > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { flex: 1 0 calc(50% - 4px); max-width: 100% }
+.bl-official :is(.ds-info-message-button-group, .ds-zerocase-button-group) > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) > .ds-button-text { width: max-content }
+.bl-official .auth-form-sns .ds-icon-button { flex: 1 1 0% }
+.bl-official .bandlab-pages-social-links-button-truncate > .ds-button-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.bl-official .dashboard-pages-analytics-overlay-top-bar :is(.angularjs-banner-close-button, .angularjs-ds-modal-close-button, .ds-close-button) { float: right }
+.bl-official .beats-promo-carousel-item-card .ds-play-button { background: var(--ds-dominant-color-surface-interactive-secondary-feedback); border-radius: 48px; color: var(--ds-dominant-color-glyphs-primary) }
+.bl-official .chat-attachment-picker .attachment-button .ds-button-icon { transform: rotate(0deg); transition: 0.1s cubic-bezier(0, 0, 0.2, 1) }
+.bl-official .chat-attachment-picker .attachment-button[aria-expanded="true"] .ds-button-icon { transform: rotate(45deg) }
+.bl-official .create-post :where(.ds-close-button, .angularjs-ds-modal-close-button, .angularjs-banner-close-button) { z-index: 1 }
+.bl-official .create-post :where(.ds-close-button, .angularjs-ds-modal-close-button, .angularjs-banner-close-button) ~ .post-card-header { padding-right: 56px }
+.bl-official .state-postnew :is(.angularjs-banner-close-button, .angularjs-ds-modal-close-button, .ds-close-button), .bl-official .state-postnew main { display: none }
+.bl-official .fx-preset-track-selection-button .ds-icon-button { opacity: 0; transition: 0.1s cubic-bezier(0, 0, 0.2, 1); visibility: hidden }
+.bl-official :is(.fx-preset-track-selection-button.selected, .fx-preset-track-selection-button:hover) .ds-icon-button { opacity: 1; visibility: visible }
+.bl-official .landing-page-membership-pricing-plans-container .segmented-control-item-text { min-width: 106px }
+.bl-official .mastering-tab-selector .mastering-tab-selector-preview .segmented-control-item-text { padding-inline: 0px }
+.bl-official .mastering-streaming-preview-play-button:has(.ds-play-button:not([aria-disabled="true"])) { cursor: pointer }
+@media (hover) and (pointer: fine) {
+  .bl-official .mastering-streaming-preview-play-button:hover .ds-play-button:not([aria-disabled="true"]) { background-color: var(--ds-play-button-hover-background-color) }
+}
+.bl-official .mastering-preset-buttons .segmented-control-item-text { word-break: break-word }
+@media screen and (max-width: 567.9375px) {
+  .bl-official .song-starter-regenerate-button .ds-button-text, .bl-official .song-starter-regenerate-button span { border: 0px; clip: rect(0px, 0px, 0px, 0px); height: 1px; margin: -1px; overflow: hidden; padding: 0px; position: absolute; width: 1px }
+}
+.bl-official .song-starter-idea-button:not(.selected) .ds-button-icon { display: none }
+.bl-official .song-starter-idea-button:not(.selected):hover .ds-button-icon { display: block }
+@media screen and (max-width: 767.9375px) {
+  .bl-official .steps-form-footer :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { --button-min-height: 40px; --button-padding: 8px 12px; --button-icon-height: 20px; --button-text-padding-inline: 4px; --button-membership-tier-vertical-align: var(--ds-button-size-medium-membership-tier-vertical-align); font-size: var(--ds-typography-font-size-300); font-weight: 500; letter-spacing: -0.005em; line-height: var(--ds-typography-line-height-300); margin: 0px }
+}
+.bl-official .conversation-input-attachment .track-rewind-beat-preview .beat-sample-name > .conversation-input-attachment-info-title, .bl-official .mix-editor-track-header-name .track-rewind-beat-preview .beat-sample-name > input, .bl-official .post-card-header-attachment .track-rewind-beat-preview .beat-sample-name > .post-card-header-content-group, .bl-official .post-card-header-title .track-rewind-beat-preview .beat-sample-name > a, .bl-official .profile-tile-title .track-rewind-beat-preview .beat-sample-name > :is(a, span), .bl-official .select-multiple-users-tag .track-rewind-beat-preview .beat-sample-name > .tag-text, .bl-official .track-rewind-beat-preview .beat-sample-name.post-card-header > :nth-child(2), .bl-official .track-rewind-beat-preview .beat-sample-name > :is(.comment-author-name, .dropdown-menu-link, .fanreach-creation-form-step-1-attachment, .global-player-artist, .global-player-song, .landing-page-cover-gallery-card-headline, .mentions-suggestions-fullname, .mentions-suggestions-username, .mix-editor-header-project-name, .mix-editor-select-value, .notification-tile-metadata, .post-card-header-subtitle, .post-tile-body, .post-tile-subtitle, .post-tile-title, .profile-tile-subtitle, .profile-tile-title, .revision-player-subtitle, .revision-player-title, .sounds-browse-chart-pack-description, .sounds-filters-grid-search, .sounds-search-results-count, .tab-bar-title, .text-truncate, .tooltip-text, .user-badge-container), .bl-official .track-rewind-beat-preview .conversation-input-attachment .beat-sample-name > .conversation-input-attachment-info-title, .bl-official .track-rewind-beat-preview .mix-editor-track-header-name .beat-sample-name > input, .bl-official .track-rewind-beat-preview .post-card-header-attachment .beat-sample-name > .post-card-header-content-group, .bl-official .track-rewind-beat-preview .post-card-header-title .beat-sample-name > a, .bl-official .track-rewind-beat-preview .profile-tile-title .beat-sample-name > :is(a, span), .bl-official .track-rewind-beat-preview .select-multiple-users-tag .beat-sample-name > .tag-text, .bl-official .track-rewind-beat-preview :is(.beat-sample-name.fanreach-creation-form-step-1-attachment, .beat-sample-name.fanreach-creation-form-step-2-attachment) > .attachment-title { flex: 1 1 0%; min-width: 0px }
+.bl-official .home-landing-vertical-video-gallery .ds-play-button-icon { --ds-play-button-icon-size: 24px }
+.bl-official .mix-editor-toggle-button { --button-pressed-text-color: var(--accent-color) }
+.bl-official .mix-editor-toggle-button.enabled, .bl-official .mix-editor-toggle-button[aria-pressed="true"] { color: var(--accent-color) }
+.bl-official .sampler-pad .mix-editor-mappable { position: absolute; inset: -2px }
+@media (max-width: 1380px) {
+  .bl-official .sampler-editor-controls #sampler-editor-controls-tools .sampler-editor-button .ds-button-text { display: none }
+}
+.bl-official .drum-machine-export-button .ds-button-text { position: absolute }
+.bl-official .knob-container .mix-editor-mappable { pointer-events: all }
+.bl-official .mix-editor-button-group { display: flex; gap: 1px; position: relative }
+.bl-official .mix-editor-button-group .mix-editor-button { border-radius: 0px }
+.bl-official .mix-editor-button-group .mix-editor-button:first-child { border-bottom-left-radius: 9999px; border-top-left-radius: 9999px }
+.bl-official .mix-editor-button-group .mix-editor-button:last-child { border-bottom-right-radius: 9999px; border-top-right-radius: 9999px }
+.bl-official .mix-editor-button-group :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { --button-border-radius: 0 }
+.bl-official .mix-editor-button-group .angularjs-ds-info-message-button:first-child, .bl-official .mix-editor-button-group .angularjs-ds-zerocase-button:first-child, .bl-official .mix-editor-button-group .ds-button:first-child { --button-border-radius: 9999px 0 0 9999px }
+.bl-official .mix-editor-button-group .angularjs-ds-info-message-button:last-child, .bl-official .mix-editor-button-group .angularjs-ds-zerocase-button:last-child, .bl-official .mix-editor-button-group .ds-button:last-child { --button-border-radius: 0 9999px 9999px 0 }
+.bl-official .mix-editor-button { box-sizing: border-box; align-items: center; background: var(--ds-color-surface-interactive-tertiary-rested); border-radius: 9999px; color: var(--ds-color-glyphs-primary); cursor: pointer; display: flex; height: var(--button-height,40px); justify-content: center; min-height: var(--button-min-height,40px); padding: var(--button-padding,0 var(--ds-space-12)); text-align: center; transition: 0.1s cubic-bezier(0, 0, 0.2, 1) }
+.bl-official .mix-editor-button:focus-visible { outline: var(--ds-focus-ring) }
+.bl-official .mix-editor-button svg { height: var(--button-icon-height,20px); width: auto }
+.bl-official .mix-editor-button:hover { background: var(--ds-color-surface-interactive-tertiary-feedback) }
+.bl-official .mix-editor-button[disabled="disabled"] { color: var(--ds-color-glyphs-disabled); cursor: default }
+.bl-official .studio-ruler-buttons { --ruler-buttons-button-size: 40px; background-color: var(--ds-color-surface-inactive-screen); display: flex; position: absolute; right: 0px; width: var(--mix-editor-ruler-buttons-group-width); z-index: 15 }
+.bl-official .studio-ruler-buttons.is-pushed-left { right: 400px }
+.bl-official .mix-editor-panel .studio-ruler-buttons { --ruler-buttons-button-size: 48px; width: var(--midi-editor-ruler-buttons-group-width) }
+.bl-official .studio-ruler-button { box-sizing: border-box; align-items: center; aspect-ratio: 1 / 1; background: var(--studio-ruler-button-background-rested,var(--ds-color-surface-interactive-tertiary-rested)); border-left: 1px solid var(--studio-ruler-button-background-rested,var(--ds-color-border-neutral)); cursor: pointer; display: inline-flex; justify-content: center; transition-duration: 0.1s; transition-property: background, color; transition-timing-function: cubic-bezier(0, 0, 0.2, 1); width: var(--ruler-buttons-button-size) }
+.bl-official .studio-ruler-button:focus-visible { outline: var(--ds-focus-ring) }
+.bl-official .studio-ruler-button:hover { background: var(--ds-color-surface-interactive-tertiary-feedback) }
+.bl-official .studio-ruler-button[aria-pressed="true"] { color: var(--ds-color-tint-blue-base) }
+.bl-official .studio-ruler-button:disabled { color: var(--ds-color-glyphs-disabled) }
+.bl-official .mix-editor-preset-selector-actions > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { height: 32px }
+.bl-official .mix-editor-preset-selector-actions > .angularjs-ds-info-message-button:first-child, .bl-official .mix-editor-preset-selector-actions > .angularjs-ds-zerocase-button:first-child, .bl-official .mix-editor-preset-selector-actions > .ds-button:first-child { width: 184px }
+.bl-official .mix-editor-preset-selector-actions > .angularjs-ds-info-message-button:last-child, .bl-official .mix-editor-preset-selector-actions > .angularjs-ds-zerocase-button:last-child, .bl-official .mix-editor-preset-selector-actions > .ds-button:last-child { width: 64px }
+.bl-official .fx-chain-blend-slider-label-and-setter, .bl-official .mix-editor-footer { display: flex; justify-content: space-between }
+.bl-official .mix-editor-footer { align-items: center; background-color: var(--mix-editor-footer-background-color); flex-basis: 52px; flex-shrink: 0; padding: 0px 12px; z-index: 18 }
+.bl-official .mix-editor-footer .segmented-control > button { white-space: pre }
+.bl-official .mix-editor-footer .ds-button[aria-expanded="true"]:not(.studio-chat-assistant-toggle), .bl-official .mix-editor-footer [aria-expanded="true"].angularjs-ds-info-message-button:not(.studio-chat-assistant-toggle), .bl-official .mix-editor-footer [aria-expanded="true"].angularjs-ds-zerocase-button:not(.studio-chat-assistant-toggle) { --button-text-color: var(--ds-button-primary-text-color); --button-background: var(--ds-button-primary-background-color); --button-hover-background: var(--ds-button-primary-hover-background-color) }
+.bl-official .mix-editor-footer .studio-chat-assistant-toggle { --button-background: var(--ds-color-surface-inactive-contrast) }
+.bl-official .mix-editor-footer .studio-chat-assistant-toggle[aria-expanded="true"] { --button-text-color: var(--ds-button-tertiary-text-color); --button-background: var(--ds-color-surface-interactive-tertiary-feedback); --button-hover-background: var(--ds-color-surface-interactive-tertiary-feedback) }
+.bl-official .studio-harmonizer-footer :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { width: auto }
+.bl-official .mix-editor-header { display: flex; flex-basis: var(--mix-editor-header-height); flex-direction: column; flex-shrink: 0; gap: var(--mix-editor-header-gap); padding: var(--mix-editor-header-padding-block) var(--mix-editor-header-padding-inline); position: relative; z-index: 19 }
+.bl-official .mix-editor-header-content { align-items: center; display: grid; grid-template-columns: minmax(132px, 1fr) minmax(200px, 1fr) minmax(320px, 1fr); height: var(--mix-editor-header-content-height); min-width: 0px }
+.bl-official .mix-editor-header-project { align-items: center; display: flex; justify-content: center }
+.bl-official .mix-editor-header-project-name { display: block; flex: 1 1 0%; max-width: 468px; position: relative }
+.bl-official .mix-editor-header-project-name-input[type="text"] { font-size: var(--ds-typography-font-size-300); font-weight: 400; line-height: var(--ds-typography-line-height-300); margin: 0px; background: rgba(0, 0, 0, 0); border: 0px; border-radius: 9999px; color: var(--mix-editor-text-color); padding: var(--ds-space-2) var(--ds-space-32); text-align: center; transition: background 0.3s ease-in-out; width: 100% }
+.bl-official .mix-editor-header-project-name-input[type="text"] + svg { opacity: 0; position: absolute; right: 16px; top: 8px; transition: opacity 0.3s; z-index: 1 }
+.bl-official .mix-editor-header-project-name-input[type="text"].tutorial-active, .bl-official .mix-editor-header-project-name-input[type="text"]:hover { background: var(--ds-color-surface-interactive-tertiary-rested) }
+.bl-official .mix-editor-header-project-name-input[type="text"].tutorial-active + svg, .bl-official .mix-editor-header-project-name-input[type="text"]:hover + svg { opacity: 1 }
+.bl-official .mix-editor-header-project-name-input[type="text"]:focus { background: var(--ds-color-surface-interactive-tertiary-feedback) }
+.bl-official .mix-editor-header-project-name-input[type="text"]:focus + svg { opacity: 0 }
+.bl-official .mix-editor-header-project-name-input[type="text"][disabled] { background: rgba(0, 0, 0, 0); opacity: 1 }
+.bl-official .mix-editor-header-collaboration-status { font-size: var(--ds-typography-font-size-100); font-weight: 400; letter-spacing: 0.0125em; line-height: var(--ds-typography-line-height-100); margin: 0px; font-variant-ligatures: normal; font-variant-caps: normal; font-variant-alternates: normal; font-variant-numeric: tabular-nums; font-variant-east-asian: normal; font-variant-position: normal; font-variant-emoji: normal; text-align: right }
+.bl-official .mix-editor-header-collaboration-status .loader-spinner, .bl-official .mix-editor-header-collaboration-status .picture-upload-progress .picture-upload-progress-animation, .bl-official .picture-upload-progress .mix-editor-header-collaboration-status .picture-upload-progress-animation { height: 12px; margin: 0px 4px 0px 0px; width: 12px }
+.bl-official .mix-editor-menu { align-items: center; display: flex; flex: 1 1 0%; gap: var(--ds-space-12); height: 100% }
+.bl-official .studio-header-membership-button { box-sizing: border-box; font-size: var(--ds-typography-font-size-200); font-weight: 500; letter-spacing: 0.005em; line-height: var(--ds-typography-line-height-200); margin: 0px; align-items: center; background: var(--ds-color-tint-yellow-base); border-radius: 9999px; color: var(--ds-color-glyphs-inverted); cursor: pointer; display: flex; gap: var(--ds-space-4); height: 26px; padding: 0 var(--ds-space-12) }
+.bl-official .studio-header-membership-button:focus-visible { outline: var(--ds-focus-ring) }
+.bl-official .mix-editor-menu-opener { align-items: center; display: flex; gap: inherit; margin-left: 4px }
+.bl-official .mix-editor-header-publish-button-container { position: relative }
+.bl-official .mix-editor-header-publish-tooltip.tooltip { padding: 8px 12px; right: 0px; top: calc(100% + 7px); width: 240px }
+.bl-official .mix-editor-header-publish-tooltip-caret { position: absolute; right: 12px; top: -5px }
+@media (width < 1366px) {
+  .bl-official .mix-editor-content .mix-editor-header .mix-editor-button { --button-height: 32px; --button-padding: 0 var(--ds-space-8) }
+  .bl-official .mix-editor-content .mix-editor-header .mix-editor-button, .bl-official .mix-editor-content .mix-editor-header :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { --button-min-height: 32px; --button-icon-height: 16px; font-size: var(--ds-typography-font-size-200); font-weight: 500; letter-spacing: 0.005em; line-height: var(--ds-typography-line-height-200); margin: 0px }
+  .bl-official .mix-editor-content .mix-editor-header :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { --button-padding: 6px 12px; --button-text-padding-inline: 2px; --button-membership-tier-vertical-align: -3px }
+  .bl-official .mix-editor-content .mix-editor-header .ds-icon-button-size-medium:where(.ds-icon-button-shape-circle) { flex-shrink: 0; --button-icon-height: 16px; height: 32px; width: 32px }
+}
+.bl-official .mix-editor-headers { border-right: 1px solid var(--mix-editor-track-headers-container-border-color); display: flex; flex-direction: column; min-width: 280px; z-index: 15 }
+.bl-official .mix-editor-headers-actionbar { align-items: center; display: flex; justify-content: space-between; min-height: 40px; padding: 4px 8px; position: relative; z-index: 19 }
+.bl-official .mix-editor-metronome-settings .segmented-control { font-variant-ligatures: normal; font-variant-caps: normal; font-variant-alternates: normal; font-variant-numeric: tabular-nums; font-variant-east-asian: normal; font-variant-position: normal; font-variant-emoji: normal }
+.bl-official .mix-editor-mappable { background-color: rgba(220, 55, 16, 0.35); border: 2px solid rgba(0, 0, 0, 0); border-radius: 2px; line-height: 1; position: relative }
+.bl-official .mix-editor-mappable.selected { border-color: var(--ds-color-tint-red-base) }
+.bl-official .mix-editor-mappable-mapped { background-color: rgb(65, 70, 80); border: 1px solid var(--ds-color-tint-red-base); color: rgb(255, 255, 255); font-size: 10px; padding: 1px; pointer-events: none; position: absolute; right: 0px; top: 0px }
+.bl-official .mix-editor-mappable-mapped:empty { display: none }
+.bl-official .virtual-piano .mix-editor-mappable-mapped { line-height: 1; inset: auto auto 0px 50%; transform: translate(-50%); z-index: 1 }
+.bl-official .studio-text-popover-with-close-button > :is(.angularjs-banner-close-button, .angularjs-ds-modal-close-button, .ds-close-button) { position: absolute; right: var(--ds-space-4); top: var(--ds-space-4) }
+.bl-official .mix-editor-toolbar { font-size: var(--ds-typography-font-size-300); font-weight: 400; line-height: var(--ds-typography-line-height-300); margin: 0px; --mix-editor-toolbar-gap: 12px; display: grid; font-feature-settings: "tnum"; gap: var(--mix-editor-toolbar-gap); grid-template-columns: 1fr auto minmax(min-content, 1fr); height: var(--mix-editor-toolbar-height); min-width: 0px }
+@media (max-width: 800px) {
+  .bl-official .mix-editor-toolbar { --mix-editor-toolbar-gap: 8px }
+}
+.bl-official .mix-editor-toolbar .unit { font-size: var(--ds-typography-font-size-100); font-weight: 400; letter-spacing: 0.0125em; line-height: var(--ds-typography-line-height-100); margin: 0px; color: var(--ds-color-glyphs-secondary) }
+.bl-official .mix-editor-toolbar-center, .bl-official .mix-editor-toolbar-left, .bl-official .mix-editor-toolbar-right { display: flex; gap: var(--mix-editor-toolbar-gap) }
+.bl-official .mix-editor-toolbar-right { align-items: center; justify-content: flex-end }
+.bl-official .mix-editor-toolbar-playback-nav-button { padding-left: var(--ds-space-16) }
+.bl-official .mix-editor-toolbar-record-button { width: 44px }
+.bl-official .mix-editor-toolbar-record-button i { background-color: var(--ds-color-tint-red-base); border-radius: 50%; display: inline-block; height: 18px; margin: 1px; position: relative; transition: 0.15s ease-in-out; width: 18px }
+.bl-official .mix-editor-toolbar-record-button i::after { background-color: var(--ds-color-tint-red-20); border-radius: 50%; content: ""; height: 8px; left: 5px; position: absolute; top: 5px; transition: 0.15s ease-in-out; width: 8px }
+.bl-official .mix-editor-toolbar-record-button.active i { border-radius: 1.5px; height: 8px; margin: 0px; width: 8px }
+.bl-official .mix-editor-toolbar-record-button.active i::after { height: 18px; left: -7px; margin: var(--ds-space-2); top: -7px; width: 18px }
+.bl-official .mix-editor-toolbar-record-button[disabled="disabled"] i { background-color: var(--ds-color-tint-red-50) }
+.bl-official .mix-editor-toolbar-time-display-button { -webkit-user-select: initial; user-select: auto; width: 124px }
+.bl-official .mix-editor-toolbar-beats-display, .bl-official .mix-editor-toolbar-time-display { contain: strict; flex: 1 1 0%; height: 1lh; transition: var(--mix-editor-button-transition); will-change: contents }
+.bl-official .mix-editor-toolbar-time-display.recording, .bl-official .recording.mix-editor-toolbar-beats-display, .bl-official :is(.mix-editor-toolbar-time-display.recording, .recording.mix-editor-toolbar-beats-display) .unit { color: var(--ds-color-tint-red-base) }
+.bl-official .mix-editor-toolbar-beats-display .unit { margin-left: var(--ds-space-4) }
+.bl-official .mix-editor-toolbar-met-bpm-tsig-keysig { display: flex; gap: var(--ds-space-12); margin: 0px auto }
+@media (max-width: 1200px) {
+  .bl-official .mix-editor-toolbar-met-bpm-tsig-keysig { gap: 0px }
+}
+.bl-official .mix-editor-toolbar-key { width: 100px }
+@media (width < 1280px) {
+  .bl-official .mix-editor-toolbar-key { display: none }
+}
+.bl-official .mix-editor-toolbar-key:empty::after { color: var(--ds-color-glyphs-secondary); content: "Key" }
+.bl-official .mix-editor-toolbar-beats { align-items: baseline; cursor: ns-resize; display: flex; gap: var(--ds-space-4) }
+.bl-official .mix-editor-toolbar-beats input { background: rgba(0, 0, 0, 0); border: 0px; padding: 0px; text-align: center; width: 30px }
+.bl-official .mix-editor-toolbar-metronome-value { cursor: default; padding: 0px }
+.bl-official .mix-editor-toolbar-metronome-value > div { align-items: center; display: grid; height: 100% }
+.bl-official .mix-editor-toolbar-metronome-value > div:first-child { padding-left: var(--ds-space-12); padding-right: var(--ds-space-4); text-align: right }
+.bl-official .mix-editor-toolbar-metronome-value > div:last-child { padding-left: var(--ds-space-4); padding-right: var(--ds-space-16); text-align: left }
+.bl-official .mix-editor-toolbar-metronome-value span { width: 10px }
+.bl-official .mix-editor-toolbar-metronome-value .separator { color: var(--ds-color-glyphs-tertiary); font-size: 18px }
+.bl-official .mix-editor-toolbar-dropdown-menu { --transform-translate: translateY(12px) }
+.bl-official .mix-editor-toolbar-dropdown-menu .dropdown { --dropdown-menu-background-color: var(--ds-color-overlay-surface-modal) }
+.bl-official .mix-editor-toolbar-volume { align-items: center; display: flex; gap: 12px; margin-right: auto; position: relative }
+@media (width < 1280px) {
+  .bl-official .mix-editor-toolbar-volume { display: none }
+}
+.bl-official .mix-editor-toolbar-volume-slider-container { align-items: center; display: flex; gap: 12px }
+@media (width < 1366px) {
+  .bl-official .mix-editor-toolbar-volume-slider-container { gap: 8px }
+}
+.bl-official .mix-editor-toolbar-volume-slider-container .volume-meters { height: 12px; position: relative; width: 96px }
+.bl-official .mix-editor-toolbar-volume-slider-container .volume-meters:hover { cursor: ew-resize }
+.bl-official .mix-editor-toolbar-sidetabs { align-items: center; display: flex; gap: 8px; justify-content: right }
+.bl-official .studio-notification-center-opener .ds-counter { position: absolute; right: -4px; top: -4px }
+.bl-official .mix-editor-toolbar-mastering-button { --compact-chevron-display: none; gap: 8px; text-align: start; width: 162px }
+@media (width < 1366px) {
+  .bl-official .mix-editor-toolbar-mastering-button { --compact-chevron-display: block; gap: 6px; width: 138px }
+  .bl-official .mix-editor-toolbar-mastering-button .mix-editor-toolbar-mastering-button-subtitle { display: none }
+}
+.bl-official .mix-editor-toolbar-mastering-button .mix-editor-toolbar-mastering-compact-button-chevron { color: var(--ds-color-glyphs-tertiary); display: var(--compact-chevron-display) }
+.bl-official .mix-editor-toolbar-mastering-button .mastering-chevron { height: 14px }
+.bl-official .mix-editor-toolbar-mastering-button .mix-editor-toolbar-mastering-button-icon { --button-icon-height: 20px }
+.bl-official .mix-editor-toolbar-mastering-button-icon { --button-icon-height: 24px; color: var(--accent-color); flex-shrink: 0 }
+.bl-official .mix-editor-toolbar-mastering-button-icon.disabled path { color: var(--ds-color-glyphs-disabled) }
+.bl-official .mix-editor-toolbar-mastering-button-titles { display: flex; flex-direction: column; margin-right: auto }
+.bl-official .mix-editor-toolbar-mastering-button-subtitle { align-items: center; display: inline-flex; white-space: nowrap }
+.bl-official .mix-editor-track-header.collapsed .mix-editor-track-header-inner, .bl-official .mix-editor-track.collapsed { --mix-editor-track-height: var(--mix-editor-track-collapsed-height) }
+.bl-official .add-track-modal-footer > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) { flex: 1 0 calc(30% - 4px); max-width: 100% }
+.bl-official .add-track-modal-footer > .angularjs-ds-info-message-button:first-child, .bl-official .add-track-modal-footer > .angularjs-ds-zerocase-button:first-child, .bl-official .add-track-modal-footer > .ds-button:first-child { order: 3 }
+.bl-official .add-track-modal-footer > .angularjs-ds-info-message-button:nth-child(2), .bl-official .add-track-modal-footer > .angularjs-ds-zerocase-button:nth-child(2), .bl-official .add-track-modal-footer > .ds-button:nth-child(2) { order: 2 }
+.bl-official .add-track-modal-footer > .angularjs-ds-info-message-button:nth-child(3), .bl-official .add-track-modal-footer > .angularjs-ds-zerocase-button:nth-child(3), .bl-official .add-track-modal-footer > .ds-button:nth-child(3) { order: 1 }
+.bl-official .add-track-modal-footer > :is(.angularjs-ds-info-message-button, .angularjs-ds-zerocase-button, .ds-button) > .ds-button-text { width: max-content }
+.bl-official .mix-editor-track-header-inner { --interactive-rested: var(--ds-color-surface-interactive-tertiary-rested); --interactive-feedback: var(--ds-color-surface-interactive-tertiary-feedback); background-color: var(--mix-editor-track-header-background-color); border-bottom: 1px solid var(--mix-editor-track-header-border-color); box-shadow: rgba(0, 0, 0, 0) -3px 0px inset; column-gap: var(--ds-space-4); display: grid; grid-template-areas: "col1 row1" ". row2" ". row3"; grid-template-columns: 16px calc(100% - 16px - var(--ds-space-4)); grid-template-rows: 20px 16px 32px; height: var(--mix-editor-track-height); min-height: var(--mix-editor-track-height); padding: var(--ds-space-4) var(--ds-space-8); position: relative; row-gap: var(--ds-space-2) }
+.bl-official .mix-editor-track-header.collapsed .mix-editor-track-header-inner { grid-template-areas: "col1 row1"; grid-template-rows: 20px }
+.bl-official .mix-editor-track-header.selected .mix-editor-track-header-inner { background-color: var(--mix-editor-track-header-selected-background-color); box-shadow: inset -3px 0 0 0 var(--track-state-accent-color,var(--accent-color)) }
+.bl-official .mix-editor-track-header.selected .mix-editor-track-header-inner .mix-editor-track-header-record.recording { display: block }
+.bl-official .mix-editor-track-header.selected .mix-editor-track-header-inner .mix-editor-track-header-record.recording + .mix-editor-track-header-freeze { display: none }
+.bl-official .mix-editor-track-header.selected .mix-editor-track-header-inner:not(.dropping) { --mix-editor-track-header-background-color: var(--mix-editor-track-header-selected-background-color) }
+.bl-official :is(.mix-editor-track-header.is-frozen, .mix-editor-track-header.is-muted) .mix-editor-track-header-inner:not(.dropping) .mix-editor-track-header-preset-button.has-preset { background-color: var(--interactive-rested); color: var(--ds-color-glyphs-primary) }
+.bl-official :is(.mix-editor-track-header.is-frozen, .mix-editor-track-header.is-muted) .mix-editor-track-header-inner:not(.dropping) .mix-editor-slider-horizontal { --new-slider-background-color: var(--ds-color-surface-inactive-translucent); --accent-color: var(--track-state-accent-color) }
+.bl-official .mix-editor-track-header.is-frozen:not(.is-muted) .mix-editor-track-header-inner:not(.dropping) { --mix-editor-track-header-background-color: var(--mix-editor-track-header-frozen-background-color); --mix-editor-track-header-selected-background-color: var(--ds-color-surface-interactive-secondary-feedback) }
+.bl-official .mix-editor-track-header.is-muted .mix-editor-track-header-inner:not(.dropping) { --mix-editor-track-header-background-color: var(--mix-editor-track-header-muted-background-color) }
+.bl-official .mix-editor-track-header.is-muted .mix-editor-track-header-inner:not(.dropping) .mix-editor-track-header-solo { --solo-mute-text-color: var(--ds-color-glyphs-tertiary) }
+@media (hover) and (pointer: fine) {
+  .bl-official :is(.mix-editor-track-header.is-frozen, .mix-editor-track-header.is-muted) .mix-editor-track-header-inner:not(.dropping) .mix-editor-track-header-preset-button.has-preset:hover { background-color: var(--interactive-feedback) }
+  .bl-official .mix-editor-track-header.is-muted .mix-editor-track-header-inner:not(.dropping) .mix-editor-track-header-solo:hover { --solo-mute-text-color: var(--ds-color-glyphs-primary) }
+}
+.bl-official .mix-editor-track-header.is-muted .mix-editor-track-header-inner:not(.dropping) .mix-editor-slider-fill-horizontal { opacity: 0.5 }
+.bl-official .mix-editor-track-header.is-solo .mix-editor-track-header-inner:not(.dropping) .mix-editor-track-header-mute { --solo-mute-text-color: var(--ds-color-glyphs-secondary) }
+.bl-official .mix-editor-track-header.dropping .mix-editor-track-header-inner { background-color: var(--mix-editor-track-header-dropping-background-color) }
+.bl-official .mix-editor-track-header.dropping .mix-editor-track-header-inner .mix-editor-knob-container-inactive { --knob-shape-background-color: var(--ds-color-glyphs-permanent-white) }
+.bl-official .mix-editor-track-header.dropping .mix-editor-track-header-inner * { pointer-events: none }
+.bl-official .mix-editor-track-header.mix-editor-track-dragging .mix-editor-take-lane-header, .bl-official .mix-editor-track-header.mix-editor-track-dragging .mix-editor-track-header-inner { visibility: hidden }
+.bl-official .mix-editor-track-header-solo-mute, .bl-official .track-header-group-header .mix-editor-track-header-solo-mute { background-color: var(--solo-mute-background,var(--interactive-rested)); border-color: var(--solo-mute-border-color,#0000); border-radius: 8px; border-style: solid; border-width: 1px; display: flex; padding: 1px; position: relative }
+.bl-official .mix-editor-track-header-solo-mute :is(.mix-editor-track-header-mute, .mix-editor-track-header-solo) { box-sizing: border-box; font-size: var(--ds-typography-font-size-100); font-weight: 500; line-height: var(--ds-typography-line-height-100); margin: 0px; align-items: center; background-color: initial; border-radius: 7px; color: var(--solo-mute-text-color,var(--mix-editor-text-color)); cursor: pointer; display: inline-flex; height: 18px; justify-content: center; width: 24px }
+.bl-official .mix-editor-track-header-solo-mute .mix-editor-track-header-mute:focus-visible, .bl-official .mix-editor-track-header-solo-mute .mix-editor-track-header-solo:focus-visible { outline: var(--ds-focus-ring) }
+@media (hover) and (pointer: fine) {
+  .bl-official .mix-editor-track-header-solo-mute :is(.mix-editor-track-header-mute:hover, .mix-editor-track-header-solo:hover) { background-color: var(--interactive-feedback) }
+}
+.bl-official .mix-editor-track-header-solo-mute .mix-editor-track-header-mute[aria-pressed="true"] { background-color: var(--solo-mute-mute-pressed-background,var(--ds-color-surface-interactive-secondary-feedback)); color: var(--solo-mute-mute-pressed-text-color,var(--ds-color-glyphs-primary)) }
+.bl-official .mix-editor-track-header-solo-mute .mix-editor-track-header-solo[aria-pressed="true"] { background-color: var(--solo-mute-solo-pressed-background,var(--ds-color-tint-yellow-base)); color: var(--solo-mute-solo-pressed-text-color,var(--ds-color-glyphs-inverted)) }
+.bl-official .mix-editor-track-header-options-button { box-sizing: border-box; align-items: center; cursor: pointer; display: flex; height: 20px }
+.bl-official .mix-editor-track-header-options-button:focus-visible { outline: var(--ds-focus-ring) }
+.bl-official .track-header-collapse-button { box-sizing: border-box; align-items: center; background-color: var(--interactive-rested); border-radius: 32px; color: var(--mix-editor-text-color); cursor: pointer; display: inline-flex; height: 20px; justify-content: center; width: 20px }
+.bl-official .track-header-collapse-button:focus-visible { outline: var(--ds-focus-ring) }
+@media (hover) and (pointer: fine) {
+  .bl-official .track-header-collapse-button:hover { background-color: var(--interactive-feedback) }
+}
+.bl-official .track-header-collapse-button svg, .bl-official .track-header-collapse-button svg > * { pointer-events: none }
+.bl-official .mix-editor-track-header-preset-button { box-sizing: border-box; align-items: center; background-color: var(--interactive-rested); border-radius: var(--ds-space-16); color: var(--mix-editor-text-color); cursor: pointer; display: inline-flex; gap: 2px; max-width: 160px; padding: 0 var(--ds-space-4); width: min-content; font-size: var(--ds-typography-font-size-100); font-weight: 500; line-height: var(--ds-typography-line-height-100); margin: 0px }
+.bl-official .mix-editor-track-header-preset-button:focus-visible { outline: var(--ds-focus-ring) }
+.bl-official .mix-editor-track-header-preset-button.has-preset { background-color: var(--track-state-accent-color,var(--accent-color)); color: var(--ds-color-glyphs-inverted) }
+@media (hover) and (pointer: fine) {
+  .bl-official .mix-editor-track-header-preset-button:not(.has-preset):hover { background-color: var(--interactive-feedback) }
+}
+.bl-official .mix-editor-track-header-preset-icon { display: flex; flex-shrink: 0 }
+.bl-official .mix-editor-track-header-icon-button { box-sizing: border-box; align-items: center; color: var(--track-state-accent-color,var(--accent-color)); cursor: pointer; display: inline-flex; grid-row-start: col1; grid-column-start: col1; grid-row-end: col1; grid-column-end: col1; justify-content: center }
+.bl-official .mix-editor-track-header-icon-button:focus-visible { outline: var(--ds-focus-ring) }
+.bl-official .mix-editor-track-header-volume-sliders :is(.mix-editor-knob-container, .mix-editor-mappable, .mix-editor-slider-container-horizontal) { pointer-events: all }
+.bl-official .track-header-group-header .mix-editor-track-header-options-button { color: var(--track-group-button-text-color) }
+.bl-official .track-header-group-header .mix-editor-track-header-solo-mute { --solo-mute-background: #0000; --solo-mute-border-color: var(--track-group-button-border-color); --solo-mute-text-color: var(--track-group-button-text-color); --solo-mute-mute-pressed-background: var(--ds-color-surface-interactive-tertiary-feedback); --solo-mute-mute-pressed-text-color: var(--ds-color-glyphs-primary); --solo-mute-solo-pressed-background: var(--ds-color-surface-inactive-contrast); --solo-mute-solo-pressed-text-color: var(--ds-color-glyphs-primary) }
+.bl-official .track-header-group-header .track-header-collapse-button { border: 1px solid var(--track-group-button-border-color); color: var(--track-group-button-text-color) }
+.bl-official .pte-modal .mix-editor-button:disabled { color: var(--ds-color-glyphs-disabled); cursor: default; pointer-events: none }
+.bl-official :is(.pte-footer, .pte-header-bottom, .pte-header-top) .mix-editor-button { --button-height: 32px; --button-min-height: 32px; --button-padding: 0 var(--ds-space-8); --button-icon-height: 16px; font-size: var(--ds-typography-font-size-200); font-weight: 500; letter-spacing: 0.005em; line-height: var(--ds-typography-line-height-200); margin: 0px }
+.bl-official .pte-ruler-container .studio-ruler-buttons { z-index: 5 }
+.bl-official .pte-ruler-container > .studio-ruler-buttons { --ruler-buttons-button-size: calc(-1px + var(--ruler-height)); --mix-editor-ruler-buttons-group-width: 2 * var(--ruler-buttons-button-size); --studio-ruler-button-background-rested: var(--ds-color-surface-inactive-translucent); background-color: var(--ds-color-surface-inactive-contrast) }
+
+/* Hide the sliding pill until a segment is measured and selected. */
+.bl-official .segmented-control:not(.active)::before { display: none; }

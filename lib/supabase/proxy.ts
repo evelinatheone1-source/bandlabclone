@@ -1,7 +1,15 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
-const AUTH_PATHS = ["/auth/login", "/auth/sign-up", "/auth/sign-up-success", "/auth/error", "/auth/callback"]
+const AUTH_PATHS = [
+  "/auth/login",
+  "/auth/sign-up",
+  "/auth/sign-up-success",
+  "/auth/error",
+  "/auth/callback",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+]
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request })
@@ -10,7 +18,7 @@ export async function updateSession(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
-      cookieOptions: { secure: process.env.NODE_ENV === "production" },
+      cookieOptions: { path: "/", sameSite: "none", secure: true },
       cookies: {
         getAll() {
           return request.cookies.getAll()

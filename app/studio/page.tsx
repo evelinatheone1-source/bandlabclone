@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { Studio } from "@/components/studio/studio"
 import type { StudioDoc } from "@/components/studio/studio-state"
+import { getDeviceContext } from "@/lib/device"
 import { timeAgo } from "@/lib/format"
 import { createClient } from "@/lib/supabase/server"
 
@@ -31,11 +32,16 @@ export default async function StudioPage() {
 
   const initialDoc = isStudioDoc(project?.doc) ? project.doc : null
 
+  // "phone" and "desktop" follow the preview switch; "auto" lets the CSS breakpoint decide.
+  const device = await getDeviceContext()
+  const layout = device.phone ? "phone" : device.preference === "desktop" ? "desktop" : "auto"
+
   return (
     <Studio
       userId={user.id}
       initialDoc={initialDoc}
       savedLabel={project?.updated_at ? timeAgo(String(project.updated_at)) : "Not saved yet"}
+      layout={layout}
     />
   )
 }

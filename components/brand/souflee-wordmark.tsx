@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils"
 import { BandLabWordmark } from "./bandlab-wordmark"
 
-const CROP = { left: "-45.8%", top: "-37.8%", width: "180%", height: "180%" } as const
+const CROP = { left: "-20%", top: "-20%", width: "140%", height: "140%" } as const
 
 export function SoufleeLogo({
   size = 32,
@@ -54,7 +54,7 @@ export function SoufleeWordmark({
     >
       <SoufleeLogo size={markSize} alt={role === "img" ? "" : "SoufLee"} />
       <span className={cn("font-semibold leading-none tracking-[-0.02em]", textClass)}>SoufLee</span>
-      <span className={cn("font-medium leading-none text-fg-3", size === "lg" ? "text-[24px]" : "text-[15px]")}>&amp;</span>
+      <span className={cn("font-medium leading-none opacity-60", size === "lg" ? "text-[24px]" : "text-[15px]")}>&amp;</span>
       <BandLabWordmark className={cn("w-auto shrink-0", bandlabClass)} />
     </span>
   )

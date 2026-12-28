@@ -6,7 +6,9 @@ import { IconHeart, IconLibrary, IconNote } from "@/components/app/icons"
 import { TrackRow } from "@/components/app/track-row"
 import { UploadTrackButton } from "@/components/app/upload-track-button"
 import { Avatar, Card, CardTitle, EmptyState } from "@/components/app/ui"
+import { BandlabPhonePage } from "@/components/bandlab/phone-page"
 import { getFollowing, getLikedTracks, getMyTracks } from "@/lib/data"
+import { getDeviceContext } from "@/lib/device"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Library" }
@@ -17,6 +19,9 @@ export default async function LibraryPage() {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login")
+
+  const device = await getDeviceContext()
+  if (device.phone) return <BandlabPhonePage name="library" />
 
   const [myTracks, likedTracks, following] = await Promise.all([
     getMyTracks(user.id),

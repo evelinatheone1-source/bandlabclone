@@ -1,8 +1,9 @@
 "use client"
 
 import Link from "next/link"
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { cn } from "@/lib/utils"
+import { METRONOME_SOUNDS, type MetronomeSoundId } from "@/lib/bandlab-official"
 import {
   BandLabLogo,
   IconBell,
@@ -26,6 +27,7 @@ import {
   IconUsersAdd,
   IconVolumeBar,
 } from "./icons"
+import { DsButton, DsIconButton, MixEditorButton, RecordButton } from "./official"
 import { useStudio } from "./studio-context"
 import {
   formatBarsBeats,
@@ -35,12 +37,6 @@ import {
   masterDbToPercent,
   masterPercentToDb,
 } from "./studio-state"
-
-const PILL_BUTTON =
-  "flex h-10 items-center justify-center bg-elev-2 text-fg transition-colors hover:bg-elev-3 disabled:cursor-default disabled:bg-elev disabled:text-fg-4 disabled:hover:bg-elev"
-
-const ICON_CIRCLE =
-  "relative flex size-10 shrink-0 items-center justify-center rounded-full bg-elev-2 text-fg transition-colors hover:bg-elev-3"
 
 function PauseIcon() {
   return (
@@ -67,66 +63,68 @@ function MasterVolume() {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <IconVolumeBar size={16} className="shrink-0 text-fg" />
-      <div
-        ref={trackRef}
-        role="slider"
-        tabIndex={0}
-        aria-label="Master volume"
-        aria-valuemin={-60}
-        aria-valuemax={6}
-        aria-valuenow={Math.round(doc.masterVolumeDb)}
-        aria-valuetext={formatDb(doc.masterVolumeDb)}
-        className="relative h-10 w-[96px] cursor-pointer touch-none select-none"
-        onPointerDown={(event: ReactPointerEvent<HTMLDivElement>) => {
-          event.preventDefault()
-          event.currentTarget.setPointerCapture(event.pointerId)
-          draggingRef.current = true
-          applyFromClientX(event.clientX)
-        }}
-        onPointerMove={(event) => {
-          if (draggingRef.current) applyFromClientX(event.clientX)
-        }}
-        onPointerUp={(event) => {
-          if (!draggingRef.current) return
-          draggingRef.current = false
-          event.currentTarget.releasePointerCapture(event.pointerId)
-          dispatch({ type: "END_MERGE" })
-        }}
-        onPointerCancel={() => {
-          draggingRef.current = false
-          dispatch({ type: "END_MERGE" })
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+    <div className="mix-editor-toolbar-volume">
+      <IconVolumeBar size={16} />
+      <div className="mix-editor-toolbar-volume-slider-container">
+        <div
+          ref={trackRef}
+          role="slider"
+          tabIndex={0}
+          aria-label="Master volume"
+          aria-valuemin={-60}
+          aria-valuemax={6}
+          aria-valuenow={Math.round(doc.masterVolumeDb)}
+          aria-valuetext={formatDb(doc.masterVolumeDb)}
+          className="relative h-10 w-[96px] cursor-pointer touch-none select-none"
+          onPointerDown={(event: ReactPointerEvent<HTMLDivElement>) => {
             event.preventDefault()
-            dispatch({
-              type: "SET_MASTER_VOLUME",
-              db: Math.min(6, Math.round((doc.masterVolumeDb + 0.5) * 10) / 10),
-              mergeKey: "master-volume",
-            })
-          } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-            event.preventDefault()
-            dispatch({
-              type: "SET_MASTER_VOLUME",
-              db: Math.max(-60, Math.round((doc.masterVolumeDb - 0.5) * 10) / 10),
-              mergeKey: "master-volume",
-            })
-          }
-        }}
-      >
-        <span className="absolute left-0 right-0 top-[15px] h-[2px] rounded-full bg-elev-2" />
-        <span className="absolute left-0 right-0 top-[23px] h-[2px] rounded-full bg-elev-2" />
-        <IconSliderThumb
-          size={28}
-          className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${percent * 100}%` }}
-        />
+            event.currentTarget.setPointerCapture(event.pointerId)
+            draggingRef.current = true
+            applyFromClientX(event.clientX)
+          }}
+          onPointerMove={(event) => {
+            if (draggingRef.current) applyFromClientX(event.clientX)
+          }}
+          onPointerUp={(event) => {
+            if (!draggingRef.current) return
+            draggingRef.current = false
+            event.currentTarget.releasePointerCapture(event.pointerId)
+            dispatch({ type: "END_MERGE" })
+          }}
+          onPointerCancel={() => {
+            draggingRef.current = false
+            dispatch({ type: "END_MERGE" })
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+              event.preventDefault()
+              dispatch({
+                type: "SET_MASTER_VOLUME",
+                db: Math.min(6, Math.round((doc.masterVolumeDb + 0.5) * 10) / 10),
+                mergeKey: "master-volume",
+              })
+            } else if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+              event.preventDefault()
+              dispatch({
+                type: "SET_MASTER_VOLUME",
+                db: Math.max(-60, Math.round((doc.masterVolumeDb - 0.5) * 10) / 10),
+                mergeKey: "master-volume",
+              })
+            }
+          }}
+        >
+          <span className="absolute left-0 right-0 top-[15px] h-[2px] rounded-full bg-elev-2" />
+          <span className="absolute left-0 right-0 top-[23px] h-[2px] rounded-full bg-elev-2" />
+          <IconSliderThumb
+            size={28}
+            className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
+            style={{ left: `${percent * 100}%` }}
+          />
+        </div>
       </div>
-      <span className="w-[58px] shrink-0 whitespace-nowrap text-[14px] text-fg tabular">
+      <div className="mix-editor-master-volume-value typography-footnote-regular tabular">
         {formatDb(doc.masterVolumeDb)}
-      </span>
+      </div>
     </div>
   )
 }
@@ -144,76 +142,144 @@ function ProjectName() {
   }
 
   return (
-    <div className="group pointer-events-auto relative w-[468px] min-w-[160px] max-w-[calc(100%-600px)]">
-      <input
-        type="text"
-        aria-label="Project name"
-        placeholder="New Project"
-        maxLength={80}
-        value={value}
-        onChange={(event) => {
-          setDraft(event.target.value)
-          if (!event.target.value.trim()) dispatch({ type: "SET_PROJECT_NAME", name: "New Project" })
-        }}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault()
-            event.currentTarget.blur()
-          } else if (event.key === "Escape") {
-            setDraft(null)
-            event.currentTarget.blur()
-          }
-        }}
-        className="h-8 w-full rounded-full bg-transparent px-8 text-center text-[16px] text-fg outline-none placeholder:text-fg-3 focus-visible:bg-elev focus-visible:ring-1 focus-visible:ring-ring"
-      />
-      <IconEdit
-        size={16}
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-fg-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-      />
+    <div className="mix-editor-header-project">
+      <div className="mix-editor-header-project-name">
+        <input
+          id="studio-project-name-input"
+          type="text"
+          aria-label="Project name"
+          placeholder="New Project"
+          maxLength={100}
+          value={value}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            if (!event.target.value.trim()) dispatch({ type: "SET_PROJECT_NAME", name: "New Project" })
+          }}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault()
+              event.currentTarget.blur()
+            } else if (event.key === "Escape") {
+              setDraft(null)
+              event.currentTarget.blur()
+            }
+          }}
+        />
+        <IconEdit size={16} />
+      </div>
     </div>
   )
 }
 
 function BpmField() {
   const { doc, dispatch } = useStudio()
-  const [draft, setDraft] = useState("")
+  const [draft, setDraft] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const commit = () => {
-    const parsed = Number.parseInt(draft, 10)
+    const parsed = Number.parseInt(draft ?? "", 10)
     if (Number.isFinite(parsed)) dispatch({ type: "SET_BPM", bpm: parsed })
-    setDraft("")
+    setDraft(null)
   }
 
   return (
-    <div
-      className="flex h-10 w-24 items-center justify-center gap-1 px-3"
-      title="Tempo"
-      onClick={() => inputRef.current?.focus()}
-    >
-      <input
-        ref={inputRef}
-        inputMode="numeric"
-        aria-label="Tempo in beats per minute"
-        maxLength={3}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
-        onFocus={(event) => {
-          setDraft(String(doc.bpm))
-          event.currentTarget.select()
-        }}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur()
-          if (event.key === "Escape") {
-            setDraft("")
-            event.currentTarget.blur()
-          }
-        }}
-        className="w-[34px] bg-transparent text-right text-[16px] text-fg outline-none tabular"
+    <div className="mix-editor-button" title="Tempo" onClick={() => inputRef.current?.focus()}>
+      <div className="mix-editor-toolbar-beats">
+        <input
+          ref={inputRef}
+          inputMode="numeric"
+          aria-label="Tempo in beats per minute"
+          maxLength={3}
+          value={draft ?? String(doc.bpm)}
+          onChange={(event) => setDraft(event.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
+          onFocus={(event) => {
+            setDraft(String(doc.bpm))
+            event.currentTarget.select()
+          }}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur()
+            if (event.key === "Escape") {
+              setDraft(null)
+              event.currentTarget.blur()
+            }
+          }}
+        />
+        <span className="unit">bpm</span>
+      </div>
+    </div>
+  )
+}
+
+function MetronomeMenu() {
+  const { doc, dispatch, getAudio } = useStudio()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.stopPropagation()
+      setOpen(false)
+    }
+    window.addEventListener("pointerdown", onPointerDown)
+    window.addEventListener("keydown", onKeyDown, true)
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown)
+      window.removeEventListener("keydown", onKeyDown, true)
+    }
+  }, [open])
+
+  const choose = (sound: MetronomeSoundId) => {
+    dispatch({ type: "SET_METRONOME_SOUND", sound })
+    setOpen(false)
+    const audio = getAudio()
+    void audio.prepareMetronome(sound).then(() => audio.click(true, sound))
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      <MixEditorButton
+        title="Metronome Settings"
+        aria-label="Metronome Settings"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        icon={<IconChevronDown size={20} />}
       />
-      <span className="text-[14px] text-fg-3">bpm</span>
+      {open ? (
+        <div
+          role="menu"
+          aria-label="Metronome sound"
+          className="absolute left-0 top-[44px] z-[75] w-[212px] rounded-xl border border-line bg-panel p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
+        >
+          <span className="block px-2.5 pb-1 pt-1.5 text-[12px] font-medium text-fg-3">Click sound</span>
+          {METRONOME_SOUNDS.map((sound) => {
+            const selected = doc.metronomeSound === sound.id
+            return (
+              <button
+                key={sound.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                onClick={() => choose(sound.id)}
+                className={cn(
+                  "flex h-9 w-full items-center justify-between rounded-lg px-2.5 text-left text-[14px] transition-colors",
+                  selected ? "bg-elev-2 text-fg" : "text-fg-2 hover:bg-elev hover:text-fg",
+                )}
+              >
+                {sound.label}
+                {selected ? <span aria-hidden="true" className="size-2 rounded-full bg-blue" /> : null}
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -227,270 +293,231 @@ export function StudioHeader() {
       : formatBarsBeats(doc.playhead)
 
   return (
-    <header className="flex shrink-0 flex-col gap-2 px-3 py-2.5">
-      <div className="relative flex h-10 items-center justify-between">
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            aria-label="Studio menu"
-            className="-ml-2 flex size-9 items-center justify-center rounded-full text-fg transition-colors hover:bg-elev-2"
-          >
+    <header className="mix-editor-header">
+      <div className="mix-editor-header-content">
+        <div className="mix-editor-menu">
+          <button type="button" className="mix-editor-menu-opener" aria-label="Studio menu" title="Studio menu">
             <IconMenu size={24} />
           </button>
-          <Link href="/" aria-label="Back to BandLab home" className="flex items-center rounded-full">
-            <BandLabLogo className="text-fg" />
+          <Link href="/" aria-label="Back to BandLab home" className="flex items-center">
+            <BandLabLogo />
           </Link>
-          <button
-            type="button"
-            aria-label="Get Membership"
-            className="flex h-[26px] items-center gap-1 rounded-full bg-amber px-3 text-[14px] font-medium text-ink transition-opacity hover:opacity-90"
-          >
+          <button type="button" className="studio-header-membership-button" aria-label="Get Membership">
             Get
-            <IconCrown size={14} />
+            <IconCrown size={16} />
           </button>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex h-10 justify-center">
-          <div className="flex w-full justify-center">
-            <ProjectName />
-          </div>
-        </div>
+        <ProjectName />
 
-        <div className="flex items-center gap-2">
+        <div className="mix-editor-toolbar-sidetabs">
           <button
             type="button"
+            className="mix-editor-header-collaboration-status"
             title="Version History"
             aria-label="Version History"
             onClick={() => actions.setSideTab("history")}
-            className="flex h-8 min-w-[62px] items-center justify-end whitespace-nowrap rounded-full px-1 text-right text-[12px] leading-4 transition-colors hover:bg-elev max-[1159px]:hidden"
           >
             {ui.saving ? (
               <span className="studio-spinner" role="status" aria-label="Saving" />
             ) : (
               <span aria-live="polite">
-                <span className="block text-fg-3">Last Saved</span>
-                <span className="block text-fg">{savedLabel}</span>
+                <span className="ds-glyphs-secondary">Last Saved</span>
+                <br />
+                <span>{savedLabel}</span>
               </span>
             )}
           </button>
-          <button
-            type="button"
+          <DsButton
             title="Save (⌘ + S)"
+            color="secondary"
+            size="medium"
+            icon={<IconCloudUpload size={16} />}
             disabled={!dirty || ui.saving}
             onClick={() => actions.save()}
-            className={cn(
-              "flex h-10 items-center gap-2 rounded-full px-3 text-[16px] font-medium transition-colors",
-              dirty && !ui.saving
-                ? "bg-elev-2 text-fg hover:bg-elev-3"
-                : "bg-elev text-fg-4",
-            )}
           >
-            <IconCloudUpload size={16} />
             Save
-          </button>
-          <button
-            type="button"
-            title="Publish"
-            onClick={() => actions.save(true)}
-            className="flex h-10 items-center gap-2 rounded-full bg-fg px-3 text-[16px] font-medium text-ink transition-colors hover:bg-fg-2"
-          >
-            <IconGlobe size={16} />
-            Publish
-          </button>
+          </DsButton>
+          <div className="mix-editor-header-publish-button-container">
+            <DsButton
+              title="Publish"
+              color="primary"
+              size="medium"
+              icon={<IconGlobe size={16} />}
+              onClick={() => actions.save(true)}
+            >
+              Publish
+            </DsButton>
+          </div>
         </div>
       </div>
 
-      <div className="flex h-10 items-center">
-        <div className="flex items-center">
-          <div className="flex items-center">
-            <button
-              type="button"
+      <div className="mix-editor-toolbar">
+        <div className="mix-editor-toolbar-left">
+          <div className="mix-editor-button-group" style={{ marginRight: "auto" }}>
+            <MixEditorButton
               title="Undo (⌘ + Z)"
               aria-label="Undo"
+              icon={<IconUndo size={20} />}
               disabled={state.past.length === 0}
               onClick={actions.undo}
-              className={cn(PILL_BUTTON, "w-11 rounded-l-full")}
-            >
-              <IconUndo size={20} />
-            </button>
-            <button
-              type="button"
+            />
+            <MixEditorButton
               title="Redo (⌘ + Shift + Z)"
               aria-label="Redo"
+              icon={<IconRedo size={20} />}
               disabled={state.future.length === 0}
               onClick={actions.redo}
-              className={cn(PILL_BUTTON, "w-[45px] rounded-r-full")}
-            >
-              <IconRedo size={20} />
-            </button>
+            />
           </div>
 
-          <button
-            type="button"
-            aria-label="Toggle Musical Typing"
-            aria-pressed={ui.musicalTyping}
+          <DsIconButton
+            color="tertiary"
+            size="medium"
+            shape="circle"
+            className="studio-musical-typing-button"
+            label="Toggle Musical Typing"
             title="Toggle Musical Typing (⌘ + K)"
+            aria-pressed={ui.musicalTyping}
             onClick={() => updateUi({ musicalTyping: !ui.musicalTyping })}
-            className={cn(
-              "ml-7 flex size-8 shrink-0 items-center justify-center rounded-full bg-elev-2 transition-colors hover:bg-elev-3 max-[1279px]:hidden",
-              ui.musicalTyping ? "text-blue" : "text-fg-3",
-            )}
-          >
-            <IconMusicalTyping size={24} />
-          </button>
+            icon={<IconMusicalTyping size={16} />}
+          />
 
-          <div className="ml-7 flex items-center">
-            <button
-              type="button"
-              title="Enable Metronome (M)"
-              aria-label="Enable Metronome"
-              aria-pressed={doc.metronome}
-              onClick={() => dispatch({ type: "TOGGLE_METRONOME" })}
-              className={cn(PILL_BUTTON, "w-12 rounded-l-full pl-4 pr-3", doc.metronome && "text-blue")}
-            >
-              <IconMetronome size={20} />
-            </button>
-            <button
-              type="button"
-              title="Metronome Settings"
-              aria-label="Metronome Settings"
-              className={cn(PILL_BUTTON, "w-[25px] rounded-none px-0")}
-            >
-              <IconChevronDown size={16} />
-            </button>
-            <BpmField />
-            <div
-              className="flex h-10 w-[66px] items-center justify-center gap-1.5 rounded-r-full bg-elev-2 text-[16px] text-fg"
-              title="Time signature"
-            >
-              <span>4</span>
-              <span className="text-fg-3">/</span>
-              <span>4</span>
+          <div className="mix-editor-toolbar-met-bpm-tsig-keysig">
+            <div className="mix-editor-button-group">
+              <MixEditorButton
+                toggle
+                enabled={doc.metronome}
+                className="studio-toolbar-metronome-button"
+                title="Enable Metronome (M)"
+                aria-label="Enable Metronome"
+                aria-pressed={doc.metronome}
+                onClick={() => dispatch({ type: "TOGGLE_METRONOME" })}
+                icon={<IconMetronome size={20} />}
+              />
+              <MetronomeMenu />
+              <BpmField />
+              <div className="mix-editor-button mix-editor-toolbar-metronome-value" title="Time signature">
+                <div>
+                  <span>4</span>
+                </div>
+                <span className="separator">/</span>
+                <div>
+                  <span>4</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <MixEditorButton
+                className="mix-editor-toolbar-key"
+                title="Key signature"
+                aria-label="Key signature"
+                onClick={() => dispatch({ type: "SET_KEY", root: doc.keyRoot + 1 })}
+              >
+                {keyLabel(doc.keyRoot, doc.scale)}
+              </MixEditorButton>
             </div>
           </div>
-
-          <button
-            type="button"
-            title="Key signature"
-            aria-label="Key signature"
-            onClick={() => dispatch({ type: "SET_KEY", root: doc.keyRoot + 1 })}
-            className="ml-3 flex h-10 w-[100px] shrink-0 items-center justify-center rounded-full bg-elev-2 text-[16px] text-fg transition-colors hover:bg-elev-3 max-[1439px]:hidden"
-          >
-            {keyLabel(doc.keyRoot, doc.scale)}
-          </button>
         </div>
 
-        <div className="mx-auto flex items-center">
-          <button
-            type="button"
-            title={ui.playing ? "Pause (Space)" : "Play (Space)"}
-            aria-label={ui.playing ? "Pause" : "Play"}
-            onClick={actions.togglePlay}
-            className={cn(PILL_BUTTON, "w-12 rounded-l-full pl-4 pr-3")}
-          >
-            {ui.playing ? <PauseIcon /> : <IconPlay size={20} />}
-          </button>
-          <button
-            type="button"
-            title="Set Playhead to Beginning of Project (Enter or Return)"
-            aria-label="Set playhead to beginning of project"
-            onClick={() => (ui.playing ? actions.stop() : actions.jumpToStart())}
-            className={cn(PILL_BUTTON, "w-[46px]")}
-          >
-            <IconSkipBack size={20} />
-          </button>
-          <button
-            type="button"
-            title="Start Recording (R)"
-            aria-label="Start Recording"
-            aria-pressed={ui.recording}
-            onClick={actions.toggleRecord}
-            className={cn(PILL_BUTTON, "w-11")}
-          >
-            <span
-              className={cn(
-                "flex size-[18px] items-center justify-center rounded-full bg-brand",
-                ui.recording && "studio-rec-pulse",
-              )}
+        <div className="mix-editor-toolbar-center">
+          <div className="mix-editor-button-group">
+            <MixEditorButton
+              className="mix-editor-toolbar-playback-nav-button"
+              title={ui.playing ? "Pause (Space)" : "Play (Space)"}
+              aria-label={ui.playing ? "Pause" : "Play"}
+              onClick={actions.togglePlay}
+              icon={ui.playing ? <PauseIcon /> : <IconPlay size={20} />}
+            />
+            <MixEditorButton
+              title="Set Playhead to Beginning of Project (Enter or Return)"
+              aria-label="Set playhead to beginning of project"
+              onClick={() => (ui.playing ? actions.stop() : actions.jumpToStart())}
+              icon={<IconSkipBack size={20} />}
+            />
+            <RecordButton
+              title="Start Recording (R)"
+              aria-label="Start Recording"
+              recording={ui.recording}
+              onClick={actions.toggleRecord}
+            />
+            <MixEditorButton
+              toggle
+              aria-pressed={doc.cycle}
+              title="Cycle (C)"
+              aria-label="Toggle Cycle"
+              onClick={() => dispatch({ type: "TOGGLE_CYCLE" })}
+              icon={<IconRepeat size={20} />}
+            />
+            <button
+              type="button"
+              className="mix-editor-button mix-editor-toolbar-time-display-button"
+              title="Change Display Mode"
+              onClick={() => updateUi({ timeMode: ui.timeMode === "time" ? "beats" : "time" })}
             >
               <span
-                className={cn(
-                  "size-2 rounded-full bg-black/25",
-                  ui.recording && "rounded-[1.5px]",
-                )}
-              />
-            </span>
-          </button>
-          <button
-            type="button"
-            title="Cycle (C)"
-            aria-label="Toggle Cycle"
-            aria-pressed={doc.cycle}
-            onClick={() => dispatch({ type: "TOGGLE_CYCLE" })}
-            className={cn(PILL_BUTTON, "w-[46px]", doc.cycle && "text-blue")}
-          >
-            <IconRepeat size={20} />
-          </button>
-          <button
-            type="button"
-            title="Change Display Mode"
-            onClick={() => updateUi({ timeMode: ui.timeMode === "time" ? "beats" : "time" })}
-            className="flex h-10 w-[124px] items-center justify-center rounded-r-full bg-elev-2 px-3 text-fg transition-colors hover:bg-elev-3"
-          >
-            <span ref={timeDisplayElRef} className="w-full text-center text-[18px] tabular" suppressHydrationWarning>
-              {timeText}
-            </span>
-          </button>
+                ref={timeDisplayElRef}
+                className={cn("mix-editor-toolbar-time-display", ui.recording && "recording")}
+                suppressHydrationWarning
+              >
+                {timeText}
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            title="Mastering"
-            onClick={() => actions.setSideTab("mastering")}
+        <div className="mix-editor-toolbar-right">
+          <MixEditorButton
+            className="mix-editor-toolbar-mastering-button"
+            aria-label="Mastering"
             aria-pressed={ui.sideTab === "mastering"}
-            className="flex h-10 w-[162px] shrink-0 items-center gap-2.5 rounded-full bg-elev-2 px-3 text-left text-fg transition-colors hover:bg-elev-3 max-[1279px]:w-11 max-[1279px]:justify-center max-[1279px]:px-0"
+            onClick={() => actions.setSideTab("mastering")}
+            icon={
+              <IconMastering size={24} className="mix-editor-toolbar-mastering-button-icon" />
+            }
           >
-            <IconMastering size={24} className="shrink-0" />
-            <span className="flex min-w-0 flex-col max-[1279px]:hidden">
-              <span className="truncate text-[13px] font-medium leading-4">Mastering</span>
-              <span className="flex items-center gap-0.5 text-[12px] leading-4 text-fg-2">
+            <div className="mix-editor-toolbar-mastering-button-titles">
+              <span className="typography-footnote-medium">Mastering</span>
+              <span className="typography-footnote-regular mix-editor-toolbar-mastering-button-subtitle ds-glyphs-secondary">
                 Select Preset
-                <IconChevronRight size={12} />
+                <IconChevronRight size={14} className="mastering-chevron" />
               </span>
-            </span>
-          </button>
+            </div>
+            <IconChevronRight
+              size={14}
+              className="mix-editor-toolbar-mastering-compact-button-chevron mastering-chevron"
+            />
+          </MixEditorButton>
 
-          <div className="mr-1.5 max-[1159px]:hidden">
-            <MasterVolume />
-          </div>
+          <MasterVolume />
 
-          <button
-            type="button"
-            aria-label="Record Video"
+          <DsIconButton
+            color="tertiary"
+            size="medium"
+            shape="circle"
+            className="studio-screen-record-button"
+            label="Record Video"
             title="Record Video"
             aria-pressed={ui.screenRecording}
             onClick={() => updateUi({ screenRecording: !ui.screenRecording })}
-            className={cn(ICON_CIRCLE, ui.screenRecording && "text-blue")}
-          >
-            <IconScreenRecord size={22} />
-            <span
-              aria-hidden="true"
-              className="absolute right-1.5 top-0.5 size-2 rounded-full bg-blue"
-            />
-          </button>
-          <button type="button" aria-label="Invite" title="Invite" className={ICON_CIRCLE}>
-            <IconUsersAdd size={16} />
-          </button>
-          <button type="button" aria-label="Notifications" title="Notifications" className={ICON_CIRCLE}>
-            <IconBell size={20} />
-            <span
-              aria-hidden="true"
-              className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-brand text-[10px] font-semibold leading-none text-white"
-            >
-              4
-            </span>
-          </button>
+            icon={<IconScreenRecord size={24} />}
+          />
+          <DsIconButton
+            color="tertiary"
+            size="medium"
+            shape="circle"
+            label="Invite"
+            title="Invite"
+            icon={<IconUsersAdd size={16} />}
+          />
+          <DsIconButton
+            color="tertiary"
+            size="medium"
+            shape="circle"
+            label="Notifications"
+            title="Notifications"
+            icon={<IconBell size={12} />}
+          />
         </div>
       </div>
     </header>

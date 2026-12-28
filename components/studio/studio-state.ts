@@ -1,4 +1,13 @@
-export type ScaleName = "Major" | "Minor"
+import {
+  DEFAULT_AUTOPITCH_SETTINGS,
+  normalizeAutoPitchSettings,
+  type AutoPitchScaleName,
+  type AutoPitchSettings,
+} from "@/src/audio/autopitch/types"
+import { isAutoPitchScale, pitchClassesFor } from "@/src/audio/autopitch/scaleUtils"
+import { isMetronomeSound, type MetronomeSoundId } from "@/lib/bandlab-official"
+
+export type ScaleName = AutoPitchScaleName
 
 export interface Region {
   id: string
@@ -22,6 +31,8 @@ export interface Track {
   reverb: number
   collapsed: boolean
   regions: Region[]
+  /** Per-track AutoPitch insert settings (saved with the project). */
+  autopitch: AutoPitchSettings
 }
 
 export interface StudioDoc {
@@ -33,6 +44,7 @@ export interface StudioDoc {
   pxPerBeat: number
   snap: boolean
   metronome: boolean
+  metronomeSound: MetronomeSoundId
   cycle: boolean
   cycleStart: number
   cycleEnd: number
@@ -52,7 +64,14 @@ export interface StudioState {
 export const BEATS_PER_BAR = 4
 export const BASE_PX_PER_BAR = 76.780861
 export const BASE_PX_PER_BEAT = BASE_PX_PER_BAR / BEATS_PER_BAR
+/** The iPhone studio screenshot spaces its ruler at 19.95px per beat; the desktop capture uses 19.2px. */
+export const MOBILE_PX_PER_BEAT = 19.95
 export const MIN_PX_PER_BEAT = 4.8
+
+/** Keeps the phone ruler's spacing while still following the project's zoom. */
+export function mobilePxPerBeat(pxPerBeat: number): number {
+  return MOBILE_PX_PER_BEAT * (pxPerBeat / BASE_PX_PER_BEAT)
+}
 export const MAX_PX_PER_BEAT = 96
 export const MIN_DB = -60
 export const MAX_DB = 6
@@ -82,13 +101,20 @@ export const BLACK_KEYS: { top: string; bottom: string; pitch: number; slot: num
   { top: "A♯", bottom: "B♭", pitch: 10, slot: 5 },
 ]
 
+export const SCALE_ABBR: Record<ScaleName, string> = {
+  Chromatic: "chrom",
+  Major: "maj",
+  Minor: "min",
+  "Harmonic Minor": "harm min",
+  Pentatonic: "pent",
+}
+
 export function scalePitches(root: number, scale: ScaleName): Set<number> {
-  const steps = scale === "Major" ? MAJOR_STEPS : MINOR_STEPS
-  return new Set(steps.map((step) => (root + step) % 12))
+  return new Set(pitchClassesFor(root, isAutoPitchScale(scale) ? scale : "Major"))
 }
 
 export function keyLabel(root: number, scale: ScaleName): string {
-  return `${KEY_NAMES[root]} ${scale === "Major" ? "maj" : "min"}`
+  return `${KEY_NAMES[root]} ${SCALE_ABBR[scale] ?? "maj"}`
 }
 
 export function clamp(value: number, min: number, max: number): number {
@@ -161,6 +187,7 @@ export function createInitialDoc(): StudioDoc {
     pxPerBeat: BASE_PX_PER_BEAT,
     snap: true,
     metronome: false,
+    metronomeSound: "sineburst",
     cycle: false,
     cycleStart: 0,
     cycleEnd: BEATS_PER_BAR,
@@ -171,7 +198,7 @@ export function createInitialDoc(): StudioDoc {
       {
         id: "track-1",
         name: "",
-        kind: "audio",
+        kind: "voice",
         muted: false,
         solo: false,
         volumeDb: 0,
@@ -179,20 +206,45 @@ export function createInitialDoc(): StudioDoc {
         reverb: 0,
         collapsed: false,
         regions: [],
+        autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
       },
     ],
   }
 }
 
+/** Fills in AutoPitch defaults for projects saved before the effect existed. */
+export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
+  const scale: ScaleName = isAutoPitchScale(doc.scale)
+    ? doc.scale
+    : doc.scale === "Minor"
+      ? "Minor"
+      : "Major"
+  const storedMetronomeSound: unknown = (doc as { metronomeSound?: unknown }).metronomeSound
+  return {
+    ...doc,
+    scale,
+    metronomeSound: isMetronomeSound(storedMetronomeSound) ? storedMetronomeSound : "sineburst",
+    tracks: doc.tracks.map((track) => ({
+      ...track,
+      autopitch: normalizeAutoPitchSettings((track as { autopitch?: unknown }).autopitch),
+    })),
+  }
+}
+
 export function createInitialState(doc?: StudioDoc): StudioState {
-  return { doc: doc ?? createInitialDoc(), past: [], future: [], lastMergeKey: null }
+  return {
+    doc: doc ? normalizeStudioDoc(doc) : createInitialDoc(),
+    past: [],
+    future: [],
+    lastMergeKey: null,
+  }
 }
 
 export type StudioAction =
   | { type: "SELECT_TRACK"; id: string }
   | { type: "SET_PLAYHEAD"; beats: number }
   | { type: "END_MERGE" }
-  | { type: "ADD_TRACK"; id: string }
+  | { type: "ADD_TRACK"; id: string; name?: string; kind?: Track["kind"] }
   | { type: "DELETE_TRACK"; id: string }
   | { type: "DUPLICATE_TRACK"; id: string; newId: string; regionIds: string[] }
   | { type: "SET_TRACK_NAME"; id: string; name: string }
@@ -201,6 +253,12 @@ export type StudioAction =
   | { type: "SET_TRACK_VOLUME"; id: string; db: number; mergeKey?: string }
   | { type: "SET_TRACK_PAN"; id: string; pan: number; mergeKey?: string }
   | { type: "SET_TRACK_REVERB"; id: string; reverb: number; mergeKey?: string }
+  | {
+      type: "SET_TRACK_AUTOPITCH"
+      id: string
+      patch: Partial<AutoPitchSettings>
+      mergeKey?: string
+    }
   | { type: "TOGGLE_COLLAPSE"; id: string }
   | { type: "ADD_REGION"; trackId: string; region: Region }
   | { type: "MOVE_REGION"; trackId: string; regionId: string; start: number; mergeKey?: string }
@@ -221,6 +279,7 @@ export type StudioAction =
   | { type: "ZOOM"; dir: 1 | -1 | 0 }
   | { type: "TOGGLE_SNAP" }
   | { type: "TOGGLE_METRONOME" }
+  | { type: "SET_METRONOME_SOUND"; sound: MetronomeSoundId }
   | { type: "TOGGLE_CYCLE" }
   | { type: "SET_CYCLE"; start: number; end: number; mergeKey?: string }
   | { type: "UNDO" }
@@ -264,8 +323,8 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
     case "ADD_TRACK": {
       const track: Track = {
         id: action.id,
-        name: "",
-        kind: "audio",
+        name: action.name ?? "",
+        kind: action.kind ?? "audio",
         muted: false,
         solo: false,
         volumeDb: 0,
@@ -273,6 +332,7 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
         reverb: 0,
         collapsed: false,
         regions: [],
+        autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
       }
       return { ...doc, tracks: [...doc.tracks, track], selectedTrackId: action.id }
     }
@@ -320,6 +380,13 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return updateTrack(doc, action.id, (track) =>
         track.reverb === action.reverb ? track : { ...track, reverb: action.reverb },
       )
+    case "SET_TRACK_AUTOPITCH":
+      return updateTrack(doc, action.id, (track) => {
+        const next = normalizeAutoPitchSettings({ ...track.autopitch, ...action.patch })
+        return JSON.stringify(next) === JSON.stringify(track.autopitch)
+          ? track
+          : { ...track, autopitch: next }
+      })
     case "TOGGLE_COLLAPSE":
       return updateTrack(doc, action.id, (track) => ({ ...track, collapsed: !track.collapsed }))
     case "ADD_REGION":
@@ -361,6 +428,8 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return { ...doc, snap: !doc.snap }
     case "TOGGLE_METRONOME":
       return { ...doc, metronome: !doc.metronome }
+    case "SET_METRONOME_SOUND":
+      return doc.metronomeSound === action.sound ? doc : { ...doc, metronomeSound: action.sound }
     case "TOGGLE_CYCLE":
       return { ...doc, cycle: !doc.cycle }
     case "SET_CYCLE": {
