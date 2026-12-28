@@ -13,7 +13,8 @@ import {
 import { cn } from "@/lib/utils"
 import { IconNotePlus, IconSnap, IconZoomIn, IconZoomOut } from "./icons"
 import { useStudio } from "./studio-context"
-import { BEATS_PER_BAR, trackHeight, type Region, type Track } from "./studio-state"
+import { LiveRecordingWaveform } from "./live-recording-waveform"
+import { BEATS_PER_BAR, TRACK_COLORS, trackHeight, type Region, type Track } from "./studio-state"
 
 const RULER_HEIGHT = 40
 const REGION_HEIGHT = 77
@@ -23,6 +24,7 @@ function drawWaveform(
   peaks: Float32Array,
   width: number,
   height: number,
+  color: string,
 ) {
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1
   canvas.width = Math.max(1, Math.floor(width * dpr))
@@ -31,7 +33,7 @@ function drawWaveform(
   if (!ctx) return
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, width, height)
-  ctx.fillStyle = "rgba(255, 255, 255, 0.78)"
+  ctx.fillStyle = color
   const mid = height / 2
   const buckets = peaks.length
   for (let x = 0; x < width; x++) {
@@ -67,13 +69,14 @@ function RegionBlock({
 
   const width = Math.max(4, region.length * doc.pxPerBeat)
   const left = region.start * doc.pxPerBeat
+  const color = track.color ?? TRACK_COLORS[1]
   const asset = region.bufferId ? getAudio().assets.get(region.bufferId) : undefined
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas || !asset) return
-    drawWaveform(canvas, asset.peaks, width, REGION_HEIGHT - 16)
-  }, [asset, width])
+    drawWaveform(canvas, asset.peaks, width, REGION_HEIGHT - 16, color)
+  }, [asset, color, width])
 
   const roundBeat = useCallback(
     (beat: number) => (doc.snap ? Math.round(beat * 4) / 4 : beat),
@@ -151,12 +154,18 @@ function RegionBlock({
         }
       }}
       className={cn(
-        "absolute top-[2px] touch-none select-none overflow-hidden rounded-[4px] bg-[rgba(180,0,255,0.5)]",
+        "absolute top-[2px] touch-none select-none overflow-hidden rounded-[4px] border-t-2",
         selected
           ? "ring-[1.5px] ring-inset ring-[rgba(255,255,255,0.9)]"
           : "hover:ring-1 hover:ring-inset hover:ring-[rgba(255,255,255,0.35)]",
       )}
-      style={{ left, width, height: REGION_HEIGHT }}
+      style={{
+        left,
+        width,
+        height: REGION_HEIGHT,
+        backgroundColor: `${color}66`,
+        borderTopColor: color,
+      }}
     >
       <div className="flex h-4 items-center rounded-t-[4px] px-1">
         <input
@@ -228,6 +237,14 @@ function TrackLane({ track }: { track: Track }) {
         actions.seek(Math.max(0, beat), { snap: doc.snap })
       }}
     >
+      <LiveRecordingWaveform
+        trackId={track.id}
+        selected={selectedTrack}
+        recording={ui.recording}
+        recordingTrackId={ui.recordingTrackId}
+        startPx={(ui.recordingStartBeat ?? 0) * doc.pxPerBeat}
+        color={track.color ?? TRACK_COLORS[1]}
+      />
       {track.regions.map((region) => (
         <RegionBlock
           key={region.id}

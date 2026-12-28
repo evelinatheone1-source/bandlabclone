@@ -16,6 +16,11 @@ import { CONFETTI_ANIMATION } from "@/lib/bandlab-official"
 import { createClient } from "@/lib/supabase/client"
 import { StudioContext, type StudioActions, type StudioContextValue, type UiState } from "./studio-context"
 import {
+  WAVEFORM_RECORD_FAILED,
+  WAVEFORM_RECORD_FINISHED,
+  WAVEFORM_RECORD_TOGGLE,
+} from "./live-recording-waveform"
+import {
   BEATS_PER_BAR,
   createInitialState,
   formatBarsBeats,
@@ -47,6 +52,8 @@ import "./bandlab-official.css"
 const INITIAL_UI: UiState = {
   playing: false,
   recording: false,
+  recordingTrackId: null,
+  recordingStartBeat: null,
   panelOpen: true,
   bottomTab: "autopitch",
   sideTab: null,
@@ -307,54 +314,62 @@ export function Studio({
 
   const finishRecording = useCallback(() => {
     if (!recordingRef.current) return
-    recordingRef.current = false
-    const engine = engineRef.current
-    void (async () => {
-      let take: { pcm: Float32Array; sampleRate: number } | null = null
-      try {
-        take = engine ? await engine.stopRecording() : null
-      } catch (error) {
-        console.log("[v0] AutoPitch recording stop failed:", error)
-      }
-      pauseTransport()
-      if (!take || take.pcm.length === 0) {
-        showNotice("No vocal audio was captured.")
-        return
-      }
-      try {
-        const ctx = getAudio().ensureContext()
-        const buffer = ctx.createBuffer(1, take.pcm.length, take.sampleRate)
-        buffer.copyToChannel(take.pcm, 0)
-        const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
-        const bufferId = nextId("buf")
-        const audio = getAudio()
-        audio.assets.set(bufferId, asset)
-        const current = docRef.current
-        const fallbackTrack =
-          current.tracks.find((track) => track.id === current.selectedTrackId) ?? current.tracks[0]
-        if (!fallbackTrack) return
-        const maxBeats = current.projectBars * BEATS_PER_BAR
-        const start = Math.max(0, Math.min(maxBeats, recordingStartBeatRef.current))
-        const lengthBeats = Math.max(1, asset.duration * (current.bpm / 60))
-        const region = { id: nextId("region"), name: "", start, length: lengthBeats, bufferId }
-        dispatch({ type: "ADD_REGION", trackId: fallbackTrack.id, region })
-        if (!fallbackTrack.name) {
-          dispatch({ type: "SET_TRACK_NAME", id: fallbackTrack.id, name: "Vocal take" })
-        }
-        setUiState((prev) => ({
-          ...prev,
-          assetsVersion: prev.assetsVersion + 1,
-          selectedRegionId: region.id,
-          regionNameActive: false,
-        }))
-      } catch (error) {
-        console.log("[v0] Could not store recorded take:", error)
-        showNotice("Could not store the recorded take.")
-      }
-    })()
-  }, [getAudio, pauseTransport, showNotice])
+    window.dispatchEvent(
+      new CustomEvent(WAVEFORM_RECORD_TOGGLE, {
+        detail: { trackId: uiRef.current.recordingTrackId ?? docRef.current.selectedTrackId },
+      }),
+    )
+  }, [])
 
   finishRecordingRef.current = finishRecording
+
+  useEffect(() => {
+    const onFinished = (event: Event) => {
+      const { trackId, blob } = (event as CustomEvent<{ trackId: string; blob: Blob }>).detail
+      recordingRef.current = false
+      setUiState((previous) => ({ ...previous, recording: false, recordingTrackId: null, recordingStartBeat: null }))
+      pauseTransport()
+      void (async () => {
+        try {
+          if (!blob.size) throw new Error("No audio was captured.")
+          const ctx = getAudio().ensureContext()
+          const buffer = await ctx.decodeAudioData(await blob.arrayBuffer())
+          const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
+          const bufferId = nextId("buf")
+          getAudio().assets.set(bufferId, asset)
+          const current = docRef.current
+          const track = current.tracks.find((candidate) => candidate.id === trackId)
+          if (!track) throw new Error("The recorded track is no longer available.")
+          const start = Math.max(0, Math.min(current.projectBars * BEATS_PER_BAR, recordingStartBeatRef.current))
+          const length = Math.max(1, asset.duration * (current.bpm / 60))
+          const region = { id: nextId("region"), name: "", start, length, bufferId }
+          dispatch({ type: "ADD_REGION", trackId: track.id, region })
+          if (!track.name) dispatch({ type: "SET_TRACK_NAME", id: track.id, name: "Vocal take" })
+          setUiState((previous) => ({
+            ...previous,
+            assetsVersion: previous.assetsVersion + 1,
+            selectedRegionId: region.id,
+            regionNameActive: false,
+          }))
+        } catch (error) {
+          showNotice(error instanceof Error ? error.message : "Could not store the recorded take.")
+        }
+      })()
+    }
+    const onFailed = (event: Event) => {
+      const { message } = (event as CustomEvent<{ trackId: string; message: string }>).detail
+      recordingRef.current = false
+      setUiState((previous) => ({ ...previous, recording: false, recordingTrackId: null, recordingStartBeat: null }))
+      pauseTransport()
+      showNotice(message)
+    }
+    window.addEventListener(WAVEFORM_RECORD_FINISHED, onFinished)
+    window.addEventListener(WAVEFORM_RECORD_FAILED, onFailed)
+    return () => {
+      window.removeEventListener(WAVEFORM_RECORD_FINISHED, onFinished)
+      window.removeEventListener(WAVEFORM_RECORD_FAILED, onFailed)
+    }
+  }, [dispatch, getAudio, pauseTransport, showNotice])
 
   const toggleRecord = useCallback(() => {
     if (recordingRef.current) {
@@ -363,19 +378,16 @@ export function Studio({
     }
     recordingRef.current = true
     recordingStartBeatRef.current = playheadRef.current
+    const trackId = docRef.current.selectedTrackId
     if (!playingRef.current) startTransport(playheadRef.current)
-    setUiState((prev) => ({ ...prev, recording: true }))
-    void getEngine()
-      .startRecording()
-      .catch((error: unknown) => {
-        console.log("[v0] AutoPitch recording failed to start:", error)
-        if (recordingRef.current) {
-          recordingRef.current = false
-          pauseTransport()
-          showNotice(error instanceof Error ? error.message : "Could not start recording.")
-        }
-      })
-  }, [finishRecording, getEngine, pauseTransport, showNotice, startTransport])
+    setUiState((prev) => ({
+      ...prev,
+      recording: true,
+      recordingTrackId: trackId,
+      recordingStartBeat: recordingStartBeatRef.current,
+    }))
+    window.dispatchEvent(new CustomEvent(WAVEFORM_RECORD_TOGGLE, { detail: { trackId } }))
+  }, [finishRecording, startTransport])
 
   const undo = useCallback(() => {
     dispatch({ type: "UNDO" })

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useStudio } from "./studio-context"
 import { SidePanel } from "./side-panel"
-import { BEATS_PER_BAR, formatBarsBeats, formatTime, mobilePxPerBeat, type Track } from "./studio-state"
+import { BEATS_PER_BAR, formatBarsBeats, formatTime, mobilePxPerBeat, TRACK_COLORS, type Track } from "./studio-state"
+import { LiveRecordingWaveform, SavedClipWaveform } from "./live-recording-waveform"
 import { DsButton } from "./official"
 import {
   IconAutoPitch,
@@ -236,6 +237,7 @@ export function MobileStudio() {
     mobileTimeTenthsElRef,
     mobilePlayheadElRef,
     engine,
+    getAudio,
     updateUi,
   } = useStudio()
   const router = useRouter()
@@ -468,7 +470,17 @@ export function MobileStudio() {
                   }}
                   className="relative min-w-0 flex-1 overflow-hidden"
                 >
-                  {item.regions.map((region) => (
+                  <LiveRecordingWaveform
+                    trackId={item.id}
+                    selected={selected}
+                    recording={ui.recording}
+                    recordingTrackId={ui.recordingTrackId}
+                    startPx={(ui.recordingStartBeat ?? 0) * pxPerBeat}
+                    color={item.color ?? TRACK_COLORS[index % TRACK_COLORS.length]}
+                  />
+                  {item.regions.map((region) => {
+                    const asset = region.bufferId ? getAudio().assets.get(region.bufferId) : undefined
+                    return (
                     <button
                       key={region.id}
                       type="button"
@@ -477,12 +489,25 @@ export function MobileStudio() {
                         event.stopPropagation()
                         actions.selectRegion(item.id, region.id)
                       }}
-                      className="absolute inset-y-2 flex min-w-8 items-center overflow-hidden rounded-md bg-accent/75 px-2 text-left text-[11px] text-white"
-                      style={{ left: region.start * pxPerBeat, width: Math.max(34, region.length * pxPerBeat) }}
+                      className="absolute inset-y-2 flex min-w-8 items-center overflow-hidden rounded-md border-t-2 px-2 text-left text-[11px] text-white"
+                      style={{
+                        left: region.start * pxPerBeat,
+                        width: Math.max(34, region.length * pxPerBeat),
+                        backgroundColor: `${item.color ?? TRACK_COLORS[index % TRACK_COLORS.length]}66`,
+                        borderTopColor: item.color ?? TRACK_COLORS[index % TRACK_COLORS.length],
+                      }}
                     >
-                      <span className="truncate">{region.name || title}</span>
+                      {asset ? (
+                        <SavedClipWaveform
+                          peaks={asset.peaks}
+                          duration={asset.duration}
+                          color={item.color ?? TRACK_COLORS[index % TRACK_COLORS.length]}
+                        />
+                      ) : null}
+                      <span className="relative z-10 truncate">{region.name || title}</span>
                     </button>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )

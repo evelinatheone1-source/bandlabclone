@@ -20,9 +20,12 @@ export interface Region {
   bufferId?: string
 }
 
+export const TRACK_COLORS = ["#f12c18", "#b400ff", "#ffaf13", "#ff8c2a", "#00c8d8", "#00c37d", "#2f93f6"] as const
+
 export interface Track {
   id: string
   name: string
+  color?: string
   kind: "voice" | "audio"
   muted: boolean
   solo: boolean
@@ -198,6 +201,7 @@ export function createInitialDoc(): StudioDoc {
       {
         id: "track-1",
         name: "",
+        color: TRACK_COLORS[1],
         kind: "voice",
         muted: false,
         solo: false,
@@ -224,8 +228,9 @@ export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
     ...doc,
     scale,
     metronomeSound: isMetronomeSound(storedMetronomeSound) ? storedMetronomeSound : "sineburst",
-    tracks: doc.tracks.map((track) => ({
+    tracks: doc.tracks.map((track, index) => ({
       ...track,
+      color: track.color ?? (index === 0 ? TRACK_COLORS[1] : TRACK_COLORS[(index - 1) % TRACK_COLORS.length]),
       autopitch: normalizeAutoPitchSettings((track as { autopitch?: unknown }).autopitch),
     })),
   }
@@ -324,6 +329,7 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       const track: Track = {
         id: action.id,
         name: action.name ?? "",
+        color: TRACK_COLORS[Math.max(0, doc.tracks.length - 1) % TRACK_COLORS.length],
         kind: action.kind ?? "audio",
         muted: false,
         solo: false,
@@ -353,6 +359,7 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       const copy: Track = {
         ...source,
         id: action.newId,
+        color: TRACK_COLORS[Math.max(0, doc.tracks.length - 1) % TRACK_COLORS.length],
         regions: source.regions.map((region, i) => ({ ...region, id: action.regionIds[i] })),
       }
       const index = doc.tracks.findIndex((track) => track.id === action.id)
