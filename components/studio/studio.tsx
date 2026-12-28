@@ -20,6 +20,7 @@ import {
   createInitialState,
   formatBarsBeats,
   formatTime,
+  mobilePxPerBeat,
   studioReducer,
   type StudioDoc,
   type Track,
@@ -148,6 +149,7 @@ export function Studio({
   const mobilePlayheadElRef = useRef<HTMLDivElement | null>(null)
   const timeDisplayElRef = useRef<HTMLSpanElement | null>(null)
   const mobileTimeDisplayElRef = useRef<HTMLSpanElement | null>(null)
+  const mobileTimeTenthsElRef = useRef<HTMLSpanElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const playheadRef = useRef(doc.playhead)
@@ -166,13 +168,17 @@ export function Studio({
   const paint = useCallback(() => {
     const current = docRef.current
     const beats = playheadRef.current
-    const transform = `translate3d(${beats * current.pxPerBeat}px, 0, 0)`
-    if (playheadElRef.current) playheadElRef.current.style.transform = transform
-    if (mobilePlayheadElRef.current) mobilePlayheadElRef.current.style.transform = transform
+    if (playheadElRef.current) playheadElRef.current.style.transform = `translate3d(${beats * current.pxPerBeat}px, 0, 0)`
+    if (mobilePlayheadElRef.current) {
+      mobilePlayheadElRef.current.style.transform = `translate3d(${beats * mobilePxPerBeat(current.pxPerBeat)}px, 0, 0)`
+    }
     const seconds = (beats * 60) / current.bpm
-    const text = uiRef.current.timeMode === "time" ? formatTime(seconds) : formatBarsBeats(beats)
+    const timeMode = uiRef.current.timeMode === "time"
+    const text = timeMode ? formatTime(seconds) : formatBarsBeats(beats)
     if (timeDisplayElRef.current) timeDisplayElRef.current.textContent = text
-    if (mobileTimeDisplayElRef.current) mobileTimeDisplayElRef.current.textContent = text
+    // The phone timecode dims its tenths ("00:00" + ".0"), so they are painted in their own span.
+    if (mobileTimeDisplayElRef.current) mobileTimeDisplayElRef.current.textContent = timeMode ? text.slice(0, -2) : text
+    if (mobileTimeTenthsElRef.current) mobileTimeTenthsElRef.current.textContent = timeMode ? text.slice(-2) : ""
   }, [])
 
   const anchorAudio = useCallback(
@@ -913,10 +919,29 @@ export function Studio({
       mobilePlayheadElRef,
       timeDisplayElRef,
       mobileTimeDisplayElRef,
+      mobileTimeTenthsElRef,
       getAudio,
       engine,
     }),
-    [state, doc, dispatch, ui, updateUi, actions, dirty, savedLabel, notice, showNotice, playheadElRef, mobilePlayheadElRef, timeDisplayElRef, mobileTimeDisplayElRef, getAudio, engine],
+    [
+      state,
+      doc,
+      dispatch,
+      ui,
+      updateUi,
+      actions,
+      dirty,
+      savedLabel,
+      notice,
+      showNotice,
+      playheadElRef,
+      mobilePlayheadElRef,
+      timeDisplayElRef,
+      mobileTimeDisplayElRef,
+      mobileTimeTenthsElRef,
+      getAudio,
+      engine,
+    ],
   )
 
   const phoneLayout = layout === "phone"

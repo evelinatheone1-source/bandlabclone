@@ -64,7 +64,14 @@ export interface StudioState {
 export const BEATS_PER_BAR = 4
 export const BASE_PX_PER_BAR = 76.780861
 export const BASE_PX_PER_BEAT = BASE_PX_PER_BAR / BEATS_PER_BAR
+/** The iPhone studio screenshot spaces its ruler at 19.95px per beat; the desktop capture uses 19.2px. */
+export const MOBILE_PX_PER_BEAT = 19.95
 export const MIN_PX_PER_BEAT = 4.8
+
+/** Keeps the phone ruler's spacing while still following the project's zoom. */
+export function mobilePxPerBeat(pxPerBeat: number): number {
+  return MOBILE_PX_PER_BEAT * (pxPerBeat / BASE_PX_PER_BEAT)
+}
 export const MAX_PX_PER_BEAT = 96
 export const MIN_DB = -60
 export const MAX_DB = 6

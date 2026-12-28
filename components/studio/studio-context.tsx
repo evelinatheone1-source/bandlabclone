@@ -71,6 +71,8 @@ export interface StudioContextValue {
   mobilePlayheadElRef: RefObject<HTMLDivElement | null>
   timeDisplayElRef: RefObject<HTMLSpanElement | null>
   mobileTimeDisplayElRef: RefObject<HTMLSpanElement | null>
+  /** The dimmed ".0" tenths of the phone timecode, painted separately from the seconds. */
+  mobileTimeTenthsElRef: RefObject<HTMLSpanElement | null>
   getAudio: () => StudioAudio
   engine: AutoPitchEngine
 }
