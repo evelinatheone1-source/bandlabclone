@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next"
-import { headers } from "next/headers"
-import { isPhoneUserAgent } from "@/lib/device"
+import { getDeviceContext } from "@/lib/device"
 import { BandlabHomeDesktop } from "./bandlab-home-desktop"
 import { BandlabHomePhone } from "./bandlab-home-phone"
 
@@ -15,7 +14,7 @@ export const viewport: Viewport = {
 }
 
 export default async function HomePage() {
-  const requestHeaders = await headers()
+  const device = await getDeviceContext()
 
-  return isPhoneUserAgent(requestHeaders.get("user-agent")) ? <BandlabHomePhone /> : <BandlabHomeDesktop />
+  return device.phone ? <BandlabHomePhone /> : <BandlabHomeDesktop />
 }

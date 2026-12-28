@@ -1,10 +1,9 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { SettingsForm } from "@/components/app/settings-form"
 import { BandlabSettingsPhone } from "@/components/bandlab/settings-phone-page"
 import { getProfile, getStats } from "@/lib/data"
-import { isPhoneUserAgent } from "@/lib/device"
+import { getDeviceContext } from "@/lib/device"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Settings" }
@@ -21,8 +20,8 @@ export default async function SettingsPage() {
 
   const stats = await getStats(user.id)
 
-  const requestHeaders = await headers()
-  if (isPhoneUserAgent(requestHeaders.get("user-agent"))) {
+  const device = await getDeviceContext()
+  if (device.phone) {
     return <BandlabSettingsPhone userId={user.id} email={user.email ?? ""} profile={profile} stats={stats} />
   }
 

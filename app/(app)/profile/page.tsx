@@ -1,10 +1,9 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 import { ProfileView } from "@/components/app/profile-view"
 import { BandlabPhonePage } from "@/components/bandlab/phone-page"
 import { getProfile, getProfilePageData } from "@/lib/data"
-import { isPhoneUserAgent } from "@/lib/device"
+import { getDeviceContext } from "@/lib/device"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = { title: "Profile" }
@@ -19,8 +18,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const profile = await getProfile(user.id)
   if (!profile) redirect("/auth/login")
 
-  const requestHeaders = await headers()
-  if (isPhoneUserAgent(requestHeaders.get("user-agent"))) return <BandlabPhonePage name="profile" />
+  const device = await getDeviceContext()
+  if (device.phone) return <BandlabPhonePage name="profile" />
 
   const data = await getProfilePageData(user.id, profile.username)
   if (!data) redirect("/auth/login")

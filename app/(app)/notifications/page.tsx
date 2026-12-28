@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { IconBell, IconHeart, IconComment } from "@/components/app/icons"
@@ -7,7 +6,7 @@ import { BandlabPhonePage } from "@/components/bandlab/phone-page"
 import { MarkReadButton } from "@/components/app/mark-read-button"
 import { Avatar, Card, CardTitle, EmptyState } from "@/components/app/ui"
 import { getNotifications, getProfile } from "@/lib/data"
-import { isPhoneUserAgent } from "@/lib/device"
+import { getDeviceContext } from "@/lib/device"
 import { timeAgo } from "@/lib/format"
 import { createClient } from "@/lib/supabase/server"
 
@@ -23,8 +22,8 @@ export default async function NotificationsPage() {
   const profile = await getProfile(user.id)
   if (!profile) redirect("/auth/login")
 
-  const requestHeaders = await headers()
-  if (isPhoneUserAgent(requestHeaders.get("user-agent"))) return <BandlabPhonePage name="notifications" />
+  const device = await getDeviceContext()
+  if (device.phone) return <BandlabPhonePage name="notifications" />
 
   const notifications = await getNotifications(profile)
   const unread = notifications.filter((item) => item.unread).length
