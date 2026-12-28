@@ -42,6 +42,7 @@ import {
   MobileIconWand,
   MobileIconWave,
 } from "./mobile-icons"
+import { MobileAutoPitchSheet } from "./mobile-autopitch"
 
 // The phone studio is a 1:1 copy of the BandLab iOS studio screen: every spacing,
 // colour and icon below is measured from that capture (px values are CSS px there).
@@ -543,6 +544,10 @@ export function MobileStudio() {
           <span className="absolute left-0 top-[18px] size-1.5 -translate-x-1/2 rounded-full bg-fg" />
           <span className="absolute bottom-[8px] left-0 top-[21px] w-px -translate-x-1/2 bg-fg" />
         </div>
+
+        {ui.panelOpen && ui.bottomTab === "autopitch" ? (
+          <MobileAutoPitchSheet onClose={actions.closePanel} />
+        ) : null}
       </div>
 
       <footer

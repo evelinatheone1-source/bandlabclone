@@ -1,5 +1,5 @@
 // Generated from the BandLab Studio snapshot's inline SVG icons.
-import type { SVGProps } from "react"
+import type { ReactNode, SVGProps } from "react"
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number }
 
@@ -368,6 +368,192 @@ export function IconPresetChip({ size = 20, ...props }: IconProps) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
       <path fill="currentColor" d="M21 11v8h-2v-6h-8V5H5V3h8v8z"></path><path fill="currentColor" d="M13 19v4h2v-6H7V9H1v2h4v8zm6-11V5h-3V3h5v5z"></path>
     </svg>
+  )
+}
+
+// AutoPitch style glyphs for the Hip Hop, Hyperpop and Sci-Fi categories.
+const STYLE_GLYPH = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.6,
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const
+
+function StyleGlyph({ size = 20, children, ...props }: IconProps & { children: ReactNode }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...STYLE_GLYPH} {...props}>
+      {children}
+    </svg>
+  )
+}
+
+export function IconPresetModernRap(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M8 13c1.2-2.2 2.4-2.2 3.6 0s2.4 2.2 3.6 0" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetStone(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M12 3.5 19 9l-7 11.5L5 9z" />
+      <path d="M5 9h14M12 3.5 9 9l3 11.5L15 9z" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetYummy(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M19 5c-7 .5-12 5-12 11" />
+      <path d="M19 5c.5 7-4 11-9 11.5-1.5 0-3-.5-3-.5" />
+      <path d="M7 16.5C9.5 13 13 10.5 17 9" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetPlayCard(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <rect x="4" y="6" width="16" height="12" rx="2.5" />
+      <path d="M12 9.5 14 12l-2 2.5L10 12z" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetOcean(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M4 9c1.3-1.6 2.7-1.6 4 0s2.7 1.6 4 0 2.7-1.6 4 0" />
+      <path d="M4 13c1.3-1.6 2.7-1.6 4 0s2.7 1.6 4 0 2.7-1.6 4 0" />
+      <path d="M4 17c1.3-1.6 2.7-1.6 4 0s2.7 1.6 4 0 2.7-1.6 4 0" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetTelephone(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M6.5 4h-1A2.5 2.5 0 0 0 3 6.5C3 14 10 21 17.5 21a2.5 2.5 0 0 0 2.5-2.5v-1a1 1 0 0 0-.7-1l-3.3-1a1 1 0 0 0-1.1.4l-1 1.4a13 13 0 0 1-4.1-4.1l1.4-1a1 1 0 0 0 .4-1.1l-1-3.3a1 1 0 0 0-1-.7z" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetSimulacrum(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M15.5 8.5c-3 .6-5.2 3-5.2 6 0 1 .6 1.8 1.7 2" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetUltrashift(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M6 13.5 12 7l6 6.5" />
+      <path d="M6 18 12 11.5 18 18" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetHyper(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M5 6h14l-7 6z" />
+      <path d="M5 18h14l-7-6z" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetBitz(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <rect x="4" y="4" width="9" height="9" rx="1.5" />
+      <rect x="11" y="11" width="9" height="9" rx="1.5" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetAmped(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M12 3.5 18.5 7v9L12 20.5 5.5 16V7z" />
+      <path d="M12.5 8 10 12.5h3L12 16l3.5-5h-3z" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetAppleX(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <ellipse cx="12" cy="12" rx="8" ry="5" />
+      <path d="M14.5 8.5 9.5 15.5" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetRobot(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <rect x="5" y="8" width="14" height="11" rx="3" />
+      <path d="M12 4.5V8" />
+      <circle cx="12" cy="4" r="1.2" />
+      <circle cx="9.5" cy="13" r="1" />
+      <circle cx="14.5" cy="13" r="1" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetFuturescape(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M6 6l10 6-10 6" />
+      <circle cx="18.5" cy="12" r="1.3" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetKrafty(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M6 6l6 6-6 6" />
+      <path d="M12 12h6" />
+      <path d="M18 8v8" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetGorgon(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M16.5 6.5c-5.5 0-9 2-9 5.5s3.5 5.5 9 5.5" />
+      <path d="M7.5 12h5" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetHalo(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <path d="M12 3.5 19 9l-2.7 9h-8.6L5 9z" />
+      <path d="M9 8.5h6" />
+    </StyleGlyph>
+  )
+}
+
+export function IconPresetDrone(props: IconProps) {
+  return (
+    <StyleGlyph {...props}>
+      <circle cx="12" cy="5" r="1.7" />
+      <circle cx="6" cy="17.5" r="1.7" />
+      <circle cx="18" cy="17.5" r="1.7" />
+      <path d="M11 6.4 6.9 16M13 6.4l4.1 9.6M7.7 17.5h8.6" />
+    </StyleGlyph>
   )
 }
 
