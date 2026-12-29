@@ -78,7 +78,14 @@ export async function renderAutoPitchOffline(
     // The worklet's init message is serviced by the offline render thread.
     // Start rendering before awaiting the ready handshake to avoid deadlock.
     const renderPromise = context.startRendering()
-    await node.waitUntilReady()
+    await Promise.race([
+      node.waitUntilReady(),
+      renderPromise.then(() => {
+        if (!node.ready) {
+          throw new Error("Offline render ended before the AutoPitch worklet initialized.")
+        }
+      }),
+    ])
     const rendered = await renderPromise
     const latencyFrames = Math.max(0, Math.min(node.latencyFrames, rendered.length - 1))
     const output = context.createBuffer(input.numberOfChannels, input.length, input.sampleRate)
