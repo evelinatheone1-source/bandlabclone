@@ -1,8 +1,11 @@
 "use client"
 
-import { useRef, type PointerEvent as ReactPointerEvent } from "react"
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { cn } from "@/lib/utils"
 import { midiNoteLabel, VOCAL_RANGES } from "@/src/audio/autopitch/scaleUtils"
+import { buildProcessorSettings } from "@/src/audio/autopitch/AutoPitchEngine"
+import { renderAutoPitchOffline } from "@/src/audio/autopitch/offline/OfflineAutoPitchRenderer"
+import { computePeaks } from "./studio-audio"
 import {
   AUTOPITCH_GAIN_MAX,
   AUTOPITCH_GAIN_MIN,
@@ -151,7 +154,8 @@ export function AutoPitchPanel({
   settings: AutoPitchSettings
   snapshot: AutoPitchSnapshot
 }) {
-  const { doc, dispatch } = useStudio()
+  const { doc, dispatch, ui, updateUi, getAudio, showNotice } = useStudio()
+  const [renderingCopy, setRenderingCopy] = useState(false)
   const track =
     doc.tracks.find((candidate) => candidate.id === doc.selectedTrackId) ?? doc.tracks[0]
   const status = snapshot.status
@@ -168,6 +172,51 @@ export function AutoPitchPanel({
     status?.voiced && cents !== null && cents !== undefined
       ? `${cents > 0 ? "+" : ""}${Math.round(cents)} cents`
       : "No voice detected"
+  const selectedRegion =
+    track.regions.find((region) => region.id === ui.selectedRegionId) ?? track.regions[0] ?? null
+
+  const renderTunedCopy = async () => {
+    if (renderingCopy || !selectedRegion?.bufferId) return
+    const audio = getAudio()
+    const sourceAsset = audio.assets.get(selectedRegion.bufferId)
+    if (!sourceAsset) {
+      showNotice("This region's audio is not loaded in this session. Import the vocal again to render it.")
+      return
+    }
+
+    setRenderingCopy(true)
+    try {
+      const processorSettings = buildProcessorSettings(settings, doc.keyRoot, doc.scale)
+      const result = await renderAutoPitchOffline(sourceAsset.buffer, processorSettings)
+      const bufferId = `buf-tuned-${crypto.randomUUID()}`
+      const tunedRegionId = `region-tuned-${crypto.randomUUID()}`
+      const tunedTrackId = `track-tuned-${crypto.randomUUID()}`
+      audio.assets.set(bufferId, {
+        buffer: result.buffer,
+        peaks: computePeaks(result.buffer),
+        duration: result.buffer.duration,
+      })
+
+      const tunedRegion = {
+        ...selectedRegion,
+        id: tunedRegionId,
+        name: selectedRegion.name ? `${selectedRegion.name} (Tuned)` : "Tuned",
+        bufferId,
+      }
+      dispatch({ type: "ADD_TRACK", id: tunedTrackId, kind: track.kind })
+      dispatch({ type: "SET_TRACK_NAME", id: tunedTrackId, name: `${track.name || "Vocal"} (Tuned)` })
+      dispatch({ type: "ADD_REGION", trackId: tunedTrackId, region: tunedRegion })
+      updateUi((current) => ({
+        assetsVersion: current.assetsVersion + 1,
+        selectedRegionId: tunedRegionId,
+      }))
+      showNotice(`Created a separate tuned copy. Original track preserved. (${result.latencyFrames} frames latency-compensated.)`)
+    } catch (error) {
+      showNotice(error instanceof Error ? `Offline AutoPitch failed: ${error.message}` : "Offline AutoPitch failed.")
+    } finally {
+      setRenderingCopy(false)
+    }
+  }
 
   return (
     <div className="flex min-h-0 flex-1 items-stretch gap-5 px-5 pb-5 pt-4">
@@ -237,6 +286,17 @@ export function AutoPitchPanel({
               title: `${VOCAL_RANGES[range].min}–${VOCAL_RANGES[range].max} Hz`,
             }))}
           />
+          <button
+            type="button"
+            onClick={() => void renderTunedCopy()}
+            disabled={renderingCopy || !selectedRegion?.bufferId}
+            className="mt-3 w-full rounded-md border border-line bg-elev-1 px-2.5 py-2 text-[11px] font-medium text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {renderingCopy ? "Rendering…" : "Render tuned copy"}
+          </button>
+          <span className="mt-1 block text-[10px] leading-4 text-fg-3">
+            Creates a new track. Original stays unchanged.
+          </span>
         </div>
       </div>
 
