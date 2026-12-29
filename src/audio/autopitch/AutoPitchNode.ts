@@ -155,6 +155,10 @@ export class AutoPitchNode {
 
   setStatusListener(listener: ((status: AutoPitchWorkletStatus) => void) | null) { this.statusListener = listener }
   setSettings(settings: AutoPitchProcessorSettings) { if (!this.disposed) this.post({ type: "settings", settings }) }
+  setAnalysisTrack(targetMidi: Float32Array, frameHopFrames: number, frameOffsetFrames: number) {
+    if (this.disposed || targetMidi.length === 0) return
+    this.post({ type: "analysis-track", targetMidi, frameHopFrames, frameOffsetFrames })
+  }
   reset() { if (!this.disposed) this.post({ type: "reset" }) }
   startRecording() {
     if (this.disposed) return
