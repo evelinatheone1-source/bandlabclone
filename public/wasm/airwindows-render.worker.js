@@ -79,11 +79,11 @@ self.onmessage = async (event) => {
     const pyodide = await getRuntime();
     const input = new Int16Array(message.pcm);
     pyodide.globals.set("pcm_data", input);
-    pyodide.globals.set("render_config", {
+    pyodide.globals.set("render_config_json", JSON.stringify({
       channels: message.channels,
       sampleRate: message.sampleRate,
       effects: message.effects,
-    });
+    }));
     const result = await pyodide.runPythonAsync(PYTHON_RENDER);
     result.destroy();
     const outputProxy = pyodide.globals.get("result_pcm");
