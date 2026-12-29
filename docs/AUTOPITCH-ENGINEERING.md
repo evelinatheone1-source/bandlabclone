@@ -146,7 +146,12 @@ This revision improves the existing live tracker and records a concrete integrat
 - Defers the worklet-ready handshake until offline rendering starts, because
   an OfflineAudioContext does not service its audio thread before rendering.
 
-This is an offline render primitive, not yet a connected Studio button or a
-neural analysis pass. It replays the current Pitchy detector over the take;
-note-boundary analysis, neural F0 inference, progress/cancellation, and iOS
-Safari runtime validation remain separate tasks.
+This renderer is connected to the AutoPitch panel's **Render tuned copy**
+action. The action creates a separate track in the current Studio session and
+leaves the original region untouched. Like the existing in-memory imported
+audio assets, the rendered buffer is not uploaded or persisted by this action;
+reloading the project does not guarantee that this new audio remains available.
+
+It replays the current Pitchy detector over the take; note-boundary analysis,
+neural F0 inference, progress/cancellation, and iOS Safari runtime validation
+remain separate tasks.
