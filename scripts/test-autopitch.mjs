@@ -9,6 +9,7 @@ const result = await build({
   platform: "node",
   format: "esm",
   target: "node22",
+  outdir: "/virtual/autopitch-tests",
   write: false,
 })
 
