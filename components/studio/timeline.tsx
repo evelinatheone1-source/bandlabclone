@@ -237,14 +237,15 @@ function TrackLane({ track }: { track: Track }) {
         actions.seek(Math.max(0, beat), { snap: doc.snap })
       }}
     >
-      <LiveRecordingWaveform
-        trackId={track.id}
-        selected={selectedTrack}
-        recording={ui.recording}
-        recordingTrackId={ui.recordingTrackId}
-        startPx={(ui.recordingStartBeat ?? 0) * doc.pxPerBeat}
-        color={track.color ?? TRACK_COLORS[1]}
-      />
+      {selectedTrack || ui.recordingTrackId === track.id ? (
+        <LiveRecordingWaveform
+          trackId={track.id}
+          recording={ui.recording}
+          recordingTrackId={ui.recordingTrackId}
+          startPx={(ui.recordingStartBeat ?? 0) * doc.pxPerBeat}
+          color={track.color ?? TRACK_COLORS[1]}
+        />
+      ) : null}
       {track.regions.map((region) => (
         <RegionBlock
           key={region.id}
@@ -406,7 +407,7 @@ export function Timeline() {
           <div
             ref={playheadElRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 z-40 w-0 will-change-transform"
+            className="pointer-events-none absolute inset-y-0 left-0 z-40 w-0 will-change-transform [contain:layout_style]"
             style={{ transform: `translate3d(${doc.playhead * doc.pxPerBeat}px, 0, 0)` }}
           >
             <span className="absolute left-0 top-[33px] size-[10px] -translate-x-1/2 rounded-full bg-fg" />

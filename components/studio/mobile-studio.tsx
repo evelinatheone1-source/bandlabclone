@@ -470,14 +470,15 @@ export function MobileStudio() {
                   }}
                   className="relative min-w-0 flex-1 overflow-hidden"
                 >
-                  <LiveRecordingWaveform
-                    trackId={item.id}
-                    selected={selected}
-                    recording={ui.recording}
-                    recordingTrackId={ui.recordingTrackId}
-                    startPx={(ui.recordingStartBeat ?? 0) * pxPerBeat}
-                    color={item.color ?? TRACK_COLORS[index % TRACK_COLORS.length]}
-                  />
+                  {selected || ui.recordingTrackId === item.id ? (
+                    <LiveRecordingWaveform
+                      trackId={item.id}
+                      recording={ui.recording}
+                      recordingTrackId={ui.recordingTrackId}
+                      startPx={(ui.recordingStartBeat ?? 0) * pxPerBeat}
+                      color={item.color ?? TRACK_COLORS[index % TRACK_COLORS.length]}
+                    />
+                  ) : null}
                   {item.regions.map((region) => {
                     const asset = region.bufferId ? getAudio().assets.get(region.bufferId) : undefined
                     return (
@@ -537,7 +538,7 @@ export function MobileStudio() {
         <div
           ref={mobilePlayheadElRef}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-0"
+          className="pointer-events-none absolute inset-y-0 left-1/2 z-30 w-0 will-change-transform [contain:layout_style]"
           style={{ transform: `translate3d(${playheadPx}px, 0, 0)` }}
         >
           <span className="absolute left-0 top-[18px] size-1.5 -translate-x-1/2 rounded-full bg-fg" />

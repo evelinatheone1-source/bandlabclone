@@ -45,14 +45,12 @@ export const WAVEFORM_RECORD_FAILED = "studio:waveform-record-failed"
 
 export function LiveRecordingWaveform({
   trackId,
-  selected,
   recording,
   recordingTrackId,
   startPx,
   color,
 }: {
   trackId: string
-  selected: boolean
   recording: boolean
   recordingTrackId: string | null
   startPx: number
@@ -62,7 +60,6 @@ export function LiveRecordingWaveform({
   const timelineRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!selected && recordingTrackId !== trackId) return
     const container = waveRef.current
     const timelineContainer = timelineRef.current
     if (!container || !timelineContainer) return
@@ -124,7 +121,7 @@ export function LiveRecordingWaveform({
       recorder.un("record-end", onEnd)
       wavesurfer.destroy()
     }
-  }, [color, recordingTrackId, selected, trackId])
+  }, [color, trackId])
 
   return (
     <div
@@ -133,7 +130,7 @@ export function LiveRecordingWaveform({
       style={{
         left: startPx,
         right: 0,
-        backgroundColor: `${color}42`,
+        backgroundColor: `${color}66`,
         borderTopColor: color,
         opacity: recording && recordingTrackId === trackId ? 1 : 0,
       }}
