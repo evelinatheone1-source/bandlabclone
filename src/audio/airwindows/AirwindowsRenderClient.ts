@@ -25,7 +25,7 @@ const pending = new Map<number, {
 
 function getWorker(): Worker {
   if (worker) return worker;
-  worker = new Worker("/wasm/airwindows-render.worker.js");
+  worker = new Worker("/wasm/airwindows-render.worker.js", { type: "module" });
   worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
     const response = event.data;
     const request = pending.get(response.requestId);
