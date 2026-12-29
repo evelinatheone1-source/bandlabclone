@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@12.3.4",
   "scripts": {
-    "dev": "next dev",
+    "dev": "pnpm audio:worklet && next dev",
     "build": "pnpm audio:worklet && next build",
     "start": "next start",
     "audio:wasm": "bash scripts/build-rubberband-wasm.sh",
