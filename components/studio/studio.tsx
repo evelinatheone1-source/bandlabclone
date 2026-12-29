@@ -30,7 +30,7 @@ import {
   type StudioDoc,
   type Track,
 } from "./studio-state"
-import { StudioAudio, computePeaks, renderMixdown } from "./studio-audio"
+import { StudioAudio, computePeaks, renderMixdown, persistAudioAsset, restoreAudioAssets } from "./studio-audio"
 import {
   AutoPitchEngine,
   buildProcessorSettings,
@@ -133,6 +133,28 @@ export function Studio({
     if (!audioRef.current) audioRef.current = new StudioAudio()
     return audioRef.current
   }, [])
+
+  // Project documents store region buffer IDs; restore the matching PCM from
+  // this browser's IndexedDB cache whenever the document references new assets.
+  useEffect(() => {
+    const bufferIds = doc.tracks.flatMap((track) =>
+      track.regions.flatMap((region) => region.bufferId ? [region.bufferId] : []),
+    )
+    let cancelled = false
+    void restoreAudioAssets(userId, bufferIds, getAudio())
+      .then((restored) => {
+        if (!cancelled && restored > 0) {
+          setUiState((previous) => ({ ...previous, assetsVersion: previous.assetsVersion + 1 }))
+          showNotice(`Restored ${restored} audio asset${restored === 1 ? "" : "s"} from this device.`)
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          showNotice(error instanceof Error ? error.message : "Could not restore local audio assets.")
+        }
+      })
+    return () => { cancelled = true }
+  }, [doc.tracks, getAudio, showNotice, userId])
 
   const engineRef = useRef<AutoPitchEngine | null>(null)
   const engineDisposeTimerRef = useRef<number | null>(null)
@@ -337,6 +359,9 @@ export function Studio({
           const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
           const bufferId = nextId("buf")
           getAudio().assets.set(bufferId, asset)
+          void persistAudioAsset(userId, bufferId, buffer).catch((error: unknown) => {
+            showNotice(error instanceof Error ? `Audio is available this session but could not be saved locally: ${error.message}` : "Audio could not be saved locally.")
+          })
           const current = docRef.current
           const track = current.tracks.find((candidate) => candidate.id === trackId)
           if (!track) throw new Error("The recorded track is no longer available.")
@@ -474,6 +499,9 @@ export function Studio({
         const bufferId = nextId("buf")
         try {
           const asset = await audio.decodeFile(bufferId, file)
+          void persistAudioAsset(userId, bufferId, asset.buffer).catch((error: unknown) => {
+            showNotice(error instanceof Error ? `Imported audio is available this session but could not be saved locally: ${error.message}` : "Imported audio could not be saved locally.")
+          })
           const bpm = docRef.current.bpm
           const lengthBeats = Math.max(1, asset.duration * (bpm / 60))
           let target = virtualTracks.find((track) => track.id === selectedId)
