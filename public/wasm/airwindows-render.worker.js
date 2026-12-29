@@ -84,8 +84,7 @@ self.onmessage = async (event) => {
       sampleRate: message.sampleRate,
       effects: message.effects,
     }));
-    const result = await pyodide.runPythonAsync(PYTHON_RENDER);
-    result.destroy();
+    await pyodide.runPythonAsync(PYTHON_RENDER);
     const outputProxy = pyodide.globals.get("result_pcm");
     const output = (() => { const bytes = outputProxy.toJs(); return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2).slice(); })();
     outputProxy.destroy();
