@@ -232,3 +232,23 @@ The analysis track is transient for the render and is not stored as project audi
 ## Off-main-thread vocal analysis
 
 The selected-take analysis now runs in a dedicated module Web Worker. The main thread performs only a bounded mono downmix and transfers the Float32 PCM buffer; Pitchy frame analysis and note segmentation run in the worker, so long takes do not monopolize the Studio UI thread. The same worker-backed API is used by the Analyze vocal action and the analysis-guided offline render. Worker failures are surfaced to the caller rather than silently falling back to a potentially blocking main-thread analysis. This worker still uses Pitchy; it is not the SwiftF0 neural model.
+
+## Reproducible SwiftF0 research build (not production-enabled)
+
+Added `scripts/build-swiftf0-web.sh` as a pinned, checksum-verified wrapper
+around the maintainer's official browser build. It pins the training repository
+release commit, downloads the 135,090-byte ONNX model from that exact commit,
+checks its SHA-256, and delegates the model-specific ONNX Runtime WASM build to
+the upstream `web/build.sh`. It requires a pre-prepared ORT 1.29.0 /
+Emscripten 4.0.23 checkout, native protoc 3.21.12, and onnxruntime-web 1.29.0.
+
+The script refuses to run unless `SWIFTF0_RESEARCH_ONLY=1` is explicitly set.
+This is intentional: the upstream training corpus is CC BY-NC-SA 4.0, so the
+fact that source code and model files are described as MIT does not establish
+commercial-use rights for the trained weights. This research build must not be
+shipped in Soufleè or deployed to production without resolving those rights.
+
+The script only builds the browser runtime. It does not add model binaries to
+the repository, does not load SwiftF0 in the app, and does not change the
+production detector. The runtime must still be evaluated against annotated
+vocal takes and on iPhone/iPad Safari before any integration decision.
