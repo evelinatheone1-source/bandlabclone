@@ -6,6 +6,7 @@ import {
 } from "@/src/audio/autopitch/types"
 import { isAutoPitchScale, pitchClassesFor } from "@/src/audio/autopitch/scaleUtils"
 import { isMetronomeSound, type MetronomeSoundId } from "@/lib/bandlab-official"
+import type { AirwindowsInsert } from "@/src/audio/airwindows/AirwindowsRenderClient"
 
 export type ScaleName = AutoPitchScaleName
 
@@ -36,6 +37,8 @@ export interface Track {
   regions: Region[]
   /** Per-track AutoPitch insert settings (saved with the project). */
   autopitch: AutoPitchSettings
+  /** Saved original Airwindows insert chain; rendered offline on demand. */
+  airwindows: AirwindowsInsert[]
 }
 
 export interface StudioDoc {
@@ -211,6 +214,7 @@ export function createInitialDoc(): StudioDoc {
         collapsed: false,
         regions: [],
         autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
+        airwindows: [],
       },
     ],
   }
@@ -232,6 +236,9 @@ export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
       ...track,
       color: track.color ?? (index === 0 ? TRACK_COLORS[1] : TRACK_COLORS[(index - 1) % TRACK_COLORS.length]),
       autopitch: normalizeAutoPitchSettings((track as { autopitch?: unknown }).autopitch),
+      airwindows: Array.isArray((track as { airwindows?: unknown }).airwindows)
+        ? (track as { airwindows: AirwindowsInsert[] }).airwindows
+        : [],
     })),
   }
 }
@@ -258,6 +265,7 @@ export type StudioAction =
   | { type: "SET_TRACK_VOLUME"; id: string; db: number; mergeKey?: string }
   | { type: "SET_TRACK_PAN"; id: string; pan: number; mergeKey?: string }
   | { type: "SET_TRACK_REVERB"; id: string; reverb: number; mergeKey?: string }
+  | { type: "SET_TRACK_AIRWINDOWS"; id: string; chain: AirwindowsInsert[]; mergeKey?: string }
   | {
       type: "SET_TRACK_AUTOPITCH"
       id: string
@@ -339,6 +347,7 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
         collapsed: false,
         regions: [],
         autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
+        airwindows: [],
       }
       return { ...doc, tracks: [...doc.tracks, track], selectedTrackId: action.id }
     }
@@ -387,6 +396,8 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return updateTrack(doc, action.id, (track) =>
         track.reverb === action.reverb ? track : { ...track, reverb: action.reverb },
       )
+    case "SET_TRACK_AIRWINDOWS":
+      return updateTrack(doc, action.id, (track) => ({ ...track, airwindows: action.chain }))
     case "SET_TRACK_AUTOPITCH":
       return updateTrack(doc, action.id, (track) => {
         const next = normalizeAutoPitchSettings({ ...track.autopitch, ...action.patch })
