@@ -111,6 +111,9 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
   private pendingCount = 0
   private targetMidi: number | null = null
   private lastVoicedFrame = -1_000_000
+  private analysisTargetMidi: Float32Array | null = null
+  private analysisFrameHopFrames = DETECTION_HOP
+  private analysisFrameOffsetFrames = DETECTION_WINDOW
 
   private targetRatio = 1
   private currentRatio = 1
@@ -160,6 +163,13 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
         break
       case "settings":
         this.applySettings(message.settings)
+        break
+      case "analysis-track":
+        if (message.targetMidi instanceof Float32Array && message.targetMidi.length > 0) {
+          this.analysisTargetMidi = message.targetMidi
+          this.analysisFrameHopFrames = Math.max(1, Math.floor(message.frameHopFrames))
+          this.analysisFrameOffsetFrames = Math.max(0, Math.floor(message.frameOffsetFrames))
+        }
         break
       case "reset":
         this.adapter?.reset()
@@ -252,7 +262,7 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
     return !!this.adapter && this.settings.powered && !this.settings.bypass
   }
 
-  private runDetection() {
+  private runDetection(frameEndFrame = this.frameCounter) {
     const ring = this.detectionRing
     const window = this.detectionWindow
     const start = this.detectionWrite
@@ -285,6 +295,10 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
       this.pendingCount = 0
       this.pitchHistoryCount = 0
       this.pitchHistoryWrite = 0
+      if (this.analysisTargetMidi) {
+        this.targetMidi = null
+        this.targetRatio = 1
+      }
       return
     }
 
@@ -341,6 +355,32 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
     this.lastVoicedFrame = this.frameCounter
 
     const noteMidi = this.smoothedMidi
+
+    // Offline renders can provide a time-aligned note target track generated
+    // by the pre-analysis pass. Pitchy still tracks the instantaneous F0, but
+    // the analysed note boundaries decide which scale note is the target.
+    if (this.analysisTargetMidi) {
+      const frameIndex = Math.floor(
+        (frameEndFrame - this.analysisFrameOffsetFrames) / this.analysisFrameHopFrames,
+      )
+      const analysedTarget = frameIndex >= 0 ? this.analysisTargetMidi[frameIndex] : Number.NaN
+      if (!Number.isFinite(analysedTarget)) {
+        this.targetMidi = null
+        this.targetRatio = 1
+        return
+      }
+      this.targetMidi = analysedTarget
+      const correctionCents = calculateAdaptiveCorrectionCents({
+        detectedMidi: noteMidi,
+        targetMidi: analysedTarget,
+        amount: this.settings.amount,
+        humanize: this.settings.humanize,
+        confidence: this.lastClarity,
+      })
+      this.targetRatio = centsToPitchRatio(correctionCents)
+      return
+    }
+
     const scale = this.settings.scalePitchClasses
     const candidate = nearestScaleNote(noteMidi, scale)
     if (this.targetMidi === null) {
@@ -450,7 +490,7 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
 
     if (this.hopCounter >= DETECTION_HOP) {
       this.hopCounter %= DETECTION_HOP
-      this.runDetection()
+      this.runDetection(this.frameCounter + frames)
     }
     this.frameCounter += frames
 
