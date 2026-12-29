@@ -33,6 +33,54 @@ voicing gate also means low-confidence frames are rejected before correction.
 The confidence weighting is therefore intentionally modest. It must be
 validated with real vocal recordings and listening tests before merging.
 
+## Experimental second shifter: Signalsmith Stretch
+
+The branch vendors the official Signalsmith Stretch Web Audio release under
+`src/audio/autopitch/signalsmith/`, including its upstream MIT license.
+
+The release is already compiled to WASM and exposes an AudioWorklet-backed
+Web Audio node. The adapter in
+`src/audio/autopitch/signalsmith/SignalsmithPitchShiftAdapter.ts`:
+
+- creates a mono or stereo node on an existing AudioContext;
+- enables split computation to distribute DSP work more evenly;
+- exposes the measured node latency;
+- accepts pitch offsets in semitones and schedules them ahead by that latency;
+- enables formant compensation by default, with optional fundamental-frequency
+  guidance;
+- bounds requested shifts to ±24 semitones and has explicit disposal.
+
+This adapter is deliberately not wired into the current AutoPitch production
+chain. The current chain's detector runs inside its existing worklet and
+Rubber Band has its own latency/dry-alignment implementation. Switching the
+shifter without reworking that graph would risk timing errors, dry/wet
+misalignment, and broken recording. The adapter is an isolated candidate for
+a controlled A/B harness, not a claim of improved sound quality.
+
+Upstream release: https://github.com/Signalsmith-Audio/signalsmith-stretch
+Upstream web API: https://github.com/Signalsmith-Audio/signalsmith-stretch/tree/main/web/release
+
+## SwiftF0 neural detector integration decision
+
+SwiftF0 0.3.0 is a promising F0 detector, but its browser build is not just a
+small model file. The official browser recipe requires a custom ONNX Runtime
+WebAssembly build, the matching ONNX model, runtime JS/WASM assets, and its
+reference preprocessing. The model expects mono float32 audio at 16 kHz,
+returns pitch and confidence at 16 ms frame spacing, and needs about 176 ms
+lookahead for streaming.
+
+Do not import the Python package into the browser, and do not assume a generic
+ONNX Runtime CDN build is equivalent to the tested upstream browser bundle.
+Before enabling SwiftF0 in the live mic path, build and pin the official web
+artifacts, verify their licenses/checksums, add a resampler and bounded
+lookahead queue, and benchmark memory/CPU/latency on iOS Safari. Until those
+assets and device tests exist, Pitchy remains the live detector.
+
+Upstream sources:
+- https://github.com/lars76/swift-f0
+- https://github.com/lars76/swift-f0-training
+- https://arxiv.org/abs/2508.18440
+
 ## Current limitations that remain
 
 - The live detector is still monophonic Pitchy; this change does not add
