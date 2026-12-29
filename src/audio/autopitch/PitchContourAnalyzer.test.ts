@@ -1,0 +1,33 @@
+import { segmentPitchContour, type PitchContourFrame } from "./PitchContourAnalyzer"
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message)
+}
+
+function frame(timeSeconds: number, midi: number | null, confidence = 0.95): PitchContourFrame {
+  return { timeSeconds, midi, confidence }
+}
+
+const frames = [
+  frame(0, 60.02), frame(0.02, 60.08), frame(0.04, 59.96), frame(0.06, 60.01),
+  frame(0.08, 60.04), frame(0.10, 60.02), frame(0.12, 60.01),
+  frame(0.14, null, 0.1),
+  frame(0.16, 62.1), frame(0.18, 62.05), frame(0.20, 62.0), frame(0.22, 62.08),
+  frame(0.24, 62.03), frame(0.26, 62.01), frame(0.28, 62.04),
+]
+const notes = segmentPitchContour(frames, [0, 2, 4, 5, 7, 9, 11], {
+  minNoteDurationSeconds: 0.05,
+})
+assert(notes.length === 2, "Should detect two sustained notes across a short unvoiced gap")
+assert(Math.abs(notes[0].midi - 60.02) < 0.1, "Median pitch should reject small vibrato")
+assert(notes[0].targetMidi === 60, "C should remain in the C major scale")
+assert(notes[1].targetMidi === 62, "D should remain in the C major scale")
+assert(notes[1].deviationCents > 0, "Sharp note deviation should be positive")
+
+const weakFrames = [frame(0, 60, 0.2), frame(0.02, 60, 0.2), frame(0.04, 60, 0.2), frame(0.06, 60, 0.2)]
+assert(segmentPitchContour(weakFrames, [0, 2, 4, 5, 7, 9, 11]).length === 0, "Low-confidence frames must not become notes")
+
+const shortFrames = [frame(0, 60), frame(0.02, 60)]
+assert(segmentPitchContour(shortFrames, [0, 2, 4, 5, 7, 9, 11]).length === 0, "Transient detections must be discarded")
+
+console.log("Pitch contour analyzer tests passed")
