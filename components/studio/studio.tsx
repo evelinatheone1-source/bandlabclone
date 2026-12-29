@@ -945,6 +945,7 @@ export function Studio({
 
   const value = useMemo<StudioContextValue>(
     () => ({
+      userId,
       state,
       doc,
       dispatch,
@@ -964,6 +965,7 @@ export function Studio({
       engine,
     }),
     [
+      userId,
       state,
       doc,
       dispatch,
