@@ -6,6 +6,7 @@
  */
 import { AutoPitchNode } from "../AutoPitchNode"
 import type { AutoPitchProcessorSettings } from "../types"
+import type { PitchCorrectionTrack } from "../PitchContourAnalyzer"
 
 export interface OfflineAutoPitchResult {
   /** Corrected audio, latency-compensated and exactly the input duration. */
@@ -25,6 +26,7 @@ const MIN_TAIL_SECONDS = 0.25
 export async function renderAutoPitchOffline(
   input: AudioBuffer,
   settings: AutoPitchProcessorSettings,
+  analysisTrack?: PitchCorrectionTrack,
 ): Promise<OfflineAutoPitchResult> {
   if (typeof window === "undefined" || typeof OfflineAudioContext === "undefined") {
     throw new Error("Offline AutoPitch requires browser OfflineAudioContext support.")
@@ -61,6 +63,13 @@ export async function renderAutoPitchOffline(
   })
 
   try {
+    if (analysisTrack) {
+      node.setAnalysisTrack(
+        analysisTrack.targetMidi,
+        analysisTrack.frameHopFrames,
+        analysisTrack.frameOffsetFrames,
+      )
+    }
     const source = context.createBufferSource()
     source.buffer = input
     source.connect(node.input)
