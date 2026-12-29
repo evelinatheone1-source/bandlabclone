@@ -19,8 +19,16 @@ export interface PitchNoteSegment {
 export interface PitchContour {
   sampleRate: number
   frameHopSeconds: number
+  windowSize: number
   frames: PitchContourFrame[]
   notes: PitchNoteSegment[]
+}
+
+export interface PitchCorrectionTrack {
+  targetMidi: Float32Array
+  frameHopFrames: number
+  /** Number of input frames required before the first complete detector window. */
+  frameOffsetFrames: number
 }
 
 export interface PitchAnalysisOptions {
@@ -99,6 +107,28 @@ export function segmentPitchContour(
   return notes
 }
 
+/** Builds the note-target curve consumed by the offline AutoPitch AudioWorklet. */
+export function createPitchCorrectionTrack(contour: PitchContour): PitchCorrectionTrack {
+  const targetMidi = new Float32Array(contour.frames.length)
+  targetMidi.fill(Number.NaN)
+  let noteIndex = 0
+  for (let i = 0; i < contour.frames.length; i++) {
+    const time = contour.frames[i].timeSeconds
+    while (noteIndex < contour.notes.length && contour.notes[noteIndex].endSeconds < time) {
+      noteIndex += 1
+    }
+    const note = contour.notes[noteIndex]
+    if (note && time >= note.startSeconds && time <= note.endSeconds) {
+      targetMidi[i] = note.targetMidi
+    }
+  }
+  return {
+    targetMidi,
+    frameHopFrames: Math.max(1, Math.round(contour.frameHopSeconds * contour.sampleRate)),
+    frameOffsetFrames: contour.windowSize,
+  }
+}
+
 /** Analyse a recorded mono/stereo buffer locally using Pitchy as the lightweight F0 baseline. */
 export function analyzeAudioBuffer(
   input: AudioBuffer,
@@ -163,6 +193,7 @@ export function analyzeAudioBuffer(
   return {
     sampleRate: input.sampleRate,
     frameHopSeconds: hopSize / input.sampleRate,
+    windowSize,
     frames,
     notes: segmentPitchContour(frames, scalePitchClasses, options),
   }
