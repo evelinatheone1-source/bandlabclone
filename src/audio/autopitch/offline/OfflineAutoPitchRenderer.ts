@@ -64,8 +64,16 @@ export async function renderAutoPitchOffline(
     const source = context.createBufferSource()
     source.buffer = input
     source.connect(node.input)
+
+    // Keep a real silent source connected after the take so the worklet keeps
+    // receiving zeroed input frames and Rubber Band can flush its delayed tail.
+    const tailSource = context.createBufferSource()
+    tailSource.buffer = context.createBuffer(input.numberOfChannels, tailFrames, input.sampleRate)
+    tailSource.connect(node.input)
+
     node.output.connect(context.destination)
     source.start(0)
+    tailSource.start(input.duration)
 
     // The worklet's init message is serviced by the offline render thread.
     // Start rendering before awaiting the ready handshake to avoid deadlock.
