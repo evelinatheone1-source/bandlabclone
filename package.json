@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.3.4",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "pnpm audio:worklet && next build",
     "start": "next start",
     "audio:wasm": "bash scripts/build-rubberband-wasm.sh",
     "audio:worklet": "node scripts/build-autopitch-worklet.mjs",

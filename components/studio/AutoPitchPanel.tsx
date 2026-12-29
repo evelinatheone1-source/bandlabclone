@@ -198,6 +198,25 @@ export function AutoPitchPanel({
           >
             {stageText}
           </span>
+          <div className="mt-2">
+            <div className="flex items-center justify-between text-[10px] leading-4 text-fg-3">
+              <span>Pitch tracking</span>
+              <span className="tabular">{Math.round((status?.confidence ?? 0) * 100)}%</span>
+            </div>
+            <div
+              className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-elev-2"
+              role="meter"
+              aria-label="Pitch tracking confidence"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round((status?.confidence ?? 0) * 100)}
+            >
+              <div
+                className="h-full rounded-full bg-accent transition-[width] duration-75"
+                style={{ width: `${Math.round((status?.confidence ?? 0) * 100)}%` }}
+              />
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-col gap-1.5">

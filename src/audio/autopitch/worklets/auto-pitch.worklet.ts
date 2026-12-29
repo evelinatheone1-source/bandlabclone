@@ -12,7 +12,7 @@
 
 import { PitchDetector } from "pitchy"
 import createRubberBandModule from "../../../../public/wasm/rubberband.js"
-import { frequencyToMidi, nearestScaleNote } from "../pitchCorrection"
+import { calculateCorrectionCents, centsToPitchRatio, frequencyToMidi, nearestScaleNote } from "../pitchCorrection"
 import { RubberBandAdapter } from "../rubberband/RubberBandAdapter"
 import type {
   AutoPitchProcessorSettings,
@@ -95,6 +95,10 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
   private appliedFormant: boolean | null = null
 
   private readonly detector = PitchDetector.forFloat32Array(DETECTION_WINDOW)
+  private readonly pitchHistory = new Float32Array(3)
+  private pitchHistoryCount = 0
+  private pitchHistoryWrite = 0
+  private lastClarity = 0
   private readonly detectionRing = new Float32Array(DETECTION_WINDOW)
   private readonly detectionWindow = new Float32Array(DETECTION_WINDOW)
   private detectionWrite = 0
@@ -106,8 +110,6 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
   private pendingCount = 0
   private targetMidi: number | null = null
   private lastVoicedFrame = -1_000_000
-  private driftSemis = 0
-  private driftTargetSemis = 0
 
   private targetRatio = 1
   private currentRatio = 1
@@ -200,6 +202,8 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
       this.targetMidi = null
       this.pendingMidi = null
       this.pendingCount = 0
+      this.pitchHistoryCount = 0
+      this.pitchHistoryWrite = 0
     }
   }
 
@@ -268,6 +272,7 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
     detector.clarityThreshold = this.settings.clarityThreshold
     detector.minVolumeDecibels = this.settings.minVolumeDb
     const [frequency, clarity] = detector.findPitch(window, sampleRate)
+    this.lastClarity = Number.isFinite(clarity) ? Math.min(1, Math.max(0, clarity)) : 0
     const inRange =
       Number.isFinite(frequency) &&
       frequency >= this.settings.minFrequency &&
@@ -277,11 +282,25 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
     if (!voiced) {
       this.pendingMidi = null
       this.pendingCount = 0
+      this.pitchHistoryCount = 0
+      this.pitchHistoryWrite = 0
       return
     }
 
     const tuning = this.settings.tuningHz
     let midi = frequencyToMidi(frequency, tuning)
+
+    // A three-frame median suppresses isolated pitch-estimation spikes without
+    // adding the lag of a long moving average.
+    this.pitchHistory[this.pitchHistoryWrite] = midi
+    this.pitchHistoryWrite = (this.pitchHistoryWrite + 1) % this.pitchHistory.length
+    this.pitchHistoryCount = Math.min(this.pitchHistory.length, this.pitchHistoryCount + 1)
+    if (this.pitchHistoryCount === this.pitchHistory.length) {
+      const a = this.pitchHistory[0]
+      const b = this.pitchHistory[1]
+      const c = this.pitchHistory[2]
+      midi = Math.max(Math.min(a, b), Math.min(Math.max(a, b), c))
+    }
 
     // Reject harmonics that do not belong to the configured vocal range.
     if (midi < 24 || midi > 108) return
@@ -307,8 +326,6 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
         this.pendingCount = 0
         this.smoothedMidi = null
         this.targetMidi = null
-        this.driftTargetSemis =
-          (Math.random() * 2 - 1) * 0.12 * this.settings.humanize
         accept = true
       }
     }
@@ -339,16 +356,13 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
       }
     }
 
-    // Humanize: a slow random drift of the target (up to ±12 cents at 100%)
-    // plus slightly less aggressive correction, so the result stays musical.
-    this.driftSemis += (this.driftTargetSemis - this.driftSemis) * 0.1
+    // Humanize is a deterministic soft-knee, not random detuning: correct the
+    // note centre while leaving small natural pitch movement audible.
     const amount = Math.min(1, Math.max(0, this.settings.amount))
     const humanize = Math.min(1, Math.max(0, this.settings.humanize))
-    const effectiveAmount = amount * (1 - 0.35 * humanize)
-    const shiftSemis =
-      (this.targetMidi - noteMidi) * effectiveAmount + this.driftSemis * effectiveAmount
-    const clampedSemis = Math.max(-12, Math.min(12, shiftSemis))
-    this.targetRatio = Math.pow(2, clampedSemis / 12)
+    const targetMidi = this.targetMidi ?? candidate
+    const correctionCents = calculateCorrectionCents(noteMidi, targetMidi, amount, humanize)
+    this.targetRatio = centsToPitchRatio(correctionCents)
   }
 
   private flushRecording() {
@@ -440,7 +454,6 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
         this.stableMidi = null
         this.smoothedMidi = null
         this.targetMidi = null
-        this.driftTargetSemis = 0
       }
       this.targetRatio = 1
     }
@@ -519,6 +532,7 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
       this.frameCounter - this.lastVoicedFrame <= (UNVOICED_HOLD_MS / 1000) * sampleRate
     const status: AutoPitchWorkletStatus = {
       voiced,
+      confidence: this.lastClarity,
       detectedMidi: voiced ? this.smoothedMidi : null,
       targetMidi: voiced ? this.targetMidi : null,
       cents:

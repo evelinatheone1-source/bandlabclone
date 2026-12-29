@@ -144,6 +144,8 @@ export interface AutoPitchProcessorSettings {
 
 export interface AutoPitchWorkletStatus {
   voiced: boolean
+  /** Pitchy periodicity / voicing confidence, normalized to 0..1. */
+  confidence: number
   /** Fractional MIDI note of the detected fundamental, null when unvoiced. */
   detectedMidi: number | null
   /** Integer MIDI note the singer is being corrected towards. */
