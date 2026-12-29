@@ -12,7 +12,8 @@
 
 import { PitchDetector } from "pitchy"
 import createRubberBandModule from "../../../../public/wasm/rubberband.js"
-import { calculateCorrectionCents, centsToPitchRatio, frequencyToMidi, nearestScaleNote } from "../pitchCorrection"
+import { centsToPitchRatio, frequencyToMidi, nearestScaleNote } from "../pitchCorrection"
+import { calculateAdaptiveCorrectionCents } from "../AdaptivePitchController"
 import { RubberBandAdapter } from "../rubberband/RubberBandAdapter"
 import type {
   AutoPitchProcessorSettings,
@@ -361,7 +362,13 @@ class AutoPitchProcessor extends AudioWorkletProcessor {
     const amount = Math.min(1, Math.max(0, this.settings.amount))
     const humanize = Math.min(1, Math.max(0, this.settings.humanize))
     const targetMidi = this.targetMidi ?? candidate
-    const correctionCents = calculateCorrectionCents(noteMidi, targetMidi, amount, humanize)
+    const correctionCents = calculateAdaptiveCorrectionCents({
+      detectedMidi: noteMidi,
+      targetMidi,
+      amount,
+      humanize,
+      confidence: this.lastClarity,
+    })
     this.targetRatio = centsToPitchRatio(correctionCents)
   }
 
