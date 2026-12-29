@@ -13,6 +13,39 @@ The live path processes locally in the browser and does not upload microphone au
 - Worklet status reports Pitchy confidence, and the AutoPitch panel displays it as a tracking meter.
 - The production build regenerates `public/wasm/auto-pitch.worklet.js` from the TypeScript source before Next.js compiles the app, preventing source/bundle drift.
 
+## Adaptive live correction update
+
+The experimental `feat/souflee-vocal-engine-v2` branch adds
+`AdaptivePitchController.ts` and routes the existing worklet correction
+request through it.
+
+- Uses the existing Pitchy clarity value as a confidence weight.
+- Applies a smooth soft-knee curve rather than immediately correcting every
+  detected deviation.
+- Widens the natural/deadband region with Humanize; no random detuning is added.
+- Bounds the requested shift to ±1200 cents.
+- Leaves the existing Pitchy detector, Rubber Band shifter, AudioWorklet
+  lifecycle, and saved settings format intact.
+
+This is a controlled DSP experiment, not a new neural model. Pitchy clarity is
+not a calibrated probability that the detected note is correct. The current
+voicing gate also means low-confidence frames are rejected before correction.
+The confidence weighting is therefore intentionally modest. It must be
+validated with real vocal recordings and listening tests before merging.
+
+## Current limitations that remain
+
+- The live detector is still monophonic Pitchy; this change does not add
+  accompaniment-robust neural F0 analysis.
+- No Signalsmith Stretch, SwiftF0, CREPE, WORLD, DDSP, or ONNX model has been
+  added. Their browser packaging, licensing, model availability, memory use,
+  and iOS Safari behavior need separate verification first.
+- The project still needs measured iPhone/iPad Safari latency, CPU and memory
+  benchmarks, and listening tests against the same dry takes and commercial
+  references.
+- A successful typecheck/build does not prove transparent pitch shifting,
+  stable note decisions, or professional sound quality.
+
 ## Why neural analysis should be a separate path first
 
 A neural pitch model can help with difficult vocal material, especially when accompaniment leaks into a recording or when analysing an already-recorded mix. It should not be inserted blindly inside the real-time AudioWorklet: missed render deadlines cause audio dropouts, and iPhone Safari performance must be measured on actual devices.
