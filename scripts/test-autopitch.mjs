@@ -4,6 +4,7 @@ const result = await build({
   entryPoints: [
     "src/audio/autopitch/AdaptivePitchController.test.ts",
     "src/audio/autopitch/PitchContourAnalyzer.test.ts",
+    "src/audio/airwindows/catalog.test.ts",
   ],
   bundle: true,
   platform: "node",
