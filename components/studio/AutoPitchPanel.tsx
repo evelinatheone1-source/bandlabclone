@@ -5,7 +5,8 @@ import { cn } from "@/lib/utils"
 import { midiNoteLabel, VOCAL_RANGES } from "@/src/audio/autopitch/scaleUtils"
 import { buildProcessorSettings } from "@/src/audio/autopitch/AutoPitchEngine"
 import { renderAutoPitchOffline } from "@/src/audio/autopitch/offline/OfflineAutoPitchRenderer"
-import { analyzeAudioBuffer, createPitchCorrectionTrack } from "@/src/audio/autopitch/PitchContourAnalyzer"
+import { createPitchCorrectionTrack } from "@/src/audio/autopitch/PitchContourAnalyzer"
+import { analyzeAudioBufferOffThread } from "@/src/audio/autopitch/PitchContourWorkerClient"
 import { computePeaks, persistAudioAsset } from "./studio-audio"
 import {
   AUTOPITCH_GAIN_MAX,
@@ -189,7 +190,7 @@ export function AutoPitchPanel({
     setAnalyzing(true)
     try {
       const processorSettings = buildProcessorSettings(settings, doc.keyRoot, doc.scale)
-      const contour = analyzeAudioBuffer(sourceAsset.buffer, processorSettings.scalePitchClasses, {
+      const contour = await analyzeAudioBufferOffThread(sourceAsset.buffer, processorSettings.scalePitchClasses, {
         tuningHz: processorSettings.tuningHz,
         minFrequency: processorSettings.minFrequency,
         maxFrequency: processorSettings.maxFrequency,
