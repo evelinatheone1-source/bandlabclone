@@ -1,7 +1,10 @@
 import { build } from "esbuild"
 
 const result = await build({
-  entryPoints: ["src/audio/autopitch/AdaptivePitchController.test.ts"],
+  entryPoints: [
+    "src/audio/autopitch/AdaptivePitchController.test.ts",
+    "src/audio/autopitch/PitchContourAnalyzer.test.ts",
+  ],
   bundle: true,
   platform: "node",
   format: "esm",
@@ -9,6 +12,7 @@ const result = await build({
   write: false,
 })
 
-const source = result.outputFiles[0]?.text
-if (!source) throw new Error("AutoPitch test bundle was not generated")
-await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`)
+for (const output of result.outputFiles) {
+  if (!output.text) throw new Error("AutoPitch test bundle was not generated")
+  await import(`data:text/javascript;base64,${Buffer.from(output.text).toString("base64")}`)
+}
