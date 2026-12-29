@@ -56,8 +56,8 @@ export function AirwindowsPanel({ track }: { track: Track }) {
   }, [query])
   const selectedRegion = track.regions.find((region) => region.id === ui.selectedRegionId) ?? null
 
-  const updateChain = (next: AirwindowsInsert[]) => {
-    dispatch({ type: "SET_TRACK_AIRWINDOWS", id: track.id, chain: next })
+  const updateChain = (next: AirwindowsInsert[], mergeKey?: string) => {
+    dispatch({ type: "SET_TRACK_AIRWINDOWS", id: track.id, chain: next, mergeKey })
   }
 
   const addEffect = () => {
@@ -145,7 +145,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
                         {definition.parameters.map((parameter) => (
                           <label key={parameter.id} className="min-w-0 text-[10px] text-fg-3">
                             <span className="flex justify-between gap-1"><span className="truncate">{parameter.id}</span><span className="tabular-nums">{(insert.parameters[parameter.id] ?? parameter.default).toFixed(2)}</span></span>
-                            <input type="range" min="0" max="1" step="0.001" value={insert.parameters[parameter.id] ?? parameter.default} onChange={(event) => updateChain(chain.map((item) => item.id === insert.id ? { ...item, parameters: { ...item.parameters, [parameter.id]: Number(event.target.value) } } : item))} className="w-full accent-[var(--accent)]" />
+                            <input type="range" min="0" max="1" step="0.001" value={insert.parameters[parameter.id] ?? parameter.default} onChange={(event) => updateChain(chain.map((item) => item.id === insert.id ? { ...item, parameters: { ...item.parameters, [parameter.id]: Number(event.target.value) } } : item), `airwindows-${track.id}-${insert.id}-${parameter.id}`)} onPointerUp={() => dispatch({ type: "END_MERGE" })} className="w-full accent-[var(--accent)]" />
                           </label>
                         ))}
                       </div>
