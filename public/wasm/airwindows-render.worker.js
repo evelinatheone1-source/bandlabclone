@@ -41,7 +41,7 @@ for _ in range(blocks):
 
 # Preserve exact input frame count even if the final audio-core block is padded.
 del output_pcm[frames * channels:]
-result_pcm = output_pcm
+result_pcm = bytes(output_pcm)
 `;
 
 async function getRuntime() {
@@ -87,7 +87,7 @@ self.onmessage = async (event) => {
     const result = await pyodide.runPythonAsync(PYTHON_RENDER);
     result.destroy();
     const outputProxy = pyodide.globals.get("result_pcm");
-    const output = new Int16Array(outputProxy.toJs());
+    const output = (() => { const bytes = outputProxy.toJs(); return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2).slice(); })();
     outputProxy.destroy();
     self.postMessage({
       type: "rendered",
