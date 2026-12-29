@@ -1,4 +1,4 @@
-import { segmentPitchContour, type PitchContourFrame } from "./PitchContourAnalyzer"
+import { createPitchCorrectionTrack, segmentPitchContour, type PitchContourFrame } from "./PitchContourAnalyzer"
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
@@ -31,3 +31,22 @@ const shortFrames = [frame(0, 60), frame(0.02, 60)]
 assert(segmentPitchContour(shortFrames, [0, 2, 4, 5, 7, 9, 11]).length === 0, "Transient detections must be discarded")
 
 console.log("Pitch contour analyzer tests passed")
+
+const track = createPitchCorrectionTrack({
+  sampleRate: 16000,
+  frameHopSeconds: 0.01,
+  windowSize: 2048,
+  frames: [
+    frame(0.064, 60),
+    frame(0.074, 60),
+    frame(0.084, 62),
+    frame(0.094, null, 0.1),
+  ],
+  notes: [
+    { startSeconds: 0.06, endSeconds: 0.075, midi: 60, targetMidi: 60, confidence: 0.9, deviationCents: 0 },
+    { startSeconds: 0.08, endSeconds: 0.09, midi: 62.1, targetMidi: 62, confidence: 0.9, deviationCents: 10 },
+  ],
+})
+assert(track.targetMidi[0] === 60 && track.targetMidi[1] === 60, "Correction track should preserve the first note target")
+assert(track.targetMidi[2] === 62 && Number.isNaN(track.targetMidi[3]), "Correction track should follow note boundaries and leave gaps unvoiced")
+assert(track.frameHopFrames === 160 && track.frameOffsetFrames === 2048, "Correction track timing must preserve sample-domain alignment")
