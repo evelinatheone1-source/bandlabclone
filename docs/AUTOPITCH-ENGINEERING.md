@@ -174,3 +174,31 @@ Studio audio buffers are now persisted in the browser's IndexedDB database
   users should keep original source files as backups. Quota and IndexedDB
   failures are surfaced as notices while keeping the current in-session audio
   usable.
+
+
+## SwiftF0 neural detector: integration gate
+
+The current upstream SwiftF0 0.3.0 contract was rechecked against the
+maintainer's `swift-f0` and `swift-f0-training` repositories:
+
+- The shipped ONNX model is 135,090 bytes and has 14,386 trainable parameters.
+- Input is mono float32 audio at 16 kHz with scalar `fmin` and `fmax`.
+- Outputs are pitch in Hz and confidence at 16 ms frame intervals.
+- Streaming needs 176 ms of lookahead; full-take analysis can use batch windows.
+- The official browser build recipe pins ONNX Runtime 1.29.0, Emscripten
+  4.0.23, and protoc 3.21.12, and derives a model-specific WebAssembly runtime.
+- Upstream states that the model/code are MIT, but also flags that parts of
+  the training data have non-commercial terms and that the legal status of
+  trained weights is unsettled. This needs a product/legal decision before
+  shipping the weights in a commercial release.
+
+Sources:
+- https://github.com/lars76/swift-f0
+- https://github.com/lars76/swift-f0-training
+
+The model is not yet bundled or invoked by Soufleè. Pitchy remains the
+production detector until the pinned browser runtime, model assets,
+preprocessing, and end-to-end correction integration are implemented and
+tested. Do not treat a SwiftF0 detector-only integration as a complete
+AutoPitch engine: pitch shifting and musical correction remain separate DSP
+stages.
