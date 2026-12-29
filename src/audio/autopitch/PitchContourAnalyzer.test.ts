@@ -1,4 +1,4 @@
-import { createPitchCorrectionTrack, segmentPitchContour, type PitchContourFrame } from "./PitchContourAnalyzer"
+import { analyzeMonoAudio, createPitchCorrectionTrack, segmentPitchContour, type PitchContourFrame } from "./PitchContourAnalyzer"
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
@@ -50,3 +50,22 @@ const track = createPitchCorrectionTrack({
 assert(track.targetMidi[0] === 60 && track.targetMidi[1] === 60, "Correction track should preserve the first note target")
 assert(track.targetMidi[2] === 62 && Number.isNaN(track.targetMidi[3]), "Correction track should follow note boundaries and leave gaps unvoiced")
 assert(track.frameHopFrames === 160 && track.frameOffsetFrames === 2048, "Correction track timing must preserve sample-domain alignment")
+
+const sampleRate = 16000
+const sine = new Float32Array(sampleRate)
+for (let i = 0; i < sine.length; i++) {
+  sine[i] = 0.2 * Math.sin((2 * Math.PI * 220 * i) / sampleRate)
+}
+const detected = analyzeMonoAudio(sine, sampleRate, [0, 2, 4, 5, 7, 9, 11], {
+  minFrequency: 80,
+  maxFrequency: 500,
+  confidenceThreshold: 0.55,
+})
+const voiced = detected.frames.filter((item) => item.midi !== null)
+assert(voiced.length > 20, "A clean 220 Hz test tone should produce sustained voiced frames")
+const medianMidi = voiced.map((item) => item.midi as number).sort((a, b) => a - b)[Math.floor(voiced.length / 2)]
+assert(Math.abs(medianMidi - 57) < 0.2, "A 220 Hz test tone should be identified near MIDI 57 (A3)")
+
+const silence = analyzeMonoAudio(new Float32Array(sampleRate / 2), sampleRate, [0, 2, 4, 5, 7, 9, 11])
+assert(silence.frames.every((item) => item.midi === null), "Digital silence must not create voiced notes")
+console.log("Pitch analyzer synthetic-signal tests passed")
