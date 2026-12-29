@@ -128,3 +128,25 @@ Research candidates:
 ## Scope and limitation
 
 This revision improves the existing live tracker and records a concrete integration plan for neural offline analysis. It does **not** claim that a neural model is already shipped or that this engine has beaten commercial pitch-correction tools. Those claims require an actual model, reproducible tests, device benchmarks, and listening tests.
+
+
+## Offline render API
+
+`renderAutoPitchOffline(inputBuffer, settings)` is available from
+`src/audio/autopitch/offline/OfflineAutoPitchRenderer.ts`.
+
+- Accepts mono or stereo `AudioBuffer` input and renders through the same
+  AudioWorklet + Pitchy + Rubber Band chain as live AutoPitch.
+- Uses `OfflineAudioContext`; no microphone permission is needed and the
+  source buffer is never modified.
+- Forces the processor on for the render while preserving the supplied
+  key/scale, Amount, Speed, Humanize, formant and gain settings.
+- Returns a new latency-compensated buffer with the same duration and sample
+  rate, plus the measured latency for diagnostics.
+- Defers the worklet-ready handshake until offline rendering starts, because
+  an OfflineAudioContext does not service its audio thread before rendering.
+
+This is an offline render primitive, not yet a connected Studio button or a
+neural analysis pass. It replays the current Pitchy detector over the take;
+note-boundary analysis, neural F0 inference, progress/cancellation, and iOS
+Safari runtime validation remain separate tasks.
