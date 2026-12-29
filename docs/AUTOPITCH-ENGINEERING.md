@@ -202,3 +202,18 @@ preprocessing, and end-to-end correction integration are implemented and
 tested. Do not treat a SwiftF0 detector-only integration as a complete
 AutoPitch engine: pitch shifting and musical correction remain separate DSP
 stages.
+
+
+## Offline vocal pitch contour analysis
+
+The Studio AutoPitch panel now has an **Analyze vocal** action for the selected audio region. It runs locally on the existing AudioBuffer and reports the number of stable note-like regions plus how many note centres differ from the selected key/scale target by at least 8 cents.
+
+Implementation: src/audio/autopitch/PitchContourAnalyzer.ts.
+
+- Downmixes mono/stereo audio and runs Pitchy in overlapping 2048-sample windows with a 256-sample hop by default.
+- Records timestamped MIDI estimates and normalized Pitchy clarity values.
+- Groups stable voiced frames into note-like regions, rejects low-confidence frames and very short transients, and uses median pitch to reduce vibrato from creating false note changes.
+- Maps each segment's median pitch to the nearest permitted scale note and reports its pitch-centre deviation.
+- Includes regression tests for vibrato tolerance, scale mapping, low-confidence rejection, short transients, and note boundaries.
+
+This is an offline analysis baseline, not neural inference and not yet the pitch-control source used by the renderer. The current Render tuned copy action still uses the existing live-style Pitchy detector inside the AudioWorklet. The analysis result is currently diagnostic; it does not silently rewrite audio or claim that every detected note should be corrected. Neural SwiftF0 integration and a time-aligned analysis-driven render remain outstanding.
