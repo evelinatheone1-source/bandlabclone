@@ -222,7 +222,7 @@ export function AutoPitchPanel({
     setRenderingCopy(true)
     try {
       const processorSettings = buildProcessorSettings(settings, doc.keyRoot, doc.scale)
-      const contour = analyzeAudioBuffer(sourceAsset.buffer, processorSettings.scalePitchClasses, {
+      const contour = await analyzeAudioBufferOffThread(sourceAsset.buffer, processorSettings.scalePitchClasses, {
         tuningHz: processorSettings.tuningHz,
         minFrequency: processorSettings.minFrequency,
         maxFrequency: processorSettings.maxFrequency,
