@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import { midiNoteLabel, VOCAL_RANGES } from "@/src/audio/autopitch/scaleUtils"
 import { buildProcessorSettings } from "@/src/audio/autopitch/AutoPitchEngine"
 import { renderAutoPitchOffline } from "@/src/audio/autopitch/offline/OfflineAutoPitchRenderer"
-import { computePeaks } from "./studio-audio"
+import { computePeaks, persistAudioAsset } from "./studio-audio"
 import {
   AUTOPITCH_GAIN_MAX,
   AUTOPITCH_GAIN_MIN,
@@ -154,7 +154,7 @@ export function AutoPitchPanel({
   settings: AutoPitchSettings
   snapshot: AutoPitchSnapshot
 }) {
-  const { doc, dispatch, ui, updateUi, getAudio, showNotice } = useStudio()
+  const { doc, dispatch, ui, updateUi, getAudio, showNotice, userId } = useStudio()
   const [renderingCopy, setRenderingCopy] = useState(false)
   const track =
     doc.tracks.find((candidate) => candidate.id === doc.selectedTrackId) ?? doc.tracks[0]
@@ -189,6 +189,7 @@ export function AutoPitchPanel({
       const processorSettings = buildProcessorSettings(settings, doc.keyRoot, doc.scale)
       const result = await renderAutoPitchOffline(sourceAsset.buffer, processorSettings)
       const bufferId = `buf-tuned-${crypto.randomUUID()}`
+      await persistAudioAsset(userId, bufferId, result.buffer)
       const tunedRegionId = `region-tuned-${crypto.randomUUID()}`
       const tunedTrackId = `track-tuned-${crypto.randomUUID()}`
       audio.assets.set(bufferId, {
