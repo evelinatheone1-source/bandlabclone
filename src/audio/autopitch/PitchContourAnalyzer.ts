@@ -129,19 +129,16 @@ export function createPitchCorrectionTrack(contour: PitchContour): PitchCorrecti
   }
 }
 
-/** Analyse a recorded mono/stereo buffer locally using Pitchy as the lightweight F0 baseline. */
-export function analyzeAudioBuffer(
-  input: AudioBuffer,
+/** Analyse mono PCM locally using Pitchy. Safe to call from a Web Worker. */
+export function analyzeMonoAudio(
+  mono: Float32Array,
+  sampleRate: number,
   scalePitchClasses: number[],
   options: PitchAnalysisOptions = {},
 ): PitchContour {
-  if (!(input instanceof AudioBuffer) || input.length === 0) {
-    throw new Error("Pitch analysis requires a non-empty AudioBuffer.")
+  if (!(mono instanceof Float32Array) || mono.length === 0 || !Number.isFinite(sampleRate) || sampleRate <= 0) {
+    throw new Error("Pitch analysis requires non-empty Float32 PCM and a valid sample rate.")
   }
-  if (input.numberOfChannels < 1 || input.numberOfChannels > 2) {
-    throw new Error("Pitch analysis supports mono and stereo audio only.")
-  }
-
   const windowSize = options.windowSize ?? 2048
   const hopSize = options.hopSize ?? 256
   const tuningHz = options.tuningHz ?? 440
@@ -151,12 +148,8 @@ export function analyzeAudioBuffer(
   if (windowSize < 512 || hopSize < 64 || hopSize > windowSize) {
     throw new Error("Pitch analysis window or hop size is invalid.")
   }
-
-  const mono = new Float32Array(input.length)
-  const left = input.getChannelData(0)
-  const right = input.numberOfChannels > 1 ? input.getChannelData(1) : null
-  for (let i = 0; i < input.length; i++) {
-    mono[i] = right ? (left[i] + right[i]) * 0.5 : left[i]
+  if (!Number.isFinite(tuningHz) || tuningHz <= 0 || minFrequency <= 0 || maxFrequency <= minFrequency) {
+    throw new Error("Pitch analysis frequency settings are invalid.")
   }
 
   const detector = PitchDetector.forFloat32Array(windowSize)
@@ -175,7 +168,7 @@ export function analyzeAudioBuffer(
       const gain = 1 / peak
       for (let i = 0; i < windowSize; i++) window[i] *= gain
     }
-    const [frequency, clarity] = detector.findPitch(window, input.sampleRate)
+    const [frequency, clarity] = detector.findPitch(window, sampleRate)
     const confidence = Number.isFinite(clarity) ? Math.max(0, Math.min(1, clarity)) : 0
     const valid =
       Number.isFinite(frequency) &&
@@ -183,7 +176,7 @@ export function analyzeAudioBuffer(
       frequency <= maxFrequency &&
       confidence >= confidenceThreshold
     frames.push({
-      timeSeconds: (start + Math.min(available, windowSize) / 2) / input.sampleRate,
+      timeSeconds: (start + Math.min(available, windowSize) / 2) / sampleRate,
       midi: valid ? frequencyToMidi(frequency, tuningHz) : null,
       confidence,
     })
@@ -191,10 +184,31 @@ export function analyzeAudioBuffer(
   }
 
   return {
-    sampleRate: input.sampleRate,
-    frameHopSeconds: hopSize / input.sampleRate,
+    sampleRate,
+    frameHopSeconds: hopSize / sampleRate,
     windowSize,
     frames,
     notes: segmentPitchContour(frames, scalePitchClasses, options),
   }
+}
+
+/** Analyse a recorded mono/stereo AudioBuffer locally using Pitchy. */
+export function analyzeAudioBuffer(
+  input: AudioBuffer,
+  scalePitchClasses: number[],
+  options: PitchAnalysisOptions = {},
+): PitchContour {
+  if (!(input instanceof AudioBuffer) || input.length === 0) {
+    throw new Error("Pitch analysis requires a non-empty AudioBuffer.")
+  }
+  if (input.numberOfChannels < 1 || input.numberOfChannels > 2) {
+    throw new Error("Pitch analysis supports mono and stereo audio only.")
+  }
+  const mono = new Float32Array(input.length)
+  const left = input.getChannelData(0)
+  const right = input.numberOfChannels > 1 ? input.getChannelData(1) : null
+  for (let i = 0; i < input.length; i++) {
+    mono[i] = right ? (left[i] + right[i]) * 0.5 : left[i]
+  }
+  return analyzeMonoAudio(mono, input.sampleRate, scalePitchClasses, options)
 }
