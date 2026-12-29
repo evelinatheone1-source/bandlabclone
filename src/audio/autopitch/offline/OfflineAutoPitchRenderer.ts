@@ -57,20 +57,21 @@ export async function renderAutoPitchOffline(
     channels: input.numberOfChannels as 1 | 2,
     mode: "insert",
     settings: renderSettings,
+    deferReady: true,
   })
 
   try {
-    if (!node.ready) {
-      throw new Error(node.error ?? "AutoPitch processor failed to initialize.")
-    }
-
     const source = context.createBufferSource()
     source.buffer = input
     source.connect(node.input)
     node.output.connect(context.destination)
     source.start(0)
 
-    const rendered = await context.startRendering()
+    // The worklet's init message is serviced by the offline render thread.
+    // Start rendering before awaiting the ready handshake to avoid deadlock.
+    const renderPromise = context.startRendering()
+    await node.waitUntilReady()
+    const rendered = await renderPromise
     const latencyFrames = Math.max(0, Math.min(node.latencyFrames, rendered.length - 1))
     const output = context.createBuffer(input.numberOfChannels, input.length, input.sampleRate)
 
