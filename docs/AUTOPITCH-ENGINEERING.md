@@ -227,3 +227,8 @@ This is an offline Pitchy analysis baseline, not neural inference. The Render tu
 The offline renderer accepts an optional PitchCorrectionTrack. The panel builds this from the pre-analysis contour and passes it into the AudioWorklet before OfflineAudioContext starts. The worklet maps the current detection-window end frame to the analysis track using its sample-domain hop and initial window offset. Each analysed note segment supplies a stable target MIDI note; Pitchy still supplies the instantaneous pitch and clarity used by the adaptive correction curve. Unvoiced gaps receive no target and glide back to unity. This avoids asking the live note-change hysteresis to rediscover every note boundary during the render, while keeping the low-latency live path unchanged.
 
 The analysis track is transient for the render and is not stored as project audio. Regression tests cover note target mapping, unvoiced gaps, and sample-domain timing. The browser AudioWorklet and audible output still require hands-on verification.
+
+
+## Off-main-thread vocal analysis
+
+The selected-take analysis now runs in a dedicated module Web Worker. The main thread performs only a bounded mono downmix and transfers the Float32 PCM buffer; Pitchy frame analysis and note segmentation run in the worker, so long takes do not monopolize the Studio UI thread. The same worker-backed API is used by the Analyze vocal action and the analysis-guided offline render. Worker failures are surfaced to the caller rather than silently falling back to a potentially blocking main-thread analysis. This worker still uses Pitchy; it is not the SwiftF0 neural model.
