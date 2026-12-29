@@ -5,7 +5,37 @@ export type AutoPitchScaleName =
   | "Harmonic Minor"
   | "Pentatonic"
 
-export type AutoPitchPresetId = "classic" | "duet" | "big-harmony" | "natural" | "third" | "chip"
+export type AutoPitchPresetId =
+  // Essentials
+  | "classic"
+  | "duet"
+  | "big-harmony"
+  | "natural"
+  | "third"
+  | "chip"
+  // Hip Hop
+  | "modern-rap"
+  | "stone"
+  | "yummy"
+  | "play-card"
+  | "ocean"
+  | "telephone"
+  // Hyperpop
+  | "simulacrum"
+  | "ultrashift"
+  | "hyper"
+  | "bitz"
+  | "amped"
+  | "applex"
+  // Sci-Fi
+  | "robot"
+  | "futurescape"
+  | "krafty"
+  | "gorgon"
+  | "halo"
+  | "drone"
+
+export type AutoPitchCategoryId = "essentials" | "hip-hop" | "hyperpop" | "sci-fi"
 
 export type AutoPitchVocalRange = "low" | "mid" | "high"
 
@@ -36,23 +66,47 @@ export const AUTOPITCH_TUNING_MAX = 466
 export const AUTOPITCH_GAIN_MIN = -24
 export const AUTOPITCH_GAIN_MAX = 24
 
-export const AUTOPITCH_PRESETS: Record<
-  AutoPitchPresetId,
-  {
-    label: string
-    amount: number
-    speed: number
-    humanize: number
-    formantPreserved: boolean
-    dryWet: number
-  }
-> = {
-  classic: { label: "Classic", amount: 100, speed: 60, humanize: 15, formantPreserved: true, dryWet: 100 },
-  duet: { label: "Duet", amount: 100, speed: 45, humanize: 30, formantPreserved: true, dryWet: 100 },
-  "big-harmony": { label: "Big Harmony", amount: 95, speed: 50, humanize: 35, formantPreserved: true, dryWet: 100 },
-  natural: { label: "Natural", amount: 65, speed: 35, humanize: 50, formantPreserved: true, dryWet: 100 },
-  third: { label: "Third", amount: 100, speed: 55, humanize: 20, formantPreserved: true, dryWet: 100 },
-  chip: { label: "Chip", amount: 100, speed: 95, humanize: 0, formantPreserved: false, dryWet: 100 },
+export interface AutoPitchPresetDef {
+  label: string
+  category: AutoPitchCategoryId
+  /** Premium presets are gated behind a BandLab membership (crown badge). */
+  premium: boolean
+  amount: number
+  speed: number
+  humanize: number
+  formantPreserved: boolean
+  dryWet: number
+}
+
+export const AUTOPITCH_PRESETS: Record<AutoPitchPresetId, AutoPitchPresetDef> = {
+  // Essentials
+  classic: { label: "Classic", category: "essentials", premium: false, amount: 100, speed: 60, humanize: 15, formantPreserved: true, dryWet: 100 },
+  duet: { label: "Duet", category: "essentials", premium: false, amount: 100, speed: 45, humanize: 30, formantPreserved: true, dryWet: 100 },
+  "big-harmony": { label: "Big Harmony", category: "essentials", premium: false, amount: 95, speed: 50, humanize: 35, formantPreserved: true, dryWet: 100 },
+  natural: { label: "Natural", category: "essentials", premium: true, amount: 65, speed: 35, humanize: 50, formantPreserved: true, dryWet: 100 },
+  third: { label: "Third", category: "essentials", premium: true, amount: 100, speed: 55, humanize: 20, formantPreserved: true, dryWet: 100 },
+  chip: { label: "Chip", category: "essentials", premium: true, amount: 100, speed: 95, humanize: 0, formantPreserved: false, dryWet: 100 },
+  // Hip Hop
+  "modern-rap": { label: "Modern Rap", category: "hip-hop", premium: false, amount: 100, speed: 70, humanize: 10, formantPreserved: true, dryWet: 100 },
+  stone: { label: "Stone", category: "hip-hop", premium: true, amount: 100, speed: 40, humanize: 5, formantPreserved: false, dryWet: 100 },
+  yummy: { label: "Yummy", category: "hip-hop", premium: true, amount: 90, speed: 55, humanize: 25, formantPreserved: true, dryWet: 100 },
+  "play-card": { label: "Play Card", category: "hip-hop", premium: true, amount: 100, speed: 30, humanize: 40, formantPreserved: true, dryWet: 100 },
+  ocean: { label: "Ocean", category: "hip-hop", premium: true, amount: 85, speed: 25, humanize: 60, formantPreserved: true, dryWet: 100 },
+  telephone: { label: "Telephone", category: "hip-hop", premium: true, amount: 100, speed: 85, humanize: 0, formantPreserved: false, dryWet: 100 },
+  // Hyperpop
+  simulacrum: { label: "Simulacrum", category: "hyperpop", premium: false, amount: 100, speed: 90, humanize: 0, formantPreserved: false, dryWet: 100 },
+  ultrashift: { label: "Ultrashift", category: "hyperpop", premium: true, amount: 100, speed: 100, humanize: 0, formantPreserved: false, dryWet: 100 },
+  hyper: { label: "Hyper", category: "hyperpop", premium: true, amount: 100, speed: 95, humanize: 5, formantPreserved: false, dryWet: 100 },
+  bitz: { label: "Bitz", category: "hyperpop", premium: true, amount: 100, speed: 80, humanize: 0, formantPreserved: false, dryWet: 100 },
+  amped: { label: "Amped", category: "hyperpop", premium: true, amount: 95, speed: 65, humanize: 10, formantPreserved: false, dryWet: 100 },
+  applex: { label: "Apple X", category: "hyperpop", premium: true, amount: 100, speed: 90, humanize: 0, formantPreserved: false, dryWet: 100 },
+  // Sci-Fi
+  robot: { label: "Robot", category: "sci-fi", premium: false, amount: 100, speed: 100, humanize: 0, formantPreserved: false, dryWet: 100 },
+  futurescape: { label: "Futurescape", category: "sci-fi", premium: true, amount: 100, speed: 60, humanize: 20, formantPreserved: false, dryWet: 100 },
+  krafty: { label: "Krafty", category: "sci-fi", premium: true, amount: 100, speed: 75, humanize: 5, formantPreserved: false, dryWet: 100 },
+  gorgon: { label: "Gorgon", category: "sci-fi", premium: true, amount: 100, speed: 50, humanize: 15, formantPreserved: false, dryWet: 100 },
+  halo: { label: "Halo", category: "sci-fi", premium: true, amount: 90, speed: 45, humanize: 40, formantPreserved: true, dryWet: 100 },
+  drone: { label: "Drone", category: "sci-fi", premium: true, amount: 100, speed: 20, humanize: 60, formantPreserved: true, dryWet: 100 },
 }
 
 export const DEFAULT_AUTOPITCH_SETTINGS: AutoPitchSettings = {

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useStudio } from "./studio-context"
 import { SidePanel } from "./side-panel"
+import { MobileAutoPitchSheet } from "./mobile-autopitch"
 import { BEATS_PER_BAR, formatBarsBeats, formatTime, mobilePxPerBeat, TRACK_COLORS, type Track } from "./studio-state"
 import { LiveRecordingWaveform, SavedClipWaveform } from "./live-recording-waveform"
 import { DsButton } from "./official"
@@ -543,6 +544,10 @@ export function MobileStudio() {
           <span className="absolute left-0 top-[18px] size-1.5 -translate-x-1/2 rounded-full bg-fg" />
           <span className="absolute bottom-[8px] left-0 top-[21px] w-px -translate-x-1/2 bg-fg" />
         </div>
+
+        {ui.panelOpen && ui.bottomTab === "autopitch" ? (
+          <MobileAutoPitchSheet onClose={actions.closePanel} />
+        ) : null}
       </div>
 
       <footer
