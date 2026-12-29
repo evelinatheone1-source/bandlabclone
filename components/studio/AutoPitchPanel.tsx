@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 import { midiNoteLabel, VOCAL_RANGES } from "@/src/audio/autopitch/scaleUtils"
 import { buildProcessorSettings } from "@/src/audio/autopitch/AutoPitchEngine"
 import { renderAutoPitchOffline } from "@/src/audio/autopitch/offline/OfflineAutoPitchRenderer"
-import { analyzeAudioBuffer } from "@/src/audio/autopitch/PitchContourAnalyzer"
+import { analyzeAudioBuffer, createPitchCorrectionTrack } from "@/src/audio/autopitch/PitchContourAnalyzer"
 import { computePeaks, persistAudioAsset } from "./studio-audio"
 import {
   AUTOPITCH_GAIN_MAX,
@@ -221,7 +221,13 @@ export function AutoPitchPanel({
     setRenderingCopy(true)
     try {
       const processorSettings = buildProcessorSettings(settings, doc.keyRoot, doc.scale)
-      const result = await renderAutoPitchOffline(sourceAsset.buffer, processorSettings)
+      const contour = analyzeAudioBuffer(sourceAsset.buffer, processorSettings.scalePitchClasses, {
+        tuningHz: processorSettings.tuningHz,
+        minFrequency: processorSettings.minFrequency,
+        maxFrequency: processorSettings.maxFrequency,
+      })
+      const analysisTrack = contour.notes.length > 0 ? createPitchCorrectionTrack(contour) : undefined
+      const result = await renderAutoPitchOffline(sourceAsset.buffer, processorSettings, analysisTrack)
       const bufferId = `buf-tuned-${crypto.randomUUID()}`
       await persistAudioAsset(userId, bufferId, result.buffer)
       const tunedRegionId = `region-tuned-${crypto.randomUUID()}`
@@ -245,7 +251,7 @@ export function AutoPitchPanel({
         assetsVersion: ui.assetsVersion + 1,
         selectedRegionId: tunedRegionId,
       })
-      showNotice(`Created a separate tuned copy. Original track preserved. (${result.latencyFrames} frames latency-compensated.)`)
+      showNotice(`Created a separate tuned copy from ${contour.notes.length} analysed note regions. Original track preserved. (${result.latencyFrames} frames latency-compensated.)`)
     } catch (error) {
       showNotice(error instanceof Error ? `Offline AutoPitch failed: ${error.message}` : "Offline AutoPitch failed.")
     } finally {
