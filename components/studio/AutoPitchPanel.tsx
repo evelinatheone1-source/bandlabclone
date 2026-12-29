@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils"
 import { midiNoteLabel, VOCAL_RANGES } from "@/src/audio/autopitch/scaleUtils"
 import { buildProcessorSettings } from "@/src/audio/autopitch/AutoPitchEngine"
 import { renderAutoPitchOffline } from "@/src/audio/autopitch/offline/OfflineAutoPitchRenderer"
+import { analyzeAudioBuffer } from "@/src/audio/autopitch/PitchContourAnalyzer"
 import { computePeaks, persistAudioAsset } from "./studio-audio"
 import {
   AUTOPITCH_GAIN_MAX,
@@ -156,6 +157,8 @@ export function AutoPitchPanel({
 }) {
   const { doc, dispatch, ui, updateUi, getAudio, showNotice, userId } = useStudio()
   const [renderingCopy, setRenderingCopy] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analysisSummary, setAnalysisSummary] = useState<string | null>(null)
   const track =
     doc.tracks.find((candidate) => candidate.id === doc.selectedTrackId) ?? doc.tracks[0]
   const status = snapshot.status
@@ -174,6 +177,37 @@ export function AutoPitchPanel({
       : "No voice detected"
   const selectedRegion =
     track.regions.find((region) => region.id === ui.selectedRegionId) ?? track.regions[0] ?? null
+
+  const analyzeSelectedVocal = async () => {
+    if (analyzing || !selectedRegion?.bufferId) return
+    const sourceAsset = getAudio().assets.get(selectedRegion.bufferId)
+    if (!sourceAsset) {
+      showNotice("This region audio is not loaded in this session. Import the vocal again to analyze it.")
+      return
+    }
+
+    setAnalyzing(true)
+    try {
+      const processorSettings = buildProcessorSettings(settings, doc.keyRoot, doc.scale)
+      const contour = analyzeAudioBuffer(sourceAsset.buffer, processorSettings.scalePitchClasses, {
+        tuningHz: processorSettings.tuningHz,
+        minFrequency: processorSettings.minFrequency,
+        maxFrequency: processorSettings.maxFrequency,
+      })
+      const noteCount = contour.notes.length
+      const correctedCount = contour.notes.filter((note) => Math.abs(note.deviationCents) >= 8).length
+      setAnalysisSummary(
+        noteCount === 0
+          ? "No stable vocal notes detected. Try a clearer/louder vocal take."
+          : String(noteCount) + " note regions · " + String(correctedCount) + " outside the 8-cent tolerance",
+      )
+      showNotice(noteCount === 0 ? "Analysis finished: no stable vocal notes detected." : "Vocal analysis finished: " + noteCount + " note regions found.")
+    } catch (error) {
+      showNotice(error instanceof Error ? "Vocal analysis failed: " + error.message : "Vocal analysis failed.")
+    } finally {
+      setAnalyzing(false)
+    }
+  }
 
   const renderTunedCopy = async () => {
     if (renderingCopy || !selectedRegion?.bufferId) return
@@ -287,6 +321,17 @@ export function AutoPitchPanel({
               title: `${VOCAL_RANGES[range].min}–${VOCAL_RANGES[range].max} Hz`,
             }))}
           />
+          <button
+            type="button"
+            onClick={() => void analyzeSelectedVocal()}
+            disabled={analyzing || !selectedRegion?.bufferId}
+            className="mt-3 w-full rounded-md border border-line bg-elev-1 px-2.5 py-2 text-[11px] font-medium text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {analyzing ? "Analyzing…" : "Analyze vocal"}
+          </button>
+          {analysisSummary ? (
+            <span className="mt-1 block text-[10px] leading-4 text-fg-3">{analysisSummary}</span>
+          ) : null}
           <button
             type="button"
             onClick={() => void renderTunedCopy()}
