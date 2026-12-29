@@ -206,10 +206,10 @@ export function AutoPitchPanel({
       dispatch({ type: "ADD_TRACK", id: tunedTrackId, kind: track.kind })
       dispatch({ type: "SET_TRACK_NAME", id: tunedTrackId, name: `${track.name || "Vocal"} (Tuned)` })
       dispatch({ type: "ADD_REGION", trackId: tunedTrackId, region: tunedRegion })
-      updateUi((current) => ({
-        assetsVersion: current.assetsVersion + 1,
+      updateUi({
+        assetsVersion: ui.assetsVersion + 1,
         selectedRegionId: tunedRegionId,
-      }))
+      })
       showNotice(`Created a separate tuned copy. Original track preserved. (${result.latencyFrames} frames latency-compensated.)`)
     } catch (error) {
       showNotice(error instanceof Error ? `Offline AutoPitch failed: ${error.message}` : "Offline AutoPitch failed.")
