@@ -359,9 +359,11 @@ export function Studio({
           const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
           const bufferId = nextId("buf")
           getAudio().assets.set(bufferId, asset)
-          void persistAudioAsset(userId, bufferId, buffer).catch((error: unknown) => {
+          try {
+            await persistAudioAsset(userId, bufferId, buffer)
+          } catch (error) {
             showNotice(error instanceof Error ? `Audio is available this session but could not be saved locally: ${error.message}` : "Audio could not be saved locally.")
-          })
+          }
           const current = docRef.current
           const track = current.tracks.find((candidate) => candidate.id === trackId)
           if (!track) throw new Error("The recorded track is no longer available.")
@@ -394,7 +396,7 @@ export function Studio({
       window.removeEventListener(WAVEFORM_RECORD_FINISHED, onFinished)
       window.removeEventListener(WAVEFORM_RECORD_FAILED, onFailed)
     }
-  }, [dispatch, getAudio, pauseTransport, showNotice])
+  }, [dispatch, getAudio, pauseTransport, showNotice, userId])
 
   const toggleRecord = useCallback(() => {
     if (recordingRef.current) {
@@ -499,9 +501,11 @@ export function Studio({
         const bufferId = nextId("buf")
         try {
           const asset = await audio.decodeFile(bufferId, file)
-          void persistAudioAsset(userId, bufferId, asset.buffer).catch((error: unknown) => {
+          try {
+            await persistAudioAsset(userId, bufferId, asset.buffer)
+          } catch (error) {
             showNotice(error instanceof Error ? `Imported audio is available this session but could not be saved locally: ${error.message}` : "Imported audio could not be saved locally.")
-          })
+          }
           const bpm = docRef.current.bpm
           const lengthBeats = Math.max(1, asset.duration * (bpm / 60))
           let target = virtualTracks.find((track) => track.id === selectedId)
@@ -544,7 +548,7 @@ export function Studio({
         }
       }
     },
-    [getAudio],
+    [getAudio, showNotice, userId],
   )
 
   const addTrack = useCallback((options?: { name?: string; kind?: Track["kind"] }) => {
