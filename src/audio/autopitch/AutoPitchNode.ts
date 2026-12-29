@@ -63,6 +63,8 @@ export interface CreateAutoPitchNodeOptions {
   channels: 1 | 2
   mode: "mic" | "insert"
   settings: AutoPitchProcessorSettings
+  /** Defer the ready handshake until OfflineAudioContext starts rendering. */
+  deferReady?: boolean
 }
 
 export class AutoPitchNode {
@@ -118,23 +120,31 @@ export class AutoPitchNode {
       return node
     }
 
-    const ready = new Promise<void>((resolve) => node.readyResolvers.push(resolve))
     node.post({ type: "init", wasmBinary })
-    let timer = 0
-    await Promise.race([
-      ready,
-      new Promise<void>((resolve) => {
-        timer = window.setTimeout(() => {
-          if (!node.readyState && !node.errorState) node.errorState = "Rubber Band processor did not initialize in time"
-          resolve()
-        }, READY_TIMEOUT_MS)
-      }),
-    ])
-    window.clearTimeout(timer)
+    if (!options.deferReady) {
+      // OfflineAudioContext does not deliver worklet messages until rendering
+      // starts, so offline callers explicitly defer this handshake.
+      await node.waitUntilReady().catch(() => {})
+    }
     return node
   }
 
   private readyResolvers: Array<() => void> = []
+
+  waitUntilReady(): Promise<void> {
+    if (this.readyState) return Promise.resolve()
+    if (this.errorState) return Promise.reject(new Error(this.errorState))
+    return new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => {
+        reject(new Error("Rubber Band processor did not initialize in time"))
+      }, READY_TIMEOUT_MS)
+      this.readyResolvers.push(() => {
+        window.clearTimeout(timer)
+        if (this.errorState) reject(new Error(this.errorState))
+        else resolve()
+      })
+    })
+  }
   get ready(): boolean { return this.readyState }
   get error(): string | null { return this.errorState }
   get latencyFrames(): number { return this.latencyFramesValue }
