@@ -88,6 +88,7 @@ const EMPTY_TRACK: Omit<Track, "id" | "name"> = {
   collapsed: false,
   regions: [],
   autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
+  airwindows: [],
 }
 
 export function Studio({
