@@ -152,9 +152,12 @@ leaves the original region untouched. Like the existing in-memory imported
 audio assets, the rendered buffer is not uploaded or persisted by this action;
 reloading the project does not guarantee that this new audio remains available.
 
-It replays the current Pitchy detector over the take; note-boundary analysis,
-neural F0 inference, progress/cancellation, and iOS Safari runtime validation
-remain separate tasks.
+Before rendering, Studio analyses the take and creates a time-aligned target-MIDI
+curve from stable note segments. The worklet uses that curve to choose the
+intended scale note while Pitchy tracks instantaneous F0; gaps and unvoiced
+segments remain uncorrected. If no stable notes are found, the renderer falls
+back to its original live-style Pitchy target selection. Neural F0 inference,
+progress/cancellation, and iOS Safari runtime validation remain separate tasks.
 
 
 ## Local audio asset persistence
@@ -216,4 +219,11 @@ Implementation: src/audio/autopitch/PitchContourAnalyzer.ts.
 - Maps each segment's median pitch to the nearest permitted scale note and reports its pitch-centre deviation.
 - Includes regression tests for vibrato tolerance, scale mapping, low-confidence rejection, short transients, and note boundaries.
 
-This is an offline analysis baseline, not neural inference and not yet the pitch-control source used by the renderer. The current Render tuned copy action still uses the existing live-style Pitchy detector inside the AudioWorklet. The analysis result is currently diagnostic; it does not silently rewrite audio or claim that every detected note should be corrected. Neural SwiftF0 integration and a time-aligned analysis-driven render remain outstanding.
+This is an offline Pitchy analysis baseline, not neural inference. The Render tuned copy action now converts the stable note segments into a sample-time-aligned target-MIDI track and sends it to the AudioWorklet. During the offline render, Pitchy continues to track instantaneous F0 while the analysed note boundaries select the intended scale target. The correction curve still uses the existing confidence-aware controller and Rubber Band shifter. This is an initial analysis-guided correction path, not a neural model or a claim of commercial-grade sound quality.
+
+
+## Analysis-guided offline correction track
+
+The offline renderer accepts an optional PitchCorrectionTrack. The panel builds this from the pre-analysis contour and passes it into the AudioWorklet before OfflineAudioContext starts. The worklet maps the current detection-window end frame to the analysis track using its sample-domain hop and initial window offset. Each analysed note segment supplies a stable target MIDI note; Pitchy still supplies the instantaneous pitch and clarity used by the adaptive correction curve. Unvoiced gaps receive no target and glide back to unity. This avoids asking the live note-change hysteresis to rediscover every note boundary during the render, while keeping the low-latency live path unchanged.
+
+The analysis track is transient for the render and is not stored as project audio. Regression tests cover note target mapping, unvoiced gaps, and sample-domain timing. The browser AudioWorklet and audible output still require hands-on verification.
