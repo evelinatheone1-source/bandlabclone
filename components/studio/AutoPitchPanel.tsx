@@ -295,7 +295,7 @@ export function AutoPitchPanel({
             {renderingCopy ? "Rendering…" : "Render tuned copy"}
           </button>
           <span className="mt-1 block text-[10px] leading-4 text-fg-3">
-            Creates a new track. Original stays unchanged.
+            New track in this session. Original stays unchanged.
           </span>
         </div>
       </div>
