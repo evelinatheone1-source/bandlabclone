@@ -51,6 +51,9 @@ export class SignalsmithPitchShiftAdapter {
   private readonly options: Required<SignalsmithAdapterOptions>
   private disposed = false
   private lastScheduledSemitones = Number.NaN
+  private pendingSemitones: number | null = null
+  private scheduling = false
+  private scheduleWaiters: Array<{ resolve: () => void; reject: (error: unknown) => void }> = []
 
   private constructor(
     context: AudioContext,
@@ -124,28 +127,62 @@ export class SignalsmithPitchShiftAdapter {
    * Sets a continuous pitch offset in semitones. Call with targetMidi -
    * detectedMidi. The controller should smooth note decisions before calling.
    */
-  async setPitchSemitones(semitones: number): Promise<void> {
-    if (this.disposed) throw new Error("Signalsmith adapter has been disposed")
-    if (!Number.isFinite(semitones)) throw new TypeError("Pitch offset must be finite")
+  setPitchSemitones(semitones: number): Promise<void> {
+    if (this.disposed) return Promise.reject(new Error("Signalsmith adapter has been disposed"))
+    if (!Number.isFinite(semitones)) return Promise.reject(new TypeError("Pitch offset must be finite"))
 
-    const bounded = Math.min(24, Math.max(-24, semitones))
-    if (
-      Number.isFinite(this.lastScheduledSemitones) &&
-      Math.abs(bounded - this.lastScheduledSemitones) < 0.025
-    ) {
-      return
-    }
-
-    this.lastScheduledSemitones = bounded
-    const output = this.context.currentTime + this.latencySeconds
-    await this.node.schedule({
-      active: true,
-      output,
-      semitones: bounded,
-      tonalityHz: this.options.tonalityHz,
-      formantCompensation: this.options.formantCompensation,
-      formantBaseHz: this.options.formantBaseHz,
+    // Coalesce detector updates while a worklet message is in flight. This
+    // prevents a backlog if the UI/detector publishes faster than the node
+    // acknowledges scheduled automation.
+    this.pendingSemitones = Math.min(24, Math.max(-24, semitones))
+    const promise = new Promise<void>((resolve, reject) => {
+      this.scheduleWaiters.push({ resolve, reject })
     })
+    void this.flushPitchQueue()
+    return promise
+  }
+
+  private async flushPitchQueue(): Promise<void> {
+    if (this.scheduling || this.disposed) return
+    this.scheduling = true
+
+    try {
+      while (this.pendingSemitones !== null && !this.disposed) {
+        const semitones = this.pendingSemitones
+        this.pendingSemitones = null
+        if (
+          Number.isFinite(this.lastScheduledSemitones) &&
+          Math.abs(semitones - this.lastScheduledSemitones) < 0.025
+        ) {
+          continue
+        }
+
+        const output = this.context.currentTime + this.latencySeconds
+        await this.node.schedule({
+          active: true,
+          output,
+          semitones,
+          tonalityHz: this.options.tonalityHz,
+          formantCompensation: this.options.formantCompensation,
+          formantBaseHz: this.options.formantBaseHz,
+        })
+        this.lastScheduledSemitones = semitones
+      }
+
+      const waiters = this.scheduleWaiters.splice(0)
+      waiters.forEach(({ resolve }) => resolve())
+    } catch (error) {
+      this.pendingSemitones = null
+      const waiters = this.scheduleWaiters.splice(0)
+      waiters.forEach(({ reject }) => reject(error))
+    } finally {
+      this.scheduling = false
+      // A new request may have arrived between the final loop check and the
+      // finally block. Drain it without creating a parallel scheduler.
+      if (this.pendingSemitones !== null && !this.disposed) {
+        void this.flushPitchQueue()
+      }
+    }
   }
 
   async resetPitch(): Promise<void> {
@@ -155,6 +192,9 @@ export class SignalsmithPitchShiftAdapter {
   async dispose(): Promise<void> {
     if (this.disposed) return
     this.disposed = true
+    this.pendingSemitones = null
+    const waiters = this.scheduleWaiters.splice(0)
+    waiters.forEach(({ reject }) => reject(new Error("Signalsmith adapter was disposed")))
     try {
       await this.node.stop()
     } finally {
