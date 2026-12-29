@@ -164,6 +164,7 @@ export interface AutoPitchWorkletStatus {
 export type AutoPitchWorkletInMessage =
   | { type: "init"; wasmBinary: ArrayBuffer }
   | { type: "settings"; settings: AutoPitchProcessorSettings }
+  | { type: "analysis-track"; targetMidi: Float32Array; frameHopFrames: number; frameOffsetFrames: number }
   | { type: "reset" }
   | { type: "record-start" }
   | { type: "record-stop" }
