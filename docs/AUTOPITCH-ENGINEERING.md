@@ -155,3 +155,22 @@ reloading the project does not guarantee that this new audio remains available.
 It replays the current Pitchy detector over the take; note-boundary analysis,
 neural F0 inference, progress/cancellation, and iOS Safari runtime validation
 remain separate tasks.
+
+
+## Local audio asset persistence
+
+Studio audio buffers are now persisted in the browser's IndexedDB database
+`souflee-studio-audio`, namespaced by the authenticated user ID and buffer ID.
+
+- Imported audio and completed microphone recordings are written as channel
+  Float32 PCM with their original sample rate.
+- Rendered AutoPitch copies are persisted before their new region is added.
+- When a project opens, Studio finds buffer IDs referenced by its regions,
+  restores missing PCM assets, rebuilds waveform peaks, and updates the
+  timeline asset version.
+- Audio remains on the current browser/device. This does not upload raw takes
+  to Supabase or synchronize them across devices/browsers.
+- Browser storage can still be cleared or evicted by the operating system;
+  users should keep original source files as backups. Quota and IndexedDB
+  failures are surfaced as notices while keeping the current in-session audio
+  usable.
