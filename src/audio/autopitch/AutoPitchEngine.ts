@@ -9,6 +9,8 @@
  */
 
 import { AutoPitchNode } from "./AutoPitchNode"
+import { createAirwindowsLiveInsert, type AirwindowsLiveInsert } from "@/src/audio/airwindows/AirwindowsLiveNode"
+import type { AirwindowsInsert } from "@/src/audio/airwindows/AirwindowsRenderClient"
 import { detectKeyFromHistogram, isAutoPitchScale, pitchClassesFor, VOCAL_RANGES } from "./scaleUtils"
 import type {
   AutoPitchKeyResult,
@@ -140,6 +142,8 @@ export class AutoPitchEngine {
   private micNode: AutoPitchNode | null = null
   private micSource: MediaStreamAudioSourceNode | null = null
   private monitorGain: GainNode | null = null
+  private micAirwindows: AirwindowsLiveInsert | null = null
+  private liveAirwindowsChain: AirwindowsInsert[] = []
   private stream: MediaStream | null = null
   private micStarting: Promise<void> | null = null
   private micGeneration = 0
@@ -279,6 +283,44 @@ export class AutoPitchEngine {
     window.addEventListener("keydown", handler, true)
   }
 
+  /** Apply the selected track's Airwindows chain to live microphone monitoring. */
+  setLiveAirwindowsChain(chain: readonly AirwindowsInsert[]) {
+    this.liveAirwindowsChain = chain.map((effect) => ({
+      ...effect,
+      parameters: { ...effect.parameters },
+    }))
+    if (this.micNode && this.monitorGain) void this.rebuildMicAirwindows()
+  }
+
+  private async rebuildMicAirwindows() {
+    const micNode = this.micNode
+    const monitor = this.monitorGain
+    if (!micNode || !monitor) return
+    const generation = this.micGeneration
+    let next: AirwindowsLiveInsert | null = null
+    try {
+      next = await createAirwindowsLiveInsert(this.getContext(), this.liveAirwindowsChain)
+    } catch (error) {
+      this.onError(error instanceof Error ? `Airwindows mic monitor: ${error.message}` : "Airwindows mic monitor could not start.")
+      return
+    }
+    if (this.micNode !== micNode || this.monitorGain !== monitor || generation !== this.micGeneration) {
+      next?.dispose()
+      return
+    }
+    const previous = this.micAirwindows
+    micNode.output.disconnect()
+    previous?.output.disconnect()
+    if (next) {
+      micNode.output.connect(next.input)
+      next.output.connect(monitor)
+    } else {
+      micNode.output.connect(monitor)
+    }
+    this.micAirwindows = next
+    previous?.dispose()
+  }
+
   setMonitoring(enabled: boolean) {
     this.monitorWanted = enabled
     if (this.monitorGain) {
@@ -368,12 +410,33 @@ export class AutoPitchEngine {
         return
       }
 
+      let micAirwindows: AirwindowsLiveInsert | null = null
+      if (this.liveAirwindowsChain.some((effect) => effect.enabled)) {
+        try {
+          micAirwindows = await createAirwindowsLiveInsert(ctx, this.liveAirwindowsChain)
+        } catch (error) {
+          this.onError(error instanceof Error ? `Airwindows mic monitor: ${error.message}` : "Airwindows mic monitor could not start.")
+        }
+      }
+      if (this.stream !== stream || generation !== this.micGeneration) {
+        micAirwindows?.dispose()
+        node.dispose()
+        try { source.disconnect() } catch { /* ignore */ }
+        return
+      }
+
       this.micNode = node
+      this.micAirwindows = micAirwindows
       const monitor = ctx.createGain()
       monitor.gain.value = this.monitorWanted ? 1 : 0
       this.monitorGain = monitor
       source.connect(node.input)
-      node.output.connect(monitor)
+      if (micAirwindows) {
+        node.output.connect(micAirwindows.input)
+        micAirwindows.output.connect(monitor)
+      } else {
+        node.output.connect(monitor)
+      }
       monitor.connect(ctx.destination)
       node.setStatusListener((status) => this.handleMicStatus(status))
 
@@ -420,6 +483,8 @@ export class AutoPitchEngine {
   private teardownMic() {
     this.micGeneration += 1
     this.lastMicStatus = null
+    this.micAirwindows?.dispose()
+    this.micAirwindows = null
     if (this.micNode) {
       this.micNode.setStatusListener(null)
       this.micNode.dispose()
