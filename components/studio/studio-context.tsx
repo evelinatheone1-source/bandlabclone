@@ -71,6 +71,10 @@ export interface StudioContextValue {
   showNotice: (message: string | null) => void
   playheadElRef: RefObject<HTMLDivElement | null>
   mobilePlayheadElRef: RefObject<HTMLDivElement | null>
+  /** Live playhead position in beats, readable without waiting for a render. */
+  playheadBeatsRef: RefObject<number>
+  /** The phone timeline registers its playhead follower here; studio paint() calls it on every tick. */
+  mobilePlayheadSyncRef: RefObject<((beats: number, pxPerBeat: number) => void) | null>
   timeDisplayElRef: RefObject<HTMLSpanElement | null>
   mobileTimeDisplayElRef: RefObject<HTMLSpanElement | null>
   /** The dimmed ".0" tenths of the phone timecode, painted separately from the seconds. */

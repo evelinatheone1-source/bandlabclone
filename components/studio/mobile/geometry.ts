@@ -4,7 +4,7 @@ export const ROW_HEIGHT = 72
 export const CLIP_INSET = 2
 export const CLIP_HEIGHT = 68
 export const RULER_BAND = 24
-/** Where the playhead rests on screen when the studio opens. */
+/** Screen x where the playhead stays pinned; beat 0 of the timeline content starts on this same x. */
 export const PLAYHEAD_ANCHOR_X = 200.8
 export const SPARE_ROWS = 4
 /** Horizontal centres of the seven transport buttons on the 402pt-wide transport bar. */

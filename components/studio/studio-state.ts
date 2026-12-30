@@ -39,6 +39,8 @@ export interface Track {
   regions: Region[]
   /** Per-track AutoPitch insert settings (saved with the project). */
   autopitch: AutoPitchSettings
+  /** FX preset this track processes its clips with; clips moved here take this sound. */
+  fxPresetId?: string | null
 }
 
 export interface StudioDoc {
@@ -231,13 +233,13 @@ export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
       : "Major"
   const storedMetronomeSound: unknown = (doc as { metronomeSound?: unknown }).metronomeSound
   const storedFx = (doc as { fx?: unknown }).fx
-  const fx = normalizeFxLibrary(storedFx)
+  // Tracks resolve their FX preset from the library, so every project carries one.
+  const fx = normalizeFxLibrary(storedFx) ?? DEFAULT_FX_LIBRARY
   return {
     ...doc,
     scale,
     metronomeSound: isMetronomeSound(storedMetronomeSound) ? storedMetronomeSound : "sineburst",
-    // Projects saved before the FX panel have no library yet; keep it absent so an untouched project stays clean.
-    ...(fx ? { fx } : storedFx === undefined ? {} : { fx: undefined }),
+    fx,
     tracks: doc.tracks.map((track, index) => ({
       ...track,
       color: track.color ?? (index === 0 ? TRACK_COLORS[1] : TRACK_COLORS[(index - 1) % TRACK_COLORS.length]),
@@ -277,6 +279,15 @@ export type StudioAction =
   | { type: "TOGGLE_COLLAPSE"; id: string }
   | { type: "ADD_REGION"; trackId: string; region: Region }
   | { type: "MOVE_REGION"; trackId: string; regionId: string; start: number; mergeKey?: string }
+  | {
+      type: "MOVE_REGION_TO_TRACK"
+      fromTrackId: string
+      toTrackId: string
+      regionId: string
+      start: number
+    }
+  | { type: "SET_TRACK_FX_PRESET"; id: string; presetId: string | null }
+  | { type: "CLEAR_TRACK_FX_PRESETS"; presetIds: string[] }
   | {
       type: "RESIZE_REGION"
       trackId: string
@@ -337,6 +348,7 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
     case "SELECT_TRACK":
       return doc.selectedTrackId === action.id ? doc : { ...doc, selectedTrackId: action.id }
     case "SET_PLAYHEAD":
+      if (Math.max(0, action.beats) === doc.playhead) return doc
       return { ...doc, playhead: Math.max(0, action.beats) }
     case "ADD_TRACK": {
       const track: Track = {
@@ -418,6 +430,46 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return updateRegion(doc, action.trackId, action.regionId, (region) =>
         region.start === action.start ? region : { ...region, start: Math.max(0, action.start) },
       )
+    case "MOVE_REGION_TO_TRACK": {
+      const start = Math.max(0, action.start)
+      const toTrack = doc.tracks.find((track) => track.id === action.toTrackId)
+      if (!toTrack) return doc
+      if (action.fromTrackId === action.toTrackId) {
+        return updateRegion(doc, action.fromTrackId, action.regionId, (region) =>
+          region.start === start ? region : { ...region, start },
+        )
+      }
+      const source = doc.tracks.find((track) => track.id === action.fromTrackId)
+      const region = source?.regions.find((candidate) => candidate.id === action.regionId)
+      if (!region) return doc
+      const moved: Region = { ...region, start }
+      return {
+        ...doc,
+        selectedTrackId: action.toTrackId,
+        tracks: doc.tracks.map((track) => {
+          if (track.id === action.fromTrackId) {
+            return { ...track, regions: track.regions.filter((candidate) => candidate.id !== region.id) }
+          }
+          if (track.id === action.toTrackId) return { ...track, regions: [...track.regions, moved] }
+          return track
+        }),
+      }
+    }
+    case "SET_TRACK_FX_PRESET":
+      return updateTrack(doc, action.id, (track) =>
+        (track.fxPresetId ?? null) === action.presetId ? track : { ...track, fxPresetId: action.presetId },
+      )
+    case "CLEAR_TRACK_FX_PRESETS": {
+      let changed = false
+      const tracks = doc.tracks.map((track) => {
+        if (track.fxPresetId && action.presetIds.includes(track.fxPresetId)) {
+          changed = true
+          return { ...track, fxPresetId: null }
+        }
+        return track
+      })
+      return changed ? { ...doc, tracks } : doc
+    }
     case "RESIZE_REGION":
       return updateRegion(doc, action.trackId, action.regionId, (region) => ({
         ...region,
@@ -494,7 +546,11 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
   }
 
   const mergeKey = "mergeKey" in action ? (action.mergeKey ?? null) : null
-  const noHistory = action.type === "SELECT_TRACK" || action.type === "SET_PLAYHEAD"
+  const noHistory =
+    action.type === "SELECT_TRACK" ||
+    action.type === "SET_PLAYHEAD" ||
+    action.type === "SET_TRACK_FX_PRESET" ||
+    action.type === "CLEAR_TRACK_FX_PRESETS"
 
   if (noHistory) {
     return { ...state, doc: nextDoc }

@@ -35,6 +35,7 @@ export interface FxShareResult {
 
 export interface FxLibraryApi {
   library: FxLibrary
+  /** The preset that is active for the selected track. */
   active: FxPreset
   selectPreset: (id: string) => void
   setBlend: (id: string, blend: number, mergeKey?: string) => void
@@ -62,6 +63,20 @@ export function useFxLibrary(): FxLibraryApi {
   // that always holds the newest library instead of the rendered snapshot.
   const latestRef = useRef(library)
   latestRef.current = library
+  const docRef = useRef(doc)
+  docRef.current = doc
+
+  const selectedTrack = () => {
+    const current = docRef.current
+    return current.tracks.find((track) => track.id === current.selectedTrackId) ?? current.tracks[0] ?? null
+  }
+
+  // Each track remembers the preset it plays through; clips moved onto it take that sound.
+  const trackPreset = (() => {
+    const track = doc.tracks.find((item) => item.id === doc.selectedTrackId) ?? doc.tracks[0]
+    if (!track?.fxPresetId) return undefined
+    return library.presets.find((preset) => preset.id === track.fxPresetId)
+  })()
 
   const apply = useCallback(
     (update: (current: FxLibrary) => FxLibrary, mergeKey?: string): FxLibrary => {
@@ -75,10 +90,26 @@ export function useFxLibrary(): FxLibraryApi {
     [dispatch],
   )
 
+  const assignToSelectedTrack = useCallback(
+    (presetId: string) => {
+      const track = selectedTrack()
+      if (!track) return
+      docRef.current = {
+        ...docRef.current,
+        tracks: docRef.current.tracks.map((item) =>
+          item.id === track.id ? { ...item, fxPresetId: presetId } : item,
+        ),
+      }
+      dispatch({ type: "SET_TRACK_FX_PRESET", id: track.id, presetId })
+    },
+    [dispatch],
+  )
+
   const actions = useMemo(
     () => ({
       selectPreset(id: string) {
         apply((current) => selectPresetIn(current, id))
+        assignToSelectedTrack(id)
       },
       setBlend(id: string, blend: number, mergeKey?: string) {
         apply((current) => setPresetBlend(current, id, blend), mergeKey)
@@ -102,12 +133,14 @@ export function useFxLibrary(): FxLibraryApi {
       create(): FxPreset {
         const preset = createBlankPreset()
         apply((current) => addPresetToLibrary(current, preset))
+        assignToSelectedTrack(preset.id)
         showNotice("New preset created. Add effects to build your chain.")
         return preset
       },
       generate(prompt: string): FxPreset {
         const preset = generatePresetFromPrompt(prompt)
         apply((current) => addPresetToLibrary(current, preset))
+        assignToSelectedTrack(preset.id)
         showNotice(`Generated “${preset.name}” and saved it to My Presets`)
         return preset
       },
@@ -131,6 +164,7 @@ export function useFxLibrary(): FxLibraryApi {
       remove(ids: string[]) {
         if (ids.length === 0) return
         apply((current) => deletePresetsIn(current, ids))
+        dispatch({ type: "CLEAR_TRACK_FX_PRESETS", presetIds: ids })
         showNotice(ids.length === 1 ? "Preset deleted" : `${ids.length} presets deleted`)
       },
       startEditing(id: string): string {
@@ -142,6 +176,8 @@ export function useFxLibrary(): FxLibraryApi {
           copied = result.copied
           return result.library
         })
+        // A shared preset was copied so edits stay local: point the selected track at the copy.
+        assignToSelectedTrack(presetId)
         if (copied) showNotice("Saved a copy to My Presets before editing")
         return presetId
       },
@@ -178,7 +214,7 @@ export function useFxLibrary(): FxLibraryApi {
         return { ok, url, name: preset.name }
       },
     }),
-    [apply, showNotice],
+    [apply, assignToSelectedTrack, dispatch, showNotice],
   )
 
   // Opening a share link imports the preset once, then cleans the address bar.
@@ -205,9 +241,9 @@ export function useFxLibrary(): FxLibraryApi {
   return useMemo(
     () => ({
       library,
-      active: activePresetOf(library),
+      active: trackPreset ?? activePresetOf(library),
       ...actions,
     }),
-    [library, actions],
+    [library, trackPreset, actions],
   )
 }

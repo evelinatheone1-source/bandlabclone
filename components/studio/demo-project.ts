@@ -1,5 +1,6 @@
 import { DEFAULT_AUTOPITCH_SETTINGS } from "@/src/audio/autopitch/types"
 import { BASE_PX_PER_BEAT, TRACK_COLORS, type Region, type StudioDoc, type Track } from "./studio-state"
+import { DEFAULT_FX_LIBRARY } from "./mobile/fx-presets"
 import type { StudioAudio } from "./studio-audio"
 
 /** Demo song that opens on first visit; its ruler, clips and waveforms are traced from the iOS capture. */
@@ -77,7 +78,14 @@ function decodePeaks(encoded: string): Float32Array {
   return peaks
 }
 
-function emptyTrack(id: string, name: string, color: string, kind: Track["kind"], reverb: number): Track {
+function emptyTrack(
+  id: string,
+  name: string,
+  color: string,
+  kind: Track["kind"],
+  reverb: number,
+  fxPresetId: string,
+): Track {
   return {
     id,
     name,
@@ -91,6 +99,7 @@ function emptyTrack(id: string, name: string, color: string, kind: Track["kind"]
     collapsed: false,
     regions: [],
     autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
+    fxPresetId,
   }
 }
 
@@ -109,19 +118,19 @@ export function createDemoDoc(): StudioDoc {
   const [vocal, leadA, leadB, leadC, harmonyD, harmonyE] = DEMO_CLIPS
   const tracks: Track[] = [
     {
-      ...emptyTrack("track-1", "Vocal", TRACK_COLORS[5], "voice", 0),
+      ...emptyTrack("track-1", "Vocal", TRACK_COLORS[5], "voice", 0, "phone-mic"),
       regions: [demoRegion(vocal, 343.0, 21.0)],
     },
     {
-      ...emptyTrack("track-2", "Lead", TRACK_COLORS[0], "voice", 30),
+      ...emptyTrack("track-2", "Lead", TRACK_COLORS[0], "voice", 30, "looks-can-kill"),
       regions: [demoRegion(leadA, 349.02, 2.3), demoRegion(leadB, 351.51, 6.3), demoRegion(leadC, 357.99, 3.2)],
     },
     {
-      ...emptyTrack("track-3", "Harmony", TRACK_COLORS[0], "voice", 22),
+      ...emptyTrack("track-3", "Harmony", TRACK_COLORS[0], "voice", 22, "rnb"),
       regions: [demoRegion(harmonyD, 342.0, 6.69), demoRegion(harmonyE, 350.33, 2.3, REGION_LEAD_A)],
     },
-    emptyTrack("track-4", "Guitar", TRACK_COLORS[2], "audio", 18),
-    emptyTrack("track-5", "Bass", TRACK_COLORS[6], "audio", 12),
+    emptyTrack("track-4", "Guitar", TRACK_COLORS[2], "audio", 18, "hypevox"),
+    emptyTrack("track-5", "Bass", TRACK_COLORS[6], "audio", 12, "west-dubai"),
   ]
 
   return {
@@ -141,6 +150,7 @@ export function createDemoDoc(): StudioDoc {
     selectedTrackId: "track-2",
     projectBars: 128,
     tracks,
+    fx: DEFAULT_FX_LIBRARY,
   }
 }
 

@@ -31,6 +31,7 @@ import {
   type Track,
 } from "./studio-state"
 import { StudioAudio, computePeaks, renderMixdown } from "./studio-audio"
+import { createTrackFxHandle } from "./track-fx"
 import { createDemoDoc, DEMO_SELECTED_REGION_ID, ensureDemoAssets } from "./demo-project"
 import {
   AutoPitchEngine,
@@ -130,34 +131,49 @@ export function Studio({
   }, [])
 
   const audioRef = useRef<StudioAudio | null>(null)
-  const getAudio = useCallback((): StudioAudio => {
-    if (!audioRef.current) {
-      audioRef.current = new StudioAudio()
-      ensureDemoAssets(audioRef.current, docRef.current)
-    }
-    return audioRef.current
-  }, [])
-
+  const getAudioRef = useRef<(() => StudioAudio) | null>(null)
   const engineRef = useRef<AutoPitchEngine | null>(null)
   const engineDisposeTimerRef = useRef<number | null>(null)
-  const getEngine = useCallback((): AutoPitchEngine => {
-    if (!engineRef.current) {
-      const engine = new AutoPitchEngine({
-        getContext: () => getAudio().ensureContext(),
+
+  const createEngine = useCallback(
+    (): AutoPitchEngine =>
+      new AutoPitchEngine({
+        getContext: () => {
+          const audio = getAudioRef.current?.()
+          if (!audio) throw new Error("Audio engine is not ready.")
+          return audio.ensureContext()
+        },
         onError: (message) => showNotice(message),
-      })
-      engineRef.current = engine
-      getAudio().setInsertFactory((context, track) => {
+      }),
+    [showNotice],
+  )
+
+  const getAudio = useCallback((): StudioAudio => {
+    if (!audioRef.current) {
+      const audio = new StudioAudio()
+      // Factories are attached to the instance itself so a remount can never lose them.
+      audio.setInsertFactory((context, track) => {
+        const engine = engineRef.current ?? (engineRef.current = createEngine())
         const current = docRef.current
         const settings = buildProcessorSettings(track.autopitch, current.keyRoot, current.scale)
         return engine.createInsert(track.id, settings) as Promise<AutoPitchInsert | null>
       })
+      audio.setFxFactory((context, preset) => createTrackFxHandle(context, preset))
+      audioRef.current = audio
+      ensureDemoAssets(audio, docRef.current)
     }
+    return audioRef.current
+  }, [createEngine])
+  getAudioRef.current = getAudio
+
+  const getEngine = useCallback((): AutoPitchEngine => {
+    if (!engineRef.current) engineRef.current = createEngine()
     return engineRef.current
-  }, [getAudio, showNotice])
+  }, [createEngine])
 
   const playheadElRef = useRef<HTMLDivElement | null>(null)
   const mobilePlayheadElRef = useRef<HTMLDivElement | null>(null)
+  const mobilePlayheadSyncRef = useRef<((beats: number, pxPerBeat: number) => void) | null>(null)
   const timeDisplayElRef = useRef<HTMLSpanElement | null>(null)
   const mobileTimeDisplayElRef = useRef<HTMLSpanElement | null>(null)
   const mobileTimeTenthsElRef = useRef<HTMLSpanElement | null>(null)
@@ -180,7 +196,10 @@ export function Studio({
     const current = docRef.current
     const beats = playheadRef.current
     if (playheadElRef.current) playheadElRef.current.style.transform = `translate3d(${beats * current.pxPerBeat}px, 0, 0)`
-    if (mobilePlayheadElRef.current) {
+    if (mobilePlayheadSyncRef.current) {
+      // The phone playhead stays put; its timeline slides underneath it.
+      mobilePlayheadSyncRef.current(beats, mobilePxPerBeat(current.pxPerBeat))
+    } else if (mobilePlayheadElRef.current) {
       mobilePlayheadElRef.current.style.transform = `translate3d(${beats * mobilePxPerBeat(current.pxPerBeat)}px, 0, 0)`
     }
     const seconds = (beats * 60) / current.bpm
@@ -934,6 +953,8 @@ export function Studio({
       showNotice,
       playheadElRef,
       mobilePlayheadElRef,
+      playheadBeatsRef: playheadRef,
+      mobilePlayheadSyncRef,
       timeDisplayElRef,
       mobileTimeDisplayElRef,
       mobileTimeTenthsElRef,
@@ -953,6 +974,8 @@ export function Studio({
       showNotice,
       playheadElRef,
       mobilePlayheadElRef,
+      playheadRef,
+      mobilePlayheadSyncRef,
       timeDisplayElRef,
       mobileTimeDisplayElRef,
       mobileTimeTenthsElRef,
