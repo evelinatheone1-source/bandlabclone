@@ -164,12 +164,17 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
       const inRIndex = slot.inR >> 2;
       const outLIndex = slot.outL >> 2;
       const outRIndex = slot.outR >> 2;
-      module.HEAPF32.set(currentLeft, inLIndex);
-      module.HEAPF32.set(currentRight, inRIndex);
-      module._wasm_fx_process_32(slot.handle, slot.inL, slot.inR, slot.outL, slot.outR, frames);
-      for (let frame = 0; frame < frames; frame++) {
-        targetLeft[frame] = module.HEAPF32[outLIndex + frame];
-        targetRight[frame] = module.HEAPF32[outRIndex + frame];
+      // The upstream ABI is explicitly process_32: process 128-frame Web Audio
+      // quanta as four 32-frame blocks rather than passing an unsupported 128.
+      for (let offset = 0; offset < frames; offset += 32) {
+        const count = Math.min(32, frames - offset);
+        module.HEAPF32.set(currentLeft.subarray(offset, offset + count), inLIndex);
+        module.HEAPF32.set(currentRight.subarray(offset, offset + count), inRIndex);
+        module._wasm_fx_process_32(slot.handle, slot.inL, slot.inR, slot.outL, slot.outR, count);
+        for (let frame = 0; frame < count; frame++) {
+          targetLeft[offset + frame] = module.HEAPF32[outLIndex + frame];
+          targetRight[offset + frame] = module.HEAPF32[outRIndex + frame];
+        }
       }
       const swapLeft = currentLeft;
       const swapRight = currentRight;
