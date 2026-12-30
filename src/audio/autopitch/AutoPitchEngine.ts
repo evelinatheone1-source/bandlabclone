@@ -422,6 +422,7 @@ export class AutoPitchEngine {
         return
       }
 
+      const micChainGeneration = this.micAirwindowsGeneration
       let micAirwindows: AirwindowsLiveInsert | null = null
       if (this.liveAirwindowsChain.some((effect) => effect.enabled)) {
         try {
@@ -439,7 +440,7 @@ export class AutoPitchEngine {
 
       this.micNode = node
       this.micAirwindows = micAirwindows
-      const initialChainGeneration = this.micAirwindowsGeneration
+      const initialChainGeneration = micChainGeneration
       const monitor = ctx.createGain()
       monitor.gain.value = this.monitorWanted ? 1 : 0
       this.monitorGain = monitor
