@@ -190,6 +190,9 @@ export function Studio({
         if (track.airwindows?.some((effect) => effect.enabled)) {
           try {
             airwindows = await createAirwindowsLiveInsert(context, track.airwindows)
+            if (airwindows?.unavailableEffects.length) {
+              showNotice("Airwindows skipped effects missing from this WASM build: " + airwindows.unavailableEffects.join(", "))
+            }
             if (airwindows) nodes.push(airwindows)
           } catch (error) {
             showNotice(error instanceof Error ? `Airwindows realtime engine: ${error.message}` : "Airwindows realtime engine could not start.")

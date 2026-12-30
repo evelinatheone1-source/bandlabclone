@@ -440,6 +440,9 @@ export class AutoPitchEngine {
           this.onError(error instanceof Error ? `Airwindows mic monitor: ${error.message}` : "Airwindows mic monitor could not start.")
         }
       }
+      if (micAirwindows?.unavailableEffects.length) {
+        this.onError("Airwindows skipped effects missing from this WASM build: " + micAirwindows.unavailableEffects.join(", "))
+      }
       if (this.stream !== stream || generation !== this.micGeneration) {
         micAirwindows?.dispose()
         node.dispose()

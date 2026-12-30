@@ -119,6 +119,13 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
     this.recordBuffer = new Float32Array(RECORD_CHUNK);
     this.port.postMessage({ type: "record-chunk", pcm: chunk }, [chunk.buffer]);
   }
+  recordMono(source, frames) {
+    if (!this.recording) return;
+    for (let i = 0; i < frames; i++) {
+      this.recordBuffer[this.recordFill++] = source[i];
+      if (this.recordFill >= RECORD_CHUNK) this.postRecordChunk();
+    }
+  }
   stopRecording() {
     this.recording = false;
     this.postRecordChunk();
@@ -156,6 +163,9 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
         const source = c === 1 ? inputRight : inputLeft;
         if (source) output[c].set(source); else output[c].fill(0);
       }
+      // A saved project can contain effects absent from this pinned runtime.
+      // The bypassed chain must still capture its pass-through signal, not an empty take.
+      if (this.ready && !this.failed && this.slots.length === 0) this.recordMono(inputLeft, frames);
       return true;
     }
     if (frames > this.left.length) {
@@ -183,10 +193,7 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
     }
     output[0].set(left);
     if (output.length > 1) output[1].set(right);
-    if (this.recording) for (let i = 0; i < frames; i++) {
-      this.recordBuffer[this.recordFill++] = left[i];
-      if (this.recordFill >= RECORD_CHUNK) this.postRecordChunk();
-    }
+    this.recordMono(left, frames);
     return true;
   }
 }
