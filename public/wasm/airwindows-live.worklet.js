@@ -6,7 +6,7 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
   constructor(options) {
     super();
     this.config = Array.isArray(options.processorOptions?.effects)
-      ? options.processorOptions.effects.filter((effect) => effect && effect.enabled !== false)
+      ? options.processorOptions.effects
       : [];
     this.module = null;
     this.slots = [];
