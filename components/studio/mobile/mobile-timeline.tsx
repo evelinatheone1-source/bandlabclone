@@ -32,9 +32,11 @@ interface View {
 export function MobileTimeline({
   onAddTrack,
   onOpenSheet,
+  onOpenFx,
 }: {
   onAddTrack: () => void
   onOpenSheet: (tab: "effects" | "autopitch" | "editor") => void
+  onOpenFx: () => void
 }) {
   const {
     doc,
@@ -442,7 +444,7 @@ export function MobileTimeline({
                     title={`${title} FX`}
                     onClick={() => {
                       actions.selectTrack(track.id)
-                      onOpenSheet("effects")
+                      onOpenFx()
                     }}
                     className="absolute top-[53px] left-[8px] flex h-[15.7px] w-[19.7px] items-center justify-center rounded-full text-[10px] leading-none font-bold text-ink italic"
                     style={{ backgroundColor: `rgba(${hexToRgb(color)}, 0.6)` }}

@@ -88,10 +88,12 @@ export function MobileSheet({
   tab,
   onClose,
   onSwitchTab,
+  onOpenFx,
 }: {
   tab: MobileSheetTab
   onClose: () => void
   onSwitchTab: (tab: MobileSheetTab) => void
+  onOpenFx: () => void
 }) {
   const { doc, dispatch, actions } = useStudio()
   const track = doc.tracks.find((candidate) => candidate.id === doc.selectedTrackId) ?? doc.tracks[0]
@@ -244,10 +246,7 @@ export function MobileSheet({
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    actions.openPanel("effects")
-                    onSwitchTab("effects")
-                  }}
+                  onClick={onOpenFx}
                   className="flex-1 rounded-full bg-panel-2 py-2.5 text-[13px] font-semibold text-fg active:bg-elev-3"
                 >
                   Mix &amp; FX

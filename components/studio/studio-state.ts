@@ -6,6 +6,7 @@ import {
 } from "@/src/audio/autopitch/types"
 import { isAutoPitchScale, pitchClassesFor } from "@/src/audio/autopitch/scaleUtils"
 import { isMetronomeSound, type MetronomeSoundId } from "@/lib/bandlab-official"
+import { DEFAULT_FX_LIBRARY, normalizeFxLibrary, type FxLibrary } from "./mobile/fx-presets"
 
 export type ScaleName = AutoPitchScaleName
 
@@ -57,6 +58,8 @@ export interface StudioDoc {
   selectedTrackId: string
   projectBars: number
   tracks: Track[]
+  /** Voice/FX presets and the active preset for the phone Effects panel. */
+  fx?: FxLibrary
 }
 
 export interface StudioState {
@@ -215,6 +218,7 @@ export function createInitialDoc(): StudioDoc {
         autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
       },
     ],
+    fx: DEFAULT_FX_LIBRARY,
   }
 }
 
@@ -226,10 +230,14 @@ export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
       ? "Minor"
       : "Major"
   const storedMetronomeSound: unknown = (doc as { metronomeSound?: unknown }).metronomeSound
+  const storedFx = (doc as { fx?: unknown }).fx
+  const fx = normalizeFxLibrary(storedFx)
   return {
     ...doc,
     scale,
     metronomeSound: isMetronomeSound(storedMetronomeSound) ? storedMetronomeSound : "sineburst",
+    // Projects saved before the FX panel have no library yet; keep it absent so an untouched project stays clean.
+    ...(fx ? { fx } : storedFx === undefined ? {} : { fx: undefined }),
     tracks: doc.tracks.map((track, index) => ({
       ...track,
       color: track.color ?? (index === 0 ? TRACK_COLORS[1] : TRACK_COLORS[(index - 1) % TRACK_COLORS.length]),
@@ -282,6 +290,7 @@ export type StudioAction =
   | { type: "SET_KEY"; root: number }
   | { type: "SET_SCALE"; scale: ScaleName }
   | { type: "SET_MASTER_VOLUME"; db: number; mergeKey?: string }
+  | { type: "SET_FX_LIBRARY"; library: FxLibrary; mergeKey?: string }
   | { type: "SET_PROJECT_NAME"; name: string }
   | { type: "ZOOM"; dir: 1 | -1 | 0 }
   | { type: "TOGGLE_SNAP" }
@@ -323,6 +332,8 @@ function updateRegion(
 
 function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
   switch (action.type) {
+    case "SET_FX_LIBRARY":
+      return doc.fx === action.library ? doc : { ...doc, fx: action.library }
     case "SELECT_TRACK":
       return doc.selectedTrackId === action.id ? doc : { ...doc, selectedTrackId: action.id }
     case "SET_PLAYHEAD":

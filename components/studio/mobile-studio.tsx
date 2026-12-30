@@ -38,6 +38,12 @@ import {
 } from "./mobile-icons"
 import { MobileSheet, type MobileSheetTab } from "./mobile/mobile-sheet"
 import { MobileTimeline } from "./mobile/mobile-timeline"
+import { MobileFxChain } from "./mobile/mobile-fx-chain"
+import { MobilePresetLibrary } from "./mobile/mobile-preset-library"
+import { useFxLibrary } from "./mobile/fx-library"
+import type { FxTabId } from "./mobile/fx-presets"
+import { PresetCover } from "./mobile/fx-controls"
+import { TRANSPORT_CENTERS } from "./mobile/geometry"
 
 // The phone studio is a 1:1 copy of the BandLab iOS studio screen: every spacing,
 // colour and icon below is measured from that capture (px values are CSS px there).
@@ -211,7 +217,6 @@ type StudioMode = (typeof STUDIO_MODES)[number]["id"]
 
 const HEADER_BUTTON = "flex size-11 shrink-0 items-center justify-center rounded-full text-fg active:bg-white/10"
 const TRANSPORT_BUTTON = "flex size-11 shrink-0 items-center justify-center rounded-full"
-const TRANSPORT_CENTERS = [27.9, 84.3, 140.8, 200.85, 262.3, 317.4, 373.9]
 
 interface TransportItem {
   key: string
@@ -226,11 +231,17 @@ interface TransportItem {
 export function MobileStudio() {
   const { doc, state, ui, dispatch, actions, dirty, savedLabel, notice, engine, updateUi } = useStudio()
   const router = useRouter()
+  const fx = useFxLibrary()
   const [newTrackOpen, setNewTrackOpen] = useState(false)
   const [mode, setMode] = useState<StudioMode>("audio")
   const [sheet, setSheet] = useState<MobileSheetTab | null>(null)
+  const [fxOpen, setFxOpen] = useState(false)
+  const [chainPresetId, setChainPresetId] = useState<string | null>(null)
+  const [libraryDialog, setLibraryDialog] = useState<"refine" | null>(null)
+  const [libraryTab, setLibraryTab] = useState<FxTabId>("new")
 
   const openSheet = (tab: MobileSheetTab) => {
+    setFxOpen(false)
     setSheet(tab)
     actions.openPanel(tab)
   }
@@ -238,6 +249,14 @@ export function MobileStudio() {
   const closeSheet = () => {
     setSheet(null)
     actions.closePanel()
+  }
+
+  const openFx = () => {
+    if (sheet) {
+      setSheet(null)
+      actions.closePanel()
+    }
+    setFxOpen(true)
   }
 
   const selectMode = (next: StudioMode) => {
@@ -364,7 +383,24 @@ export function MobileStudio() {
         </button>
       </header>
 
-      <MobileTimeline onAddTrack={() => setNewTrackOpen(true)} onOpenSheet={openSheet} />
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <MobileTimeline onAddTrack={() => setNewTrackOpen(true)} onOpenSheet={openSheet} onOpenFx={openFx} />
+        {fxOpen ? (
+          <MobilePresetLibrary
+            fx={fx}
+            tab={libraryTab}
+            onTabChange={setLibraryTab}
+            startDialog={libraryDialog}
+            onStartDialogConsumed={() => setLibraryDialog(null)}
+            onClose={() => setFxOpen(false)}
+            onOpenChain={(presetId) => {
+              setLibraryTab("mine")
+              setFxOpen(false)
+              setChainPresetId(presetId)
+            }}
+          />
+        ) : null}
+      </div>
 
       <footer
         className="relative z-10 shrink-0 bg-ink"
@@ -388,14 +424,11 @@ export function MobileStudio() {
               type="button"
               aria-label="Effects presets"
               title="Effects"
-              onClick={() => openSheet("effects")}
+              onClick={openFx}
               className="absolute top-[2px] left-[53.3px] h-[31.7px] w-[28px] rounded-[7px] active:opacity-80"
             >
-              <img
-                src="/bandlab-official/fx-thumb.png"
-                alt=""
-                width={28}
-                height={28}
+              <PresetCover
+                src={fx.active.cover}
                 className="pointer-events-none h-[28px] w-[28px] rounded-[7px] object-cover"
               />
               <span
@@ -423,7 +456,7 @@ export function MobileStudio() {
               type="button"
               aria-label="Effects"
               title="Effects"
-              onClick={() => openSheet("effects")}
+              onClick={openFx}
               className="flex size-11 items-center justify-center rounded-full text-fg active:bg-white/10"
             >
               <MobileIconWand size={21} />
@@ -477,7 +510,22 @@ export function MobileStudio() {
         </div>
       ) : null}
       {ui.sideTab ? <SidePanel /> : null}
-      {sheet ? <MobileSheet tab={sheet} onClose={closeSheet} onSwitchTab={setSheet} /> : null}
+      {sheet ? <MobileSheet tab={sheet} onClose={closeSheet} onSwitchTab={setSheet} onOpenFx={openFx} /> : null}
+      {chainPresetId ? (
+        <MobileFxChain
+          fx={fx}
+          presetId={chainPresetId}
+          onBack={() => {
+            setChainPresetId(null)
+            setFxOpen(true)
+          }}
+          onRefine={() => {
+            setChainPresetId(null)
+            setLibraryDialog("refine")
+            setFxOpen(true)
+          }}
+        />
+      ) : null}
       {newTrackOpen ? <NewTrackSheet onClose={() => setNewTrackOpen(false)} /> : null}
     </main>
   )

@@ -710,7 +710,8 @@ export function Studio({
     void input
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
+      // The notice timer is left running: StrictMode's simulated unmount would otherwise cancel the
+      // auto-dismiss of a notice raised while mounting (e.g. an imported FX preset) and pin it on screen.
       audioRef.current?.dispose()
       audioRef.current = null
     }

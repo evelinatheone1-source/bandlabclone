@@ -7,6 +7,8 @@ export const RULER_BAND = 24
 /** Where the playhead rests on screen when the studio opens. */
 export const PLAYHEAD_ANCHOR_X = 200.8
 export const SPARE_ROWS = 4
+/** Horizontal centres of the seven transport buttons on the 402pt-wide transport bar. */
+export const TRANSPORT_CENTERS = [27.9, 84.3, 140.8, 200.85, 262.3, 317.4, 373.9]
 
 export function withAlpha(hex: string, alpha: number): string {
   const value = hex.replace("#", "")
