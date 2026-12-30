@@ -534,7 +534,10 @@ export function Studio({
       const audioFiles = files.filter(
         (file) => file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name),
       )
-      if (audioFiles.length === 0) return
+      if (audioFiles.length === 0) {
+        showNotice("Choose an audio file (WAV, MP3, M4A, AAC, AIFF, CAF, FLAC or OGG).")
+        return
+      }
       const audio = getAudio()
       const initial = docRef.current
       const virtualTracks: Track[] = initial.tracks.map((track) => ({
@@ -592,6 +595,7 @@ export function Studio({
           }))
         } catch (error) {
           console.error("[v0] Could not decode audio file:", file.name, error)
+          showNotice(`Could not import "${file.name}". Try WAV, MP3 or M4A.`)
         }
       }
     },
@@ -1093,18 +1097,22 @@ export function Studio({
               {notice}
             </div>
           ) : null}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="audio/*"
-            multiple
-            className="hidden"
-            onChange={handleFileChange}
-          />
         </div>
         <div className={cn("relative z-10 h-full w-full", phoneLayout ? "block" : desktopLayout ? "hidden" : "md:hidden")}>
           <MobileStudio />
         </div>
+        {/* Keep the picker outside the desktop-only subtree: iOS Safari refuses
+            to activate file inputs whose ancestor is display:none. */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="audio/*,.wav,.mp3,.m4a,.aac,.aiff,.aif,.caf,.flac,.ogg,.opus"
+          multiple
+          tabIndex={-1}
+          aria-label="Import audio files"
+          className="fixed left-0 top-0 size-px opacity-0 pointer-events-none"
+          onChange={handleFileChange}
+        />
         {celebration > 0 ? (
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
             <LottiePlayer
