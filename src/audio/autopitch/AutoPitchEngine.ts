@@ -292,6 +292,14 @@ export class AutoPitchEngine {
     if (this.micNode && this.monitorGain) void this.rebuildMicAirwindows()
   }
 
+  setLiveAirwindowsEnabled(effectId: string, enabled: boolean) {
+    this.micAirwindows?.setEffectEnabled(effectId, enabled)
+  }
+
+  setLiveAirwindowsParameter(effectId: string, name: string, value: number) {
+    this.micAirwindows?.setEffectParameter(effectId, name, value)
+  }
+
   private async rebuildMicAirwindows() {
     const micNode = this.micNode
     const monitor = this.monitorGain
