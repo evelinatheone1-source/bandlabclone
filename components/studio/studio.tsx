@@ -980,6 +980,11 @@ export function Studio({
   const dirty = serialized !== savedJson
   const engine = useMemo(() => getEngine(), [getEngine])
 
+  useEffect(() => {
+    const selectedTrack = doc.tracks.find((track) => track.id === doc.selectedTrackId)
+    engine.setLiveAirwindowsChain(selectedTrack?.airwindows ?? [])
+  }, [doc.selectedTrackId, doc.tracks, engine])
+
   const handleFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(event.target.files ?? [])
