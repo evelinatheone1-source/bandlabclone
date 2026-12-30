@@ -12,6 +12,10 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
     this.slots = [];
     this.ready = false;
     this.failed = false;
+    this.left = new Float32Array(128);
+    this.right = new Float32Array(128);
+    this.nextLeft = new Float32Array(128);
+    this.nextRight = new Float32Array(128);
     this.port.onmessage = (event) => this.handleMessage(event.data);
     void this.initialize();
   }
@@ -49,7 +53,7 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
         slots.push({
           id: effect.id,
           handle,
-          enabled: true,
+          enabled: effect.enabled !== false,
           parameterIndices,
           inL: module._malloc(frames * 4),
           inR: module._malloc(frames * 4),
@@ -105,17 +109,19 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
     }
 
     const module = this.module;
-    const left = new Float32Array(frames);
-    const right = new Float32Array(frames);
-    const nextLeft = new Float32Array(frames);
-    const nextRight = new Float32Array(frames);
-    left.set(inputLeft.subarray(0, frames));
-    right.set((inputRight || inputLeft).subarray(0, frames));
+    if (frames > this.left.length) {
+      this.left = new Float32Array(frames);
+      this.right = new Float32Array(frames);
+      this.nextLeft = new Float32Array(frames);
+      this.nextRight = new Float32Array(frames);
+    }
+    this.left.set(inputLeft.subarray(0, frames));
+    this.right.set((inputRight || inputLeft).subarray(0, frames));
 
-    let currentLeft = left;
-    let currentRight = right;
-    let targetLeft = nextLeft;
-    let targetRight = nextRight;
+    let currentLeft = this.left;
+    let currentRight = this.right;
+    let targetLeft = this.nextLeft;
+    let targetRight = this.nextRight;
 
     for (const slot of this.slots) {
       if (!slot.enabled) continue;
