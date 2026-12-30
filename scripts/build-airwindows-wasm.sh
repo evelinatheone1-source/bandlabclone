@@ -24,6 +24,12 @@ cp "${SOURCE_DIR}/build-wasm/airwindows_fx.wasm" public/wasm/airwindows_fx.wasm
 cp "${SOURCE_DIR}/LICENSE.md" docs/licenses/AIRWINDOWS-WASM-LICENSE.md
 cp "${SOURCE_DIR}/SOURCE.md" docs/licenses/AIRWINDOWS-WASM-SOURCE.md
 
+# Fail the build on malformed worker / worklet modules before publishing assets.
+node --input-type=module --check < public/wasm/airwindows-live.worklet.js
+node --input-type=module --check < public/wasm/airwindows-render.worker.js
+node --check public/wasm/airwindows_fx.mjs
+node --check scripts/write-airwindows-runtime-info.mjs
+
 AIRWINDOWS_SOURCE_COMMIT="$ACTUAL_COMMIT" node scripts/write-airwindows-runtime-info.mjs
 
 echo "Airwindows realtime WASM assets built and copied from $ACTUAL_COMMIT."
