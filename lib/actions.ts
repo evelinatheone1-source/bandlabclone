@@ -1,7 +1,11 @@
 "use server"
 
+import { del, head } from "@vercel/blob"
 import { revalidatePath } from "next/cache"
+import type { StudioDoc } from "@/components/studio/studio-state"
 import { createClient } from "@/lib/supabase/server"
+import { isOwnStudioPathname } from "@/lib/studio-paths"
+import { createStudioTrack, deleteStudioTrackRecord, saveStudioProjectRecord } from "@/lib/studio-store"
 import { USERNAME_PATTERN } from "@/lib/types"
 
 export interface ActionResult {
@@ -295,10 +299,22 @@ export async function deleteTrack(trackId: string): Promise<ActionResult> {
     return { ok: false, error: "Could not delete your track." }
   }
 
-  const paths = [track.audio_path, track.cover_url].filter((path): path is string => Boolean(path))
+  const paths = [track.audio_path, track.cover_url].filter(
+    (path): path is string => Boolean(path) && !/^https?:\/\//i.test(String(path)) && !String(path).startsWith("/"),
+  )
   if (paths.length) {
     const { error: storageError } = await supabase.storage.from("media").remove(paths)
     if (storageError) console.log("[v0] deleteTrack storage cleanup failed:", storageError.message)
+  }
+
+  const studioMatch = /^\/api\/studio\/tracks\/([0-9a-f-]{36})\/audio$/i.exec(String(track.audio_path ?? ""))
+  if (studioMatch) {
+    try {
+      const audioPathname = await deleteStudioTrackRecord(studioMatch[1])
+      if (audioPathname) await del(audioPathname)
+    } catch (cleanupError) {
+      console.log("[v0] deleteTrack studio cleanup failed:", cleanupError instanceof Error ? cleanupError.message : cleanupError)
+    }
   }
 
   refreshAll()
@@ -311,34 +327,105 @@ export interface SaveStudioResult {
   error?: string
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value)
+}
+
+function cleanStudioDoc(input: unknown, ownerId: string): StudioDoc | null {
+  let serialized: string
+  try {
+    serialized = JSON.stringify(input)
+  } catch {
+    return null
+  }
+  if (!serialized || serialized.length > 2_000_000) return null
+
+  let doc: Record<string, unknown>
+  try {
+    const parsed: unknown = JSON.parse(serialized)
+    if (!isRecord(parsed)) return null
+    doc = parsed
+  } catch {
+    return null
+  }
+
+  if (typeof doc.name !== "string" || typeof doc.bpm !== "number" || !Number.isFinite(doc.bpm)) return null
+  if (!Array.isArray(doc.tracks) || doc.tracks.length > 64) return null
+
+  for (const track of doc.tracks) {
+    if (!isRecord(track) || typeof track.id !== "string" || !Array.isArray(track.regions) || track.regions.length > 256) {
+      return null
+    }
+    for (const region of track.regions) {
+      if (!isRecord(region) || typeof region.id !== "string") return null
+      if (region.bufferPathname !== undefined) {
+        if (isOwnStudioPathname(ownerId, region.bufferPathname, "assets")) {
+          delete region.bufferUrl
+        } else {
+          delete region.bufferPathname
+          delete region.bufferUrl
+        }
+      } else {
+        delete region.bufferUrl
+      }
+    }
+  }
+
+  doc.name = doc.name.trim().slice(0, 100) || "Untitled project"
+  doc.bpm = Math.min(240, Math.max(40, Math.round(doc.bpm)))
+  return doc as unknown as StudioDoc
+}
+
 export async function saveStudioProject(input: { name: string; doc: unknown }): Promise<SaveStudioResult> {
-  const { supabase, user } = await currentUser()
+  const { user } = await currentUser()
   if (!user) return { ok: false, error: "Sign in to save your project." }
-  const name = input.name.trim().slice(0, 100) || "Untitled project"
+  const name = typeof input?.name === "string" ? input.name.trim().slice(0, 100) || "Untitled project" : "Untitled project"
+  const doc = cleanStudioDoc(input?.doc, user.id)
+  if (!doc) return { ok: false, error: "This project could not be saved because its data is invalid." }
 
-  const { data, error } = await supabase
-    .from("studio_projects")
-    .upsert({ owner_id: user.id, name, doc: input.doc }, { onConflict: "owner_id" })
-    .select("updated_at")
-    .maybeSingle()
-
-  if (error) {
-    console.log("[v0] saveStudioProject failed:", error.message)
+  try {
+    const row = await saveStudioProjectRecord(user.id, name, doc)
+    return { ok: true, savedAt: (row?.updatedAt ?? new Date()).toISOString() }
+  } catch (error) {
+    console.log("[v0] saveStudioProject failed:", error instanceof Error ? error.message : error)
     return { ok: false, error: "Could not save your project." }
   }
-  return { ok: true, savedAt: String(data?.updated_at ?? new Date().toISOString()) }
 }
 
 export async function publishStudioTrack(input: {
   title: string
-  audioPath: string
+  audioPathname: string
   durationSeconds: number
 }): Promise<ActionResult> {
   const { supabase, user } = await currentUser()
   if (!user) return { ok: false, error: "Sign in to publish." }
-  if (!input.audioPath.startsWith(`${user.id}/tracks/`)) return { ok: false, error: "Upload the mixdown first." }
-  const title = input.title.trim().slice(0, 100) || "Untitled track"
-  const duration = Math.min(3600, Math.max(0, Math.round(input.durationSeconds)))
+  if (!isOwnStudioPathname(user.id, input?.audioPathname, "tracks")) {
+    return { ok: false, error: "Upload the mixdown first." }
+  }
+  const title = typeof input.title === "string" ? input.title.trim().slice(0, 100) || "Untitled track" : "Untitled track"
+  const duration = Math.min(3600, Math.max(0, Math.round(Number(input.durationSeconds) || 0)))
+
+  try {
+    const uploaded = await head(input.audioPathname)
+    if (!uploaded || uploaded.size <= 0) return { ok: false, error: "Upload the mixdown first." }
+  } catch (error) {
+    console.log("[v0] publishStudioTrack blob check failed:", error instanceof Error ? error.message : error)
+    return { ok: false, error: "Upload the mixdown first." }
+  }
+
+  let studioTrackId: string | null = null
+  try {
+    const studioTrack = await createStudioTrack({
+      ownerId: user.id,
+      title,
+      audioPathname: input.audioPathname,
+      durationSeconds: duration,
+    })
+    studioTrackId = studioTrack.id
+  } catch (error) {
+    console.log("[v0] publishStudioTrack studio record failed:", error instanceof Error ? error.message : error)
+    return { ok: false, error: "Could not publish your track." }
+  }
 
   const { data: track, error } = await supabase
     .from("tracks")
@@ -346,7 +433,7 @@ export async function publishStudioTrack(input: {
       owner_id: user.id,
       title,
       description: "Mixed in Studio",
-      audio_path: input.audioPath,
+      audio_path: `/api/studio/tracks/${studioTrackId}/audio`,
       duration_seconds: duration,
     })
     .select("id")
@@ -354,6 +441,14 @@ export async function publishStudioTrack(input: {
 
   if (error || !track) {
     console.log("[v0] publishStudioTrack failed:", error?.message)
+    if (studioTrackId) {
+      try {
+        await deleteStudioTrackRecord(studioTrackId)
+        await del(input.audioPathname)
+      } catch (rollbackError) {
+        console.log("[v0] publishStudioTrack rollback failed:", rollbackError instanceof Error ? rollbackError.message : rollbackError)
+      }
+    }
     return { ok: false, error: "Could not publish your track." }
   }
 

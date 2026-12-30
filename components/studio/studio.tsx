@@ -13,7 +13,7 @@ import {
 import { Snowfall } from "@/components/christmas/christmas-scene"
 import { publishStudioTrack, saveStudioProject } from "@/lib/actions"
 import { CONFETTI_ANIMATION } from "@/lib/bandlab-official"
-import { createClient } from "@/lib/supabase/client"
+import { uploadStudioBlob } from "@/lib/studio-blob"
 import { StudioContext, type StudioActions, type StudioContextValue, type UiState } from "./studio-context"
 import {
   BEATS_PER_BAR,
@@ -378,12 +378,25 @@ export function Studio({
         const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
         const bufferId = nextId("buf")
         getAudio().assets.set(bufferId, asset)
+        let bufferPathname: string | undefined
+        try {
+          const uploaded = await uploadStudioBlob({
+            ownerId: userId,
+            folder: "assets",
+            data: blob,
+            filename: "take",
+            contentType: blob.type,
+          })
+          bufferPathname = uploaded.pathname
+        } catch (uploadError) {
+          console.log("[v0] recorded take upload failed:", uploadError instanceof Error ? uploadError.message : uploadError)
+        }
         const current = docRef.current
         const track = current.tracks.find((candidate) => candidate.id === trackId)
         if (!track) throw new Error("The recorded track is no longer available.")
         const start = Math.max(0, Math.min(current.projectBars * BEATS_PER_BAR, startBeat))
         const length = Math.max(BEATS_PER_BAR / 16, asset.duration * (current.bpm / 60))
-        const region = { id: nextId("region"), name: "", start, length, bufferId }
+        const region = { id: nextId("region"), name: "", start, length, bufferId, bufferPathname }
         dispatch({ type: "ADD_REGION", trackId: track.id, region })
         if (!track.name) dispatch({ type: "SET_TRACK_NAME", id: track.id, name: "Vocal take" })
         setUiState((previous) => ({
@@ -398,7 +411,7 @@ export function Studio({
         setUiState((prev) => (prev.recordingViewTrackId ? { ...prev, recordingViewTrackId: null } : prev))
       }
     })()
-  }, [dispatch, getAudio, getRecorder, paint, showNotice])
+  }, [dispatch, getAudio, getRecorder, paint, showNotice, userId])
 
   stopRecordingRef.current = stopRecording
 
@@ -471,19 +484,24 @@ export function Studio({
               showNotice("Import audio onto the timeline before publishing.")
               return
             }
-            const audioPath = `${userId}/tracks/${crypto.randomUUID()}.wav`
-            const supabase = createClient()
-            const { error: uploadError } = await supabase.storage
-              .from("media")
-              .upload(audioPath, rendered.blob, { contentType: "audio/wav", upsert: false })
-            if (uploadError) {
-              console.log("[v0] studio mixdown upload failed:", uploadError.message)
+            let audioPathname: string
+            try {
+              const uploaded = await uploadStudioBlob({
+                ownerId: userId,
+                folder: "tracks",
+                data: rendered.blob,
+                filename: `${currentDoc.name}.wav`,
+                contentType: "audio/wav",
+              })
+              audioPathname = uploaded.pathname
+            } catch (uploadError) {
+              console.log("[v0] studio mixdown upload failed:", uploadError instanceof Error ? uploadError.message : uploadError)
               showNotice("Could not upload the mixdown. Try again.")
               return
             }
             const result = await publishStudioTrack({
               title: currentDoc.name,
-              audioPath,
+              audioPathname,
               durationSeconds: rendered.duration,
             })
             if (!result.ok) {
@@ -543,6 +561,20 @@ export function Studio({
         try {
           // decodeAudioData rejects unsupported or corrupt files; surface that to the user.
           const asset = await audio.decodeFile(bufferId, file)
+          let bufferPathname: string | undefined
+          try {
+            const uploaded = await uploadStudioBlob({
+              ownerId: userId,
+              folder: "assets",
+              data: file,
+              filename: file.name,
+              contentType: file.type,
+            })
+            bufferPathname = uploaded.pathname
+          } catch (uploadError) {
+            console.log("[v0] audio asset upload failed:", file.name, uploadError instanceof Error ? uploadError.message : uploadError)
+            showNotice(`Couldn't upload "${file.name}" to storage. Re-import it before reopening this project.`)
+          }
           const bpm = docRef.current.bpm
           const lengthBeats = Math.max(BEATS_PER_BAR / 16, asset.duration * (bpm / 60))
           let target = virtualTracks.find((track) => track.id === selectedId)
@@ -570,6 +602,7 @@ export function Studio({
             start,
             length: lengthBeats,
             bufferId,
+            bufferPathname,
           }
           target.regions.push(region)
           dispatch({ type: "SELECT_TRACK", id: target.id })
@@ -588,7 +621,7 @@ export function Studio({
         }
       }
     },
-    [getAudio, showNotice],
+    [getAudio, showNotice, userId],
   )
 
   const addTrack = useCallback((options?: { name?: string; kind?: Track["kind"] }) => {
@@ -772,6 +805,44 @@ export function Studio({
   useEffect(() => {
     document.title = `${doc.name} - Studio`
   }, [doc.name])
+
+  // Saved regions carry private Blob pathnames; fetch and decode them after reopening the project.
+  useEffect(() => {
+    let cancelled = false
+    const audio = getAudio()
+    const pending: { bufferId: string; pathname: string }[] = []
+    for (const track of docRef.current.tracks) {
+      for (const region of track.regions) {
+        if (region.bufferId && region.bufferPathname && !audio.assets.has(region.bufferId)) {
+          pending.push({ bufferId: region.bufferId, pathname: region.bufferPathname })
+        }
+      }
+    }
+    if (pending.length === 0) return
+
+    void (async () => {
+      let loaded = 0
+      await Promise.all(
+        pending.map(async ({ bufferId, pathname }) => {
+          try {
+            if (!audio.assets.has(bufferId)) {
+              await audio.decodeUrl(bufferId, `/api/studio/assets?pathname=${encodeURIComponent(pathname)}`)
+              loaded += 1
+            }
+          } catch (error) {
+            console.log("[v0] could not reload saved audio asset:", pathname, error)
+          }
+        }),
+      )
+      if (!cancelled && loaded > 0) {
+        setUiState((prev) => ({ ...prev, assetsVersion: prev.assetsVersion + 1 }))
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [getAudio])
 
   useEffect(() => {
     const input = fileInputRef.current

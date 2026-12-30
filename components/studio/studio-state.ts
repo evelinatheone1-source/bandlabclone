@@ -19,6 +19,8 @@ export interface Region {
   length: number
   /** key into the audio buffer store for imported audio */
   bufferId?: string
+  /** Private Vercel Blob pathname for the source clip, used to reload the project later. */
+  bufferPathname?: string
   /** Id of the region this one is linked to; linked clips highlight together. */
   linkedTo?: string
 }

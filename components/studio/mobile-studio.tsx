@@ -7,6 +7,7 @@ import { useStudio } from "./studio-context"
 import { SidePanel } from "./side-panel"
 import type { Track } from "./studio-state"
 import { DsButton } from "./official"
+import { IconGlobe } from "./icons"
 import {
   IconAutoPitch,
   IconBeats,
@@ -410,10 +411,26 @@ export function MobileStudio() {
 
         <button
           type="button"
+          aria-label="Publish track"
+          title={ui.saving ? "Publishing..." : "Publish track"}
+          disabled={ui.saving}
+          onClick={() => actions.save(true)}
+          className={cn(
+            HEADER_BUTTON,
+            "absolute top-[64.8px] right-[50px] text-blue disabled:opacity-50",
+            ui.saving && "animate-pulse",
+          )}
+        >
+          <IconGlobe size={18} />
+        </button>
+
+        <button
+          type="button"
           aria-label={dirty ? "Save project" : "Project saved"}
           title={dirty ? "Save project" : `Saved ${savedLabel}`}
           onClick={() => actions.save()}
-          className={cn(HEADER_BUTTON, "absolute top-[64.8px] right-[10px]", ui.saving && "animate-pulse")}
+          disabled={ui.saving}
+          className={cn(HEADER_BUTTON, "absolute top-[64.8px] right-[6px]", ui.saving && "animate-pulse")}
         >
           <MobileIconCloud size={18} />
         </button>

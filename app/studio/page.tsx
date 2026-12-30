@@ -4,6 +4,7 @@ import { Studio } from "@/components/studio/studio"
 import type { StudioDoc } from "@/components/studio/studio-state"
 import { getDeviceContext } from "@/lib/device"
 import { timeAgo } from "@/lib/format"
+import { getStudioProject } from "@/lib/studio-store"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = {
@@ -24,11 +25,12 @@ export default async function StudioPage() {
   } = await supabase.auth.getUser()
   if (!user) redirect("/auth/login?next=/studio")
 
-  const { data: project } = await supabase
-    .from("studio_projects")
-    .select("doc, updated_at")
-    .eq("owner_id", user.id)
-    .maybeSingle()
+  let project: { doc: unknown; updatedAt: Date } | null = null
+  try {
+    project = await getStudioProject(user.id)
+  } catch (error) {
+    console.log("[v0] studio project load failed:", error instanceof Error ? error.message : error)
+  }
 
   const initialDoc = isStudioDoc(project?.doc) ? project.doc : null
 
@@ -40,7 +42,7 @@ export default async function StudioPage() {
     <Studio
       userId={user.id}
       initialDoc={initialDoc}
-      savedLabel={project?.updated_at ? timeAgo(String(project.updated_at)) : "Not saved yet"}
+      savedLabel={project?.updatedAt ? timeAgo(project.updatedAt.toISOString()) : "Not saved yet"}
       layout={layout}
     />
   )

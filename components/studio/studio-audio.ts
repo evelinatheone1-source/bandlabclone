@@ -133,6 +133,19 @@ export class StudioAudio {
     return asset
   }
 
+  async decodeUrl(bufferId: string, url: string): Promise<AudioAsset> {
+    const response = await fetch(url, { credentials: "same-origin" })
+    if (!response.ok) throw new Error(`Could not load saved audio (${response.status}).`)
+    const ctx = this.ensureContext()
+    const buffer = await decodeAudioBuffer(ctx, await response.arrayBuffer())
+    if (!buffer.length || !Number.isFinite(buffer.duration) || buffer.duration <= 0) {
+      throw new Error("The saved audio file is empty.")
+    }
+    const asset: AudioAsset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
+    this.assets.set(bufferId, asset)
+    return asset
+  }
+
   assets = new Map<string, AudioAsset>()
 
   setMasterDb(db: number) {
