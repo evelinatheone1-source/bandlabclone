@@ -136,7 +136,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
                 return (
                   <section key={insert.id} className="rounded-md border border-line bg-elev p-2">
                     <div className="flex items-center gap-2">
-                      <input type="checkbox" checked={insert.enabled} onChange={(event) => { const enabled = event.target.checked; updateChain(chain.map((item) => item.id === insert.id ? { ...item, enabled } : item)); getAudio().setTrackAirwindowsEnabled(track.id, insert.id, enabled); }} aria-label={`Enable ${insert.pluginId}`} />
+                      <input type="checkbox" checked={insert.enabled} onChange={(event) => { const enabled = event.target.checked; updateChain(chain.map((item) => item.id === insert.id ? { ...item, enabled } : item)); getAudio().setTrackAirwindowsEnabled(track.id, insert.id, enabled); engine.setLiveAirwindowsEnabled(insert.id, enabled); }} aria-label={`Enable ${insert.pluginId}`} />
                       <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-fg">{index + 1}. {insert.pluginId}</span>
                       <button type="button" onClick={() => { updateChain(chain.filter((item) => item.id !== insert.id)); if (ui.playing) showNotice("Removed Airwindows inserts are cleared when playback starts again."); }} aria-label={`Remove ${insert.pluginId}`} className="px-1 text-[12px] text-fg-3 hover:text-fg">×</button>
                     </div>
@@ -145,7 +145,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
                         {definition.parameters.map((parameter) => (
                           <label key={parameter.id} className="min-w-0 text-[10px] text-fg-3">
                             <span className="flex justify-between gap-1"><span className="truncate">{parameter.id}</span><span className="tabular-nums">{(insert.parameters[parameter.id] ?? parameter.default).toFixed(2)}</span></span>
-                            <input type="range" min="0" max="1" step="0.001" value={insert.parameters[parameter.id] ?? parameter.default} onChange={(event) => { const value = Number(event.target.value); updateChain(chain.map((item) => item.id === insert.id ? { ...item, parameters: { ...item.parameters, [parameter.id]: value } } : item), `airwindows-${track.id}-${insert.id}-${parameter.id}`); getAudio().setTrackAirwindowsParameter(track.id, insert.id, parameter.id, value); }} onPointerUp={() => dispatch({ type: "END_MERGE" })} className="w-full accent-[var(--accent)]" />
+                            <input type="range" min="0" max="1" step="0.001" value={insert.parameters[parameter.id] ?? parameter.default} onChange={(event) => { const value = Number(event.target.value); updateChain(chain.map((item) => item.id === insert.id ? { ...item, parameters: { ...item.parameters, [parameter.id]: value } } : item), `airwindows-${track.id}-${insert.id}-${parameter.id}`); getAudio().setTrackAirwindowsParameter(track.id, insert.id, parameter.id, value); engine.setLiveAirwindowsParameter(insert.id, parameter.id, value); }} onPointerUp={() => dispatch({ type: "END_MERGE" })} className="w-full accent-[var(--accent)]" />
                           </label>
                         ))}
                       </div>
