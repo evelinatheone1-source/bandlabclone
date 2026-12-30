@@ -132,8 +132,10 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
       module.HEAPF32.set(currentLeft, inLIndex);
       module.HEAPF32.set(currentRight, inRIndex);
       module._wasm_fx_process_32(slot.handle, slot.inL, slot.inR, slot.outL, slot.outR, frames);
-      targetLeft.set(module.HEAPF32.subarray(outLIndex, outLIndex + frames));
-      targetRight.set(module.HEAPF32.subarray(outRIndex, outRIndex + frames));
+      for (let frame = 0; frame < frames; frame++) {
+        targetLeft[frame] = module.HEAPF32[outLIndex + frame];
+        targetRight[frame] = module.HEAPF32[outRIndex + frame];
+      }
       const swapLeft = currentLeft;
       const swapRight = currentRight;
       currentLeft = targetLeft;
