@@ -1,116 +1,106 @@
-/* Offline Airwindows rendering uses the same pinned local WASM engine as realtime. */
-import createAirwindowsFx from "./airwindows_fx.mjs";
+/* Soufleè Airwindows offline DSP worker.
+ * Loads the official PyDevices build of 528 Airwindows processors in Pyodide.
+ * Audio remains local; no audio is uploaded.
+ */
+const PYODIDE_VERSION = "0.29.3";
+const AIRWINDOWS_VERSION = "0.1.2";
+let runtimePromise;
 
-const BLOCK = 32;
-let modulePromise = null;
-let queue = Promise.resolve();
+const PYTHON_RENDER = `
+import json
+from array import array
+import audiocore
+import audioairwindows
+from js import pcm_data, render_config_json
 
-function getModule() {
-  if (!modulePromise) modulePromise = createAirwindowsFx({
-    locateFile: (path) => new URL(path, import.meta.url).href,
-  }).catch((error) => { modulePromise = null; throw error; });
-  return modulePromise;
-}
-function normalizeName(value) {
-  return String(value).toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-function loadAlgorithm(module, handle, pluginId) {
-  const bytes = new TextEncoder().encode(String(pluginId));
-  const pointer = module._malloc(bytes.length);
-  if (!pointer) throw new Error("Airwindows preset allocation failed.");
-  try {
-    module.HEAPU8.set(bytes, pointer);
-    return module._wasm_fx_load_preset(handle, pointer, bytes.length) !== 0;
-  } finally { module._free(pointer); }
-}
-function applyParameters(module, handle, parameters) {
-  const indexes = new Map();
-  for (let index = 0; index < module._wasm_fx_param_count(handle); index++) {
-    indexes.set(normalizeName(module.UTF8ToString(module._wasm_fx_param_name(handle, index))), index);
-  }
-  for (const [name, raw] of Object.entries(parameters || {})) {
-    const index = indexes.get(normalizeName(name));
-    const value = Number(raw);
-    if (index !== undefined && Number.isFinite(value)) module._wasm_fx_set_param(handle, index, Math.max(0, Math.min(1, value)));
-  }
-}
-function allocateBuffers(module) {
-  const size = BLOCK * 4;
-  const p = [module._malloc(size), module._malloc(size), module._malloc(size), module._malloc(size)];
-  if (p.some((value) => !value)) {
-    p.filter(Boolean).forEach((value) => module._free(value));
-    throw new Error("Airwindows audio buffer allocation failed.");
-  }
-  return { inL: p[0], inR: p[1], outL: p[2], outR: p[3] };
-}
-function freeBuffers(module, b) {
-  module._free(b.inL); module._free(b.inR); module._free(b.outL); module._free(b.outR);
-}
+render_config = json.loads(str(render_config_json))
+values = pcm_data.to_py()
+channels = int(render_config["channels"])
+rate = int(render_config["sampleRate"])
+frames = len(values) // channels
+source_pcm = array("h", (max(-32768, min(32767, int(v))) for v in values))
+current = audiocore.RawSample(source_pcm, sample_rate=rate, channel_count=channels)
+nodes = []
 
-async function render(message) {
-  const channels = Number(message.channels);
-  const sampleRate = Number(message.sampleRate);
-  const source = new Float32Array(message.pcm);
-  if ((channels !== 1 && channels !== 2) || !Number.isFinite(sampleRate) || sampleRate < 8000 ||
-      !source.length || source.length % channels) throw new Error("Invalid Airwindows PCM format.");
-  const module = await getModule();
-  const frames = source.length / channels;
-  const registry = new Set();
-  const algorithmCount = module._wasm_fx_algorithm_count();
-  for (let i = 0; i < algorithmCount; i++) registry.add(module.UTF8ToString(module._wasm_fx_algorithm_name(i)));
+for spec in render_config["effects"]:
+    plugin_type = getattr(audioairwindows, spec["pluginId"], None)
+    if plugin_type is None:
+        raise ValueError("Airwindows plug-in is not present in this build: " + spec["pluginId"])
+    params = {str(k): max(0.0, min(1.0, float(v))) for k, v in spec.get("parameters", {}).items()}
+    node = plugin_type(sample_rate=rate, channel_count=channels, **params)
+    node.play(current)
+    nodes.append(node)
+    current = node
 
-  let current = source;
-  const handles = [];
-  const allocations = [];
-  try {
-    for (const effect of message.effects || []) {
-      if (!registry.has(effect.pluginId)) throw new Error("This WASM build does not include " + effect.pluginId + ".");
-      const handle = module._wasm_fx_create(sampleRate);
-      if (!handle) throw new Error("Could not create Airwindows effect " + effect.pluginId + ".");
-      handles.push(handle);
-      if (!loadAlgorithm(module, handle, effect.pluginId)) throw new Error("Could not load Airwindows effect " + effect.pluginId + ".");
-      applyParameters(module, handle, effect.parameters);
-      const buffers = allocateBuffers(module);
-      allocations.push(buffers);
-      const next = new Float32Array(current.length);
-      for (let offset = 0; offset < frames; offset += BLOCK) {
-        const count = Math.min(BLOCK, frames - offset);
-        const il = buffers.inL >> 2, ir = buffers.inR >> 2, ol = buffers.outL >> 2, or = buffers.outR >> 2;
-        const heap = module.HEAPF32;
-        for (let i = 0; i < count; i++) {
-          const sourceIndex = (offset + i) * channels;
-          const left = current[sourceIndex];
-          heap[il + i] = left;
-          heap[ir + i] = channels === 2 ? current[sourceIndex + 1] : left;
-        }
-        module._wasm_fx_process_32(handle, buffers.inL, buffers.inR, buffers.outL, buffers.outR, count);
-        const outputHeap = module.HEAPF32;
-        for (let i = 0; i < count; i++) {
-          const outputIndex = (offset + i) * channels;
-          next[outputIndex] = outputHeap[ol + i];
-          if (channels === 2) next[outputIndex + 1] = outputHeap[or + i];
-        }
+output_pcm = array("h")
+blocks = (frames + 255) // 256
+for _ in range(blocks):
+    _status, block = audiocore.get_buffer(current)
+    chunk = array("h")
+    chunk.frombytes(bytes(block))
+    output_pcm.extend(chunk)
+
+# Preserve exact input frame count even if the final audio-core block is padded.
+del output_pcm[frames * channels:]
+result_pcm = bytes(output_pcm)
+`;
+
+async function getRuntime() {
+  if (!runtimePromise) {
+    runtimePromise = (async () => {
+      const { loadPyodide } = await import(
+        /* webpackIgnore: true */
+        `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/pyodide.mjs`
+      );
+      const pyodide = await loadPyodide({
+        indexURL: `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`,
+      });
+      await pyodide.loadPackage("micropip");
+      await pyodide.runPythonAsync(`
+import micropip
+await micropip.install("omnipython-airwindows==${AIRWINDOWS_VERSION}")
+`);
+      const version = pyodide.runPython("import audioairwindows; audioairwindows.__version__");
+      if (version !== AIRWINDOWS_VERSION) {
+        throw new Error("Unexpected Airwindows runtime version: " + version);
       }
-      current = next;
-    }
-  } finally {
-    allocations.forEach((buffers) => freeBuffers(module, buffers));
-    handles.forEach((handle) => module._wasm_fx_destroy(handle));
+      return pyodide;
+    })().catch((error) => {
+      runtimePromise = undefined;
+      throw error;
+    });
   }
-  return { pcm: current.buffer, frames, engine: "Airwindows Headless WASM (" + algorithmCount + " processors)" };
+  return runtimePromise;
 }
 
-async function handle(message) {
+self.onmessage = async (event) => {
+  const message = event.data;
   if (!message || message.type !== "render") return;
   try {
-    const result = await render(message);
-    self.postMessage({ type: "rendered", requestId: message.requestId, pcm: result.pcm,
-      frames: result.frames, engine: result.engine }, [result.pcm]);
+    const pyodide = await getRuntime();
+    const input = new Int16Array(message.pcm);
+    pyodide.globals.set("pcm_data", input);
+    pyodide.globals.set("render_config_json", JSON.stringify({
+      channels: message.channels,
+      sampleRate: message.sampleRate,
+      effects: message.effects,
+    }));
+    await pyodide.runPythonAsync(PYTHON_RENDER);
+    const outputProxy = pyodide.globals.get("result_pcm");
+    const output = (() => { const bytes = outputProxy.toJs(); return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 2).slice(); })();
+    outputProxy.destroy();
+    self.postMessage({
+      type: "rendered",
+      requestId: message.requestId,
+      pcm: output.buffer,
+      frames: output.length / message.channels,
+      engine: "Airwindows " + AIRWINDOWS_VERSION,
+    }, [output.buffer]);
   } catch (error) {
-    self.postMessage({ type: "error", requestId: message.requestId,
-      message: error instanceof Error ? error.message : String(error) });
+    self.postMessage({
+      type: "error",
+      requestId: message.requestId,
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
-}
-self.onmessage = (event) => {
-  queue = queue.then(() => handle(event.data), () => handle(event.data));
 };

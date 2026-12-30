@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { AIRWINDOWS_PLUGINS } from "@/src/audio/airwindows/catalog"
 import {
   createAirwindowsInsert,
@@ -47,45 +47,13 @@ export function AirwindowsPanel({ track }: { track: Track }) {
   const [query, setQuery] = useState("")
   const [selectedPlugin, setSelectedPlugin] = useState("PurestDrive")
   const [rendering, setRendering] = useState(false)
-  const [availableIds, setAvailableIds] = useState<Set<string> | null>(null)
-  const [runtimeCount, setRuntimeCount] = useState<number | null>(null)
   const chain = track.airwindows ?? []
-
-  useEffect(() => {
-    let active = true
-    void fetch("/wasm/airwindows-build-info.json", { cache: "force-cache" })
-      .then((response) => {
-        if (!response.ok) throw new Error("Airwindows runtime registry is unavailable.")
-        return response.json()
-      })
-      .then((metadata: { algorithms?: unknown }) => {
-        if (!active || !Array.isArray(metadata.algorithms)) return
-        const ids = metadata.algorithms.filter((item): item is string => typeof item === "string")
-        setAvailableIds(new Set(ids))
-        setRuntimeCount(ids.length)
-      })
-      .catch(() => {
-        if (active) showNotice("Could not verify the Airwindows runtime registry. Plug-ins will be checked when loaded.")
-      })
-    return () => { active = false }
-  }, [showNotice])
-
-  const availablePlugins = useMemo(
-    () => AIRWINDOWS_PLUGINS.filter((plugin) => availableIds === null || availableIds.has(plugin.id)),
-    [availableIds],
-  )
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return availablePlugins.filter((plugin) =>
+    return AIRWINDOWS_PLUGINS.filter((plugin) =>
       !q || plugin.id.toLowerCase().includes(q) || plugin.description.toLowerCase().includes(q),
     ).slice(0, 60)
-  }, [query, availablePlugins])
-
-  useEffect(() => {
-    if (availableIds && !availableIds.has(selectedPlugin) && availablePlugins.length) {
-      setSelectedPlugin(availablePlugins[0].id)
-    }
-  }, [availableIds, availablePlugins, selectedPlugin])
+  }, [query])
   const selectedRegion = track.regions.find((region) => region.id === ui.selectedRegionId) ?? null
 
   const updateChain = (next: AirwindowsInsert[], mergeKey?: string) => {
@@ -93,7 +61,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
   }
 
   const addEffect = () => {
-    const definition = availablePlugins.find((plugin) => plugin.id === selectedPlugin)
+    const definition = AIRWINDOWS_PLUGINS.find((plugin) => plugin.id === selectedPlugin)
     if (!definition) return
     updateChain([...chain, createAirwindowsInsert(definition)])
   }
@@ -141,7 +109,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-line px-3">
         <div className="min-w-0">
           <span className="text-[14px] font-medium text-fg">Airwindows</span>
-          <span className="ml-2 text-[11px] text-fg-3">{runtimeCount === null ? "Checking WASM registry…" : runtimeCount + " runnable processors · MIT-only WASM"}</span>
+          <span className="ml-2 text-[11px] text-fg-3">528 original processors · MIT</span>
         </div>
         <button type="button" onClick={() => void renderSelected()} disabled={rendering || chain.every((item) => !item.enabled)} className="rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-40">
           {rendering ? "Rendering…" : "Render copy"}
@@ -149,13 +117,13 @@ export function AirwindowsPanel({ track }: { track: Track }) {
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(180px,0.9fr)_minmax(240px,1.1fr)] gap-3 p-3">
         <div className="flex min-h-0 flex-col gap-2">
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={"Search " + (runtimeCount ?? AIRWINDOWS_PLUGINS.length) + " effects…"} aria-label="Search Airwindows effects" className="h-8 shrink-0 rounded-md bg-elev px-2 text-[12px] text-fg outline-none placeholder:text-fg-3" />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search 528 effects…" aria-label="Search Airwindows effects" className="h-8 shrink-0 rounded-md bg-elev px-2 text-[12px] text-fg outline-none placeholder:text-fg-3" />
           <select value={selectedPlugin} onChange={(event) => setSelectedPlugin(event.target.value)} aria-label="Choose Airwindows effect" className="h-8 shrink-0 rounded-md bg-elev px-2 text-[12px] text-fg">
             {filtered.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.id}</option>)}
           </select>
-          <p className="line-clamp-2 min-h-8 text-[11px] leading-4 text-fg-3">{availablePlugins.find((plugin) => plugin.id === selectedPlugin)?.description}</p>
+          <p className="line-clamp-2 min-h-8 text-[11px] leading-4 text-fg-3">{AIRWINDOWS_PLUGINS.find((plugin) => plugin.id === selectedPlugin)?.description}</p>
           <button type="button" onClick={() => { addEffect(); if (ui.playing) showNotice("New Airwindows inserts are loaded when playback starts again."); }} className="h-8 shrink-0 rounded-md border border-line bg-elev text-[12px] font-medium text-fg hover:bg-elev-2">+ Add effect</button>
-          <span className="text-[10px] text-fg-4">{filtered.length} shown · {runtimeCount ?? AIRWINDOWS_PLUGINS.length} runnable</span>
+          <span className="text-[10px] text-fg-4">{filtered.length} shown · {AIRWINDOWS_PLUGINS.length} total</span>
         </div>
         <div className="min-h-0 overflow-y-auto pr-1">
           {chain.length === 0 ? (
@@ -189,7 +157,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
           )}
         </div>
       </div>
-      <div className="shrink-0 border-t border-line px-3 py-1.5 text-[10px] text-fg-4">Offline rendering uses the same local WASM DSP as realtime · source region remains unchanged</div>
+      <div className="shrink-0 border-t border-line px-3 py-1.5 text-[10px] text-fg-4">Offline rendering · source remains unchanged · requires network access to load the DSP runtime on first use</div>
     </div>
   )
 }
