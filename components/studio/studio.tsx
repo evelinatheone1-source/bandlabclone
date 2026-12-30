@@ -31,6 +31,7 @@ import {
   type Track,
 } from "./studio-state"
 import { StudioAudio, computePeaks, renderMixdown } from "./studio-audio"
+import { createDemoDoc, DEMO_SELECTED_REGION_ID, ensureDemoAssets } from "./demo-project"
 import {
   AutoPitchEngine,
   buildProcessorSettings,
@@ -67,7 +68,7 @@ const INITIAL_UI: UiState = {
   automationVisible: false,
   stretchMode: false,
   musicalTyping: false,
-  selectedRegionId: null,
+  selectedRegionId: DEMO_SELECTED_REGION_ID,
   screenRecording: false,
   dropActive: false,
 }
@@ -103,7 +104,7 @@ export function Studio({
   layout?: "auto" | "phone" | "desktop"
 }) {
   const router = useRouter()
-  const [state, dispatch] = useReducer(studioReducer, initialDoc ?? undefined, createInitialState)
+  const [state, dispatch] = useReducer(studioReducer, initialDoc ?? createDemoDoc(), createInitialState)
   const doc = state.doc
   const [ui, setUiState] = useState<UiState>(INITIAL_UI)
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(state.doc))
@@ -130,7 +131,10 @@ export function Studio({
 
   const audioRef = useRef<StudioAudio | null>(null)
   const getAudio = useCallback((): StudioAudio => {
-    if (!audioRef.current) audioRef.current = new StudioAudio()
+    if (!audioRef.current) {
+      audioRef.current = new StudioAudio()
+      ensureDemoAssets(audioRef.current, docRef.current)
+    }
     return audioRef.current
   }, [])
 

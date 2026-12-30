@@ -18,6 +18,8 @@ export interface Region {
   length: number
   /** key into the audio buffer store for imported audio */
   bufferId?: string
+  /** Id of the region this one is linked to; linked clips highlight together. */
+  linkedTo?: string
 }
 
 export const TRACK_COLORS = ["#f12c18", "#b400ff", "#ffaf13", "#ff8c2a", "#00c8d8", "#00c37d", "#2f93f6"] as const
@@ -67,8 +69,8 @@ export interface StudioState {
 export const BEATS_PER_BAR = 4
 export const BASE_PX_PER_BAR = 76.780861
 export const BASE_PX_PER_BEAT = BASE_PX_PER_BAR / BEATS_PER_BAR
-/** The iPhone studio screenshot spaces its ruler at 19.95px per beat; the desktop capture uses 19.2px. */
-export const MOBILE_PX_PER_BEAT = 19.95
+/** The iPhone studio capture spaces its ruler at 22.59px per beat (90.35px per bar); the desktop uses 19.2px. */
+export const MOBILE_PX_PER_BEAT = 22.59
 export const MIN_PX_PER_BEAT = 4.8
 
 /** Keeps the phone ruler's spacing while still following the project's zoom. */

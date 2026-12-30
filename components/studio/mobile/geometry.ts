@@ -1,0 +1,18 @@
+/** Phone studio geometry, measured from the BandLab iOS capture (values are CSS px at 402pt wide). */
+export const LANE_LEFT = 56
+export const ROW_HEIGHT = 72
+export const CLIP_INSET = 2
+export const CLIP_HEIGHT = 68
+export const RULER_BAND = 24
+/** Where the playhead rests on screen when the studio opens. */
+export const PLAYHEAD_ANCHOR_X = 200.8
+export const SPARE_ROWS = 4
+
+export function withAlpha(hex: string, alpha: number): string {
+  const value = hex.replace("#", "")
+  const full = value.length === 3 ? value.split("").map((c) => c + c).join("") : value
+  const r = parseInt(full.slice(0, 2), 16)
+  const g = parseInt(full.slice(2, 4), 16)
+  const b = parseInt(full.slice(4, 6), 16)
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
