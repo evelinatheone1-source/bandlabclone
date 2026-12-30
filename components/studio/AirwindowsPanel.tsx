@@ -122,7 +122,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
             {filtered.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.id}</option>)}
           </select>
           <p className="line-clamp-2 min-h-8 text-[11px] leading-4 text-fg-3">{AIRWINDOWS_PLUGINS.find((plugin) => plugin.id === selectedPlugin)?.description}</p>
-          <button type="button" onClick={addEffect} className="h-8 shrink-0 rounded-md border border-line bg-elev text-[12px] font-medium text-fg hover:bg-elev-2">+ Add effect</button>
+          <button type="button" onClick={() => { addEffect(); if (ui.playing) showNotice("New Airwindows inserts are loaded when playback starts again."); }} className="h-8 shrink-0 rounded-md border border-line bg-elev text-[12px] font-medium text-fg hover:bg-elev-2">+ Add effect</button>
           <span className="text-[10px] text-fg-4">{filtered.length} shown · {AIRWINDOWS_PLUGINS.length} total</span>
         </div>
         <div className="min-h-0 overflow-y-auto pr-1">
@@ -136,16 +136,16 @@ export function AirwindowsPanel({ track }: { track: Track }) {
                 return (
                   <section key={insert.id} className="rounded-md border border-line bg-elev p-2">
                     <div className="flex items-center gap-2">
-                      <input type="checkbox" checked={insert.enabled} onChange={(event) => updateChain(chain.map((item) => item.id === insert.id ? { ...item, enabled: event.target.checked } : item))} aria-label={`Enable ${insert.pluginId}`} />
+                      <input type="checkbox" checked={insert.enabled} onChange={(event) => { const enabled = event.target.checked; updateChain(chain.map((item) => item.id === insert.id ? { ...item, enabled } : item)); getAudio().setTrackAirwindowsEnabled(track.id, insert.id, enabled); }} aria-label={`Enable ${insert.pluginId}`} />
                       <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-fg">{index + 1}. {insert.pluginId}</span>
-                      <button type="button" onClick={() => updateChain(chain.filter((item) => item.id !== insert.id))} aria-label={`Remove ${insert.pluginId}`} className="px-1 text-[12px] text-fg-3 hover:text-fg">×</button>
+                      <button type="button" onClick={() => { updateChain(chain.filter((item) => item.id !== insert.id)); if (ui.playing) showNotice("Removed Airwindows inserts are cleared when playback starts again."); }} aria-label={`Remove ${insert.pluginId}`} className="px-1 text-[12px] text-fg-3 hover:text-fg">×</button>
                     </div>
                     {definition.parameters.length ? (
                       <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
                         {definition.parameters.map((parameter) => (
                           <label key={parameter.id} className="min-w-0 text-[10px] text-fg-3">
                             <span className="flex justify-between gap-1"><span className="truncate">{parameter.id}</span><span className="tabular-nums">{(insert.parameters[parameter.id] ?? parameter.default).toFixed(2)}</span></span>
-                            <input type="range" min="0" max="1" step="0.001" value={insert.parameters[parameter.id] ?? parameter.default} onChange={(event) => updateChain(chain.map((item) => item.id === insert.id ? { ...item, parameters: { ...item.parameters, [parameter.id]: Number(event.target.value) } } : item), `airwindows-${track.id}-${insert.id}-${parameter.id}`)} onPointerUp={() => dispatch({ type: "END_MERGE" })} className="w-full accent-[var(--accent)]" />
+                            <input type="range" min="0" max="1" step="0.001" value={insert.parameters[parameter.id] ?? parameter.default} onChange={(event) => { const value = Number(event.target.value); updateChain(chain.map((item) => item.id === insert.id ? { ...item, parameters: { ...item.parameters, [parameter.id]: value } } : item), `airwindows-${track.id}-${insert.id}-${parameter.id}`); getAudio().setTrackAirwindowsParameter(track.id, insert.id, parameter.id, value); }} onPointerUp={() => dispatch({ type: "END_MERGE" })} className="w-full accent-[var(--accent)]" />
                           </label>
                         ))}
                       </div>
