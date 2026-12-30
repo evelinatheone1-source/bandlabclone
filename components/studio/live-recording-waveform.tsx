@@ -73,9 +73,6 @@ export function LiveRecordingWaveform({
       waveColor: color,
       progressColor: color,
       cursorWidth: 0,
-      barWidth: 2,
-      barGap: 2,
-      barRadius: 1,
       interact: false,
       normalize: true,
       plugins: [
