@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { AIRWINDOWS_PLUGINS } from "@/src/audio/airwindows/catalog"
+import { AIRWINDOWS_DISPLAY_NAMES } from "@/src/audio/airwindows/display-names"
 import {
   createAirwindowsInsert,
   renderAirwindowsChain,
@@ -77,7 +78,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     return availablePlugins.filter((plugin) =>
-      !q || plugin.id.toLowerCase().includes(q) || plugin.description.toLowerCase().includes(q),
+      !q || plugin.id.toLowerCase().includes(q) || (AIRWINDOWS_DISPLAY_NAMES[plugin.id] ?? "").toLowerCase().includes(q) || plugin.description.toLowerCase().includes(q),
     ).slice(0, 60)
   }, [query, availablePlugins])
 
@@ -151,7 +152,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
         <div className="flex min-h-0 flex-col gap-2">
           <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={"Search " + (runtimeCount ?? AIRWINDOWS_PLUGINS.length) + " effects…"} aria-label="Search Airwindows effects" className="h-8 shrink-0 rounded-md bg-elev px-2 text-[12px] text-fg outline-none placeholder:text-fg-3" />
           <select value={selectedPlugin} onChange={(event) => setSelectedPlugin(event.target.value)} aria-label="Choose Airwindows effect" className="h-8 shrink-0 rounded-md bg-elev px-2 text-[12px] text-fg">
-            {filtered.map((plugin) => <option key={plugin.id} value={plugin.id}>{plugin.id}</option>)}
+            {filtered.map((plugin) => <option key={plugin.id} value={plugin.id}>{AIRWINDOWS_DISPLAY_NAMES[plugin.id] ?? plugin.id}</option>)}
           </select>
           <p className="line-clamp-2 min-h-8 text-[11px] leading-4 text-fg-3">{availablePlugins.find((plugin) => plugin.id === selectedPlugin)?.description}</p>
           <button type="button" onClick={() => { addEffect(); if (ui.playing) showNotice("New Airwindows inserts are loaded when playback starts again."); }} className="h-8 shrink-0 rounded-md border border-line bg-elev text-[12px] font-medium text-fg hover:bg-elev-2">+ Add effect</button>
@@ -169,7 +170,7 @@ export function AirwindowsPanel({ track }: { track: Track }) {
                   <section key={insert.id} className="rounded-md border border-line bg-elev p-2">
                     <div className="flex items-center gap-2">
                       <input type="checkbox" checked={insert.enabled} onChange={(event) => { const enabled = event.target.checked; updateChain(chain.map((item) => item.id === insert.id ? { ...item, enabled } : item)); getAudio().setTrackAirwindowsEnabled(track.id, insert.id, enabled); engine.setLiveAirwindowsEnabled(insert.id, enabled); }} aria-label={`Enable ${insert.pluginId}`} />
-                      <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-fg">{index + 1}. {insert.pluginId}</span>
+                      <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-fg">{index + 1}. {AIRWINDOWS_DISPLAY_NAMES[insert.pluginId] ?? insert.pluginId}</span>
                       <button type="button" onClick={() => { updateChain(chain.filter((item) => item.id !== insert.id)); if (ui.playing) showNotice("Removed Airwindows inserts are cleared when playback starts again."); }} aria-label={`Remove ${insert.pluginId}`} className="px-1 text-[12px] text-fg-3 hover:text-fg">×</button>
                     </div>
                     {definition.parameters.length ? (
