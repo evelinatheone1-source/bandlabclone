@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useStudio } from "./studio-context"
 import { SidePanel } from "./side-panel"
+import { AirwindowsPanel } from "./AirwindowsPanel"
 import { BEATS_PER_BAR, formatBarsBeats, formatTime, mobilePxPerBeat, TRACK_COLORS, type Track } from "./studio-state"
 import { LiveRecordingWaveform, SavedClipWaveform } from "./live-recording-waveform"
 import { DsButton } from "./official"
@@ -243,6 +244,7 @@ export function MobileStudio() {
   const router = useRouter()
   const [newTrackOpen, setNewTrackOpen] = useState(false)
   const [mode, setMode] = useState<StudioMode>("audio")
+  const selectedTrack = doc.tracks.find((track) => track.id === doc.selectedTrackId) ?? doc.tracks[0]
 
   const pxPerBeat = mobilePxPerBeat(doc.pxPerBeat)
   const barWidth = BEATS_PER_BAR * pxPerBeat
@@ -545,6 +547,13 @@ export function MobileStudio() {
           <span className="absolute bottom-[8px] left-0 top-[21px] w-px -translate-x-1/2 bg-fg" />
         </div>
       </div>
+
+      {ui.panelOpen && ui.bottomTab === "effects" && selectedTrack ? (
+        <div className="absolute inset-x-2 top-[12%] bottom-[146px] z-[60] min-h-0">
+          <button type="button" onClick={actions.closePanel} className="absolute -top-8 right-1 rounded-full bg-panel px-3 py-1 text-[12px] text-fg shadow-lg">Close effects</button>
+          <AirwindowsPanel track={selectedTrack} />
+        </div>
+      ) : null}
 
       <footer
         className="z-20 shrink-0 bg-ink"

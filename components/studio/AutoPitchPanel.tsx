@@ -1,8 +1,13 @@
 "use client"
 
-import { useRef, type PointerEvent as ReactPointerEvent } from "react"
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { cn } from "@/lib/utils"
 import { midiNoteLabel, VOCAL_RANGES } from "@/src/audio/autopitch/scaleUtils"
+import { buildProcessorSettings } from "@/src/audio/autopitch/AutoPitchEngine"
+import { renderAutoPitchOffline } from "@/src/audio/autopitch/offline/OfflineAutoPitchRenderer"
+import { createPitchCorrectionTrack } from "@/src/audio/autopitch/PitchContourAnalyzer"
+import { analyzeAudioBufferOffThread } from "@/src/audio/autopitch/PitchContourWorkerClient"
+import { computePeaks, persistAudioAsset } from "./studio-audio"
 import {
   AUTOPITCH_GAIN_MAX,
   AUTOPITCH_GAIN_MIN,
@@ -151,7 +156,10 @@ export function AutoPitchPanel({
   settings: AutoPitchSettings
   snapshot: AutoPitchSnapshot
 }) {
-  const { doc, dispatch } = useStudio()
+  const { doc, dispatch, ui, updateUi, getAudio, showNotice, userId } = useStudio()
+  const [renderingCopy, setRenderingCopy] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analysisSummary, setAnalysisSummary] = useState<string | null>(null)
   const track =
     doc.tracks.find((candidate) => candidate.id === doc.selectedTrackId) ?? doc.tracks[0]
   const status = snapshot.status
@@ -168,6 +176,89 @@ export function AutoPitchPanel({
     status?.voiced && cents !== null && cents !== undefined
       ? `${cents > 0 ? "+" : ""}${Math.round(cents)} cents`
       : "No voice detected"
+  const selectedRegion =
+    track.regions.find((region) => region.id === ui.selectedRegionId) ?? track.regions[0] ?? null
+
+  const analyzeSelectedVocal = async () => {
+    if (analyzing || !selectedRegion?.bufferId) return
+    const sourceAsset = getAudio().assets.get(selectedRegion.bufferId)
+    if (!sourceAsset) {
+      showNotice("This region audio is not loaded in this session. Import the vocal again to analyze it.")
+      return
+    }
+
+    setAnalyzing(true)
+    try {
+      const processorSettings = buildProcessorSettings(settings, doc.keyRoot, doc.scale)
+      const contour = await analyzeAudioBufferOffThread(sourceAsset.buffer, processorSettings.scalePitchClasses, {
+        tuningHz: processorSettings.tuningHz,
+        minFrequency: processorSettings.minFrequency,
+        maxFrequency: processorSettings.maxFrequency,
+      })
+      const noteCount = contour.notes.length
+      const correctedCount = contour.notes.filter((note) => Math.abs(note.deviationCents) >= 8).length
+      setAnalysisSummary(
+        noteCount === 0
+          ? "No stable vocal notes detected. Try a clearer/louder vocal take."
+          : String(noteCount) + " note regions · " + String(correctedCount) + " outside the 8-cent tolerance",
+      )
+      showNotice(noteCount === 0 ? "Analysis finished: no stable vocal notes detected." : "Vocal analysis finished: " + noteCount + " note regions found.")
+    } catch (error) {
+      showNotice(error instanceof Error ? "Vocal analysis failed: " + error.message : "Vocal analysis failed.")
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
+  const renderTunedCopy = async () => {
+    if (renderingCopy || !selectedRegion?.bufferId) return
+    const audio = getAudio()
+    const sourceAsset = audio.assets.get(selectedRegion.bufferId)
+    if (!sourceAsset) {
+      showNotice("This region's audio is not loaded in this session. Import the vocal again to render it.")
+      return
+    }
+
+    setRenderingCopy(true)
+    try {
+      const processorSettings = buildProcessorSettings(settings, doc.keyRoot, doc.scale)
+      const contour = await analyzeAudioBufferOffThread(sourceAsset.buffer, processorSettings.scalePitchClasses, {
+        tuningHz: processorSettings.tuningHz,
+        minFrequency: processorSettings.minFrequency,
+        maxFrequency: processorSettings.maxFrequency,
+      })
+      const analysisTrack = contour.notes.length > 0 ? createPitchCorrectionTrack(contour) : undefined
+      const result = await renderAutoPitchOffline(sourceAsset.buffer, processorSettings, analysisTrack)
+      const bufferId = `buf-tuned-${crypto.randomUUID()}`
+      await persistAudioAsset(userId, bufferId, result.buffer)
+      const tunedRegionId = `region-tuned-${crypto.randomUUID()}`
+      const tunedTrackId = `track-tuned-${crypto.randomUUID()}`
+      audio.assets.set(bufferId, {
+        buffer: result.buffer,
+        peaks: computePeaks(result.buffer),
+        duration: result.buffer.duration,
+      })
+
+      const tunedRegion = {
+        ...selectedRegion,
+        id: tunedRegionId,
+        name: selectedRegion.name ? `${selectedRegion.name} (Tuned)` : "Tuned",
+        bufferId,
+      }
+      dispatch({ type: "ADD_TRACK", id: tunedTrackId, kind: track.kind })
+      dispatch({ type: "SET_TRACK_NAME", id: tunedTrackId, name: `${track.name || "Vocal"} (Tuned)` })
+      dispatch({ type: "ADD_REGION", trackId: tunedTrackId, region: tunedRegion })
+      updateUi({
+        assetsVersion: ui.assetsVersion + 1,
+        selectedRegionId: tunedRegionId,
+      })
+      showNotice(`Created a separate tuned copy from ${contour.notes.length} analysed note regions. Original track preserved. (${result.latencyFrames} frames latency-compensated.)`)
+    } catch (error) {
+      showNotice(error instanceof Error ? `Offline AutoPitch failed: ${error.message}` : "Offline AutoPitch failed.")
+    } finally {
+      setRenderingCopy(false)
+    }
+  }
 
   return (
     <div className="flex min-h-0 flex-1 items-stretch gap-5 px-5 pb-5 pt-4">
@@ -237,6 +328,28 @@ export function AutoPitchPanel({
               title: `${VOCAL_RANGES[range].min}–${VOCAL_RANGES[range].max} Hz`,
             }))}
           />
+          <button
+            type="button"
+            onClick={() => void analyzeSelectedVocal()}
+            disabled={analyzing || !selectedRegion?.bufferId}
+            className="mt-3 w-full rounded-md border border-line bg-elev-1 px-2.5 py-2 text-[11px] font-medium text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {analyzing ? "Analyzing…" : "Analyze vocal"}
+          </button>
+          {analysisSummary ? (
+            <span className="mt-1 block text-[10px] leading-4 text-fg-3">{analysisSummary}</span>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => void renderTunedCopy()}
+            disabled={renderingCopy || !selectedRegion?.bufferId}
+            className="mt-3 w-full rounded-md border border-line bg-elev-1 px-2.5 py-2 text-[11px] font-medium text-fg transition-colors hover:bg-elev-2 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            {renderingCopy ? "Rendering…" : "Render tuned copy"}
+          </button>
+          <span className="mt-1 block text-[10px] leading-4 text-fg-3">
+            New track in this session. Original stays unchanged.
+          </span>
         </div>
       </div>
 

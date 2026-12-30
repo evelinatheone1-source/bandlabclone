@@ -30,13 +30,14 @@ import {
   type StudioDoc,
   type Track,
 } from "./studio-state"
-import { StudioAudio, computePeaks, renderMixdown } from "./studio-audio"
+import { StudioAudio, computePeaks, renderMixdown, persistAudioAsset, restoreAudioAssets } from "./studio-audio"
 import {
   AutoPitchEngine,
   buildProcessorSettings,
   type AutoPitchInsert,
 } from "@/src/audio/autopitch/AutoPitchEngine"
 import { DEFAULT_AUTOPITCH_SETTINGS } from "@/src/audio/autopitch/types"
+import { createAirwindowsLiveInsert } from "@/src/audio/airwindows/AirwindowsLiveNode"
 import { StudioHeader } from "./header"
 import { TrackHeaderColumn } from "./track-headers"
 import { Timeline } from "./timeline"
@@ -78,6 +79,8 @@ function nextId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${idSequence.toString(36)}`
 }
 
+const EMPTY_AIRWINDOWS_CHAIN: Track["airwindows"] = []
+
 const EMPTY_TRACK: Omit<Track, "id" | "name"> = {
   kind: "audio",
   muted: false,
@@ -88,6 +91,7 @@ const EMPTY_TRACK: Omit<Track, "id" | "name"> = {
   collapsed: false,
   regions: [],
   autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
+  airwindows: [],
 }
 
 export function Studio({
@@ -134,6 +138,28 @@ export function Studio({
     return audioRef.current
   }, [])
 
+  // Project documents store region buffer IDs; restore the matching PCM from
+  // this browser's IndexedDB cache whenever the document references new assets.
+  useEffect(() => {
+    const bufferIds = doc.tracks.flatMap((track) =>
+      track.regions.flatMap((region) => region.bufferId ? [region.bufferId] : []),
+    )
+    let cancelled = false
+    void restoreAudioAssets(userId, bufferIds, getAudio())
+      .then((restored) => {
+        if (!cancelled && restored > 0) {
+          setUiState((previous) => ({ ...previous, assetsVersion: previous.assetsVersion + 1 }))
+          showNotice(`Restored ${restored} audio asset${restored === 1 ? "" : "s"} from this device.`)
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          showNotice(error instanceof Error ? error.message : "Could not restore local audio assets.")
+        }
+      })
+    return () => { cancelled = true }
+  }, [doc.tracks, getAudio, showNotice, userId])
+
   const engineRef = useRef<AutoPitchEngine | null>(null)
   const engineDisposeTimerRef = useRef<number | null>(null)
   const getEngine = useCallback((): AutoPitchEngine => {
@@ -143,10 +169,53 @@ export function Studio({
         onError: (message) => showNotice(message),
       })
       engineRef.current = engine
-      getAudio().setInsertFactory((context, track) => {
+      getAudio().setInsertFactory(async (context, track) => {
         const current = docRef.current
-        const settings = buildProcessorSettings(track.autopitch, current.keyRoot, current.scale)
-        return engine.createInsert(track.id, settings) as Promise<AutoPitchInsert | null>
+        const nodes: Array<{
+          input: AudioNode
+          output: AudioNode
+          latencyFrames: number
+          dispose: () => void
+          setAirwindowsEnabled?: (effectId: string, enabled: boolean) => void
+          setAirwindowsParameter?: (effectId: string, name: string, value: number) => void
+        }> = []
+
+        if (track.autopitch?.enabled) {
+          const settings = buildProcessorSettings(track.autopitch, current.keyRoot, current.scale)
+          const autoPitch = await engine.createInsert(track.id, settings)
+          if (autoPitch) nodes.push(autoPitch)
+        }
+
+        let airwindows: Awaited<ReturnType<typeof createAirwindowsLiveInsert>> = null
+        if (track.airwindows?.some((effect) => effect.enabled)) {
+          try {
+            airwindows = await createAirwindowsLiveInsert(context, track.airwindows)
+            if (airwindows?.unavailableEffects.length) {
+              showNotice("Airwindows skipped effects missing from this WASM build: " + airwindows.unavailableEffects.join(", "))
+            }
+            if (airwindows) nodes.push(airwindows)
+          } catch (error) {
+            showNotice(error instanceof Error ? `Airwindows realtime engine: ${error.message}` : "Airwindows realtime engine could not start.")
+          }
+        }
+
+        if (nodes.length === 0) return null
+        for (let index = 0; index < nodes.length - 1; index++) {
+          nodes[index].output.connect(nodes[index + 1].input)
+        }
+
+        return {
+          input: nodes[0].input,
+          output: nodes[nodes.length - 1].output,
+          latencyFrames: nodes.reduce((total, node) => total + node.latencyFrames, 0),
+          setAirwindowsEnabled: airwindows?.setEffectEnabled,
+          setAirwindowsParameter: airwindows?.setEffectParameter,
+          dispose: () => {
+            for (const node of [...nodes].reverse()) {
+              try { node.dispose() } catch { /* already disposed */ }
+            }
+          },
+        }
       })
     }
     return engineRef.current
@@ -337,6 +406,11 @@ export function Studio({
           const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
           const bufferId = nextId("buf")
           getAudio().assets.set(bufferId, asset)
+          try {
+            await persistAudioAsset(userId, bufferId, buffer)
+          } catch (error) {
+            showNotice(error instanceof Error ? `Audio is available this session but could not be saved locally: ${error.message}` : "Audio could not be saved locally.")
+          }
           const current = docRef.current
           const track = current.tracks.find((candidate) => candidate.id === trackId)
           if (!track) throw new Error("The recorded track is no longer available.")
@@ -369,7 +443,7 @@ export function Studio({
       window.removeEventListener(WAVEFORM_RECORD_FINISHED, onFinished)
       window.removeEventListener(WAVEFORM_RECORD_FAILED, onFailed)
     }
-  }, [dispatch, getAudio, pauseTransport, showNotice])
+  }, [dispatch, getAudio, pauseTransport, showNotice, userId])
 
   const toggleRecord = useCallback(() => {
     if (recordingRef.current) {
@@ -460,7 +534,10 @@ export function Studio({
       const audioFiles = files.filter(
         (file) => file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name),
       )
-      if (audioFiles.length === 0) return
+      if (audioFiles.length === 0) {
+        showNotice("Choose an audio file (WAV, MP3, M4A, AAC, AIFF, CAF, FLAC or OGG).")
+        return
+      }
       const audio = getAudio()
       const initial = docRef.current
       const virtualTracks: Track[] = initial.tracks.map((track) => ({
@@ -474,6 +551,11 @@ export function Studio({
         const bufferId = nextId("buf")
         try {
           const asset = await audio.decodeFile(bufferId, file)
+          try {
+            await persistAudioAsset(userId, bufferId, asset.buffer)
+          } catch (error) {
+            showNotice(error instanceof Error ? `Imported audio is available this session but could not be saved locally: ${error.message}` : "Imported audio could not be saved locally.")
+          }
           const bpm = docRef.current.bpm
           const lengthBeats = Math.max(1, asset.duration * (bpm / 60))
           let target = virtualTracks.find((track) => track.id === selectedId)
@@ -513,10 +595,11 @@ export function Studio({
           }))
         } catch (error) {
           console.error("[v0] Could not decode audio file:", file.name, error)
+          showNotice(`Could not import "${file.name}". Try WAV, MP3 or M4A.`)
         }
       }
     },
-    [getAudio],
+    [getAudio, showNotice, userId],
   )
 
   const addTrack = useCallback((options?: { name?: string; kind?: Track["kind"] }) => {
@@ -906,6 +989,12 @@ export function Studio({
   const dirty = serialized !== savedJson
   const engine = useMemo(() => getEngine(), [getEngine])
 
+  const selectedAirwindowsChain = doc.tracks.find((track) => track.id === doc.selectedTrackId)?.airwindows ?? EMPTY_AIRWINDOWS_CHAIN
+
+  useEffect(() => {
+    engine.setLiveAirwindowsChain(selectedAirwindowsChain)
+  }, [engine, selectedAirwindowsChain])
+
   const handleFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(event.target.files ?? [])
@@ -917,6 +1006,7 @@ export function Studio({
 
   const value = useMemo<StudioContextValue>(
     () => ({
+      userId,
       state,
       doc,
       dispatch,
@@ -936,6 +1026,7 @@ export function Studio({
       engine,
     }),
     [
+      userId,
       state,
       doc,
       dispatch,
@@ -1006,18 +1097,22 @@ export function Studio({
               {notice}
             </div>
           ) : null}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="audio/*"
-            multiple
-            className="hidden"
-            onChange={handleFileChange}
-          />
         </div>
         <div className={cn("relative z-10 h-full w-full", phoneLayout ? "block" : desktopLayout ? "hidden" : "md:hidden")}>
           <MobileStudio />
         </div>
+        {/* Keep the picker outside the desktop-only subtree: iOS Safari refuses
+            to activate file inputs whose ancestor is display:none. */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="audio/*,.wav,.mp3,.m4a,.aac,.aiff,.aif,.caf,.flac,.ogg,.opus"
+          multiple
+          tabIndex={-1}
+          aria-label="Import audio files"
+          className="fixed left-0 top-0 size-px opacity-0 pointer-events-none"
+          onChange={handleFileChange}
+        />
         {celebration > 0 ? (
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
             <LottiePlayer

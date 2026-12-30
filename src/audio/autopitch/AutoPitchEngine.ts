@@ -9,6 +9,8 @@
  */
 
 import { AutoPitchNode } from "./AutoPitchNode"
+import { createAirwindowsLiveInsert, type AirwindowsLiveInsert } from "@/src/audio/airwindows/AirwindowsLiveNode"
+import type { AirwindowsInsert } from "@/src/audio/airwindows/AirwindowsRenderClient"
 import { detectKeyFromHistogram, isAutoPitchScale, pitchClassesFor, VOCAL_RANGES } from "./scaleUtils"
 import type {
   AutoPitchKeyResult,
@@ -140,6 +142,11 @@ export class AutoPitchEngine {
   private micNode: AutoPitchNode | null = null
   private micSource: MediaStreamAudioSourceNode | null = null
   private monitorGain: GainNode | null = null
+  private micAirwindows: AirwindowsLiveInsert | null = null
+  private liveAirwindowsChain: AirwindowsInsert[] = []
+  private micAirwindowsGeneration = 0
+  private recordingAirwindows: AirwindowsLiveInsert | null = null
+  private micAirwindowsNeedsRebuild = false
   private stream: MediaStream | null = null
   private micStarting: Promise<void> | null = null
   private micGeneration = 0
@@ -279,6 +286,62 @@ export class AutoPitchEngine {
     window.addEventListener("keydown", handler, true)
   }
 
+  /** Apply the selected track's Airwindows chain to live microphone monitoring. */
+  setLiveAirwindowsChain(chain: readonly AirwindowsInsert[]) {
+    this.micAirwindowsGeneration += 1
+    this.liveAirwindowsChain = chain.map((effect) => ({
+      ...effect,
+      parameters: { ...effect.parameters },
+    }))
+    if (this.recording) {
+      this.micAirwindowsNeedsRebuild = true
+      return
+    }
+    if (this.micNode && this.monitorGain) void this.rebuildMicAirwindows()
+  }
+
+  setLiveAirwindowsEnabled(effectId: string, enabled: boolean) {
+    this.micAirwindows?.setEffectEnabled(effectId, enabled)
+  }
+
+  setLiveAirwindowsParameter(effectId: string, name: string, value: number) {
+    this.micAirwindows?.setEffectParameter(effectId, name, value)
+  }
+
+  private async rebuildMicAirwindows() {
+    const micNode = this.micNode
+    const monitor = this.monitorGain
+    if (!micNode || !monitor) return
+    const generation = this.micGeneration
+    const chainGeneration = this.micAirwindowsGeneration
+    const chain = this.liveAirwindowsChain
+    let next: AirwindowsLiveInsert | null = null
+    try {
+      next = await createAirwindowsLiveInsert(this.getContext(), chain)
+    } catch (error) {
+      this.onError(error instanceof Error ? `Airwindows mic monitor: ${error.message}` : "Airwindows mic monitor could not start.")
+      return
+    }
+    if (this.micNode !== micNode || this.monitorGain !== monitor || generation !== this.micGeneration || chainGeneration !== this.micAirwindowsGeneration) {
+      next?.dispose()
+      return
+    }
+    const previous = this.micAirwindows
+    micNode.output.disconnect()
+    previous?.output.disconnect()
+    if (next?.unavailableEffects.length) {
+      this.onError("Airwindows skipped effects missing from this WASM build: " + next.unavailableEffects.join(", "))
+    }
+    if (next) {
+      micNode.output.connect(next.input)
+      next.output.connect(monitor)
+    } else {
+      micNode.output.connect(monitor)
+    }
+    this.micAirwindows = next
+    previous?.dispose()
+  }
+
   setMonitoring(enabled: boolean) {
     this.monitorWanted = enabled
     if (this.monitorGain) {
@@ -368,14 +431,41 @@ export class AutoPitchEngine {
         return
       }
 
+      const micChainGeneration = this.micAirwindowsGeneration
+      let micAirwindows: AirwindowsLiveInsert | null = null
+      if (this.liveAirwindowsChain.some((effect) => effect.enabled)) {
+        try {
+          micAirwindows = await createAirwindowsLiveInsert(ctx, this.liveAirwindowsChain)
+        } catch (error) {
+          this.onError(error instanceof Error ? `Airwindows mic monitor: ${error.message}` : "Airwindows mic monitor could not start.")
+        }
+      }
+      if (micAirwindows?.unavailableEffects.length) {
+        this.onError("Airwindows skipped effects missing from this WASM build: " + micAirwindows.unavailableEffects.join(", "))
+      }
+      if (this.stream !== stream || generation !== this.micGeneration) {
+        micAirwindows?.dispose()
+        node.dispose()
+        try { source.disconnect() } catch { /* ignore */ }
+        return
+      }
+
       this.micNode = node
+      this.micAirwindows = micAirwindows
+      const initialChainGeneration = micChainGeneration
       const monitor = ctx.createGain()
       monitor.gain.value = this.monitorWanted ? 1 : 0
       this.monitorGain = monitor
       source.connect(node.input)
-      node.output.connect(monitor)
+      if (micAirwindows) {
+        node.output.connect(micAirwindows.input)
+        micAirwindows.output.connect(monitor)
+      } else {
+        node.output.connect(monitor)
+      }
       monitor.connect(ctx.destination)
       node.setStatusListener((status) => this.handleMicStatus(status))
+      if (initialChainGeneration !== this.micAirwindowsGeneration) void this.rebuildMicAirwindows()
 
       const track = stream.getAudioTracks()[0]
       if (track) {
@@ -420,6 +510,10 @@ export class AutoPitchEngine {
   private teardownMic() {
     this.micGeneration += 1
     this.lastMicStatus = null
+    this.micAirwindows?.dispose()
+    this.micAirwindows = null
+    this.recordingAirwindows = null
+    this.micAirwindowsNeedsRebuild = false
     if (this.micNode) {
       this.micNode.setStatusListener(null)
       this.micNode.dispose()
@@ -518,24 +612,37 @@ export class AutoPitchEngine {
       throw new Error(this.snapshot.micError ?? "Microphone is not available.")
     }
     this.recordTrimFrames = this.snapshot.processing ? node.latencyFrames : 0
-    node.startRecording()
+    this.recordingAirwindows = this.micAirwindows
+    if (this.recordingAirwindows) this.recordingAirwindows.startRecording()
+    else node.startRecording()
     this.update({ recording: true })
   }
 
   async stopRecording(): Promise<RecordedTake | null> {
     const node = this.micNode
-    if (!node || !this.recording) {
-      this.recording = false
-      return null
-    }
-    const pcm = await node.stopRecording()
-    const trim = Math.min(this.recordTrimFrames, Math.floor(pcm.length / 2))
+    const airwindowsRecorder = this.recordingAirwindows
+    if (!this.recording) return null
+    const pcm = airwindowsRecorder
+      ? await airwindowsRecorder.stopRecording()
+      : node
+        ? await node.stopRecording()
+        : new Float32Array(0)
+    // AutoPitch's microphone recorder stores mono PCM, so the trim is in samples,
+    // not stereo frames. Airwindows capture is also mono and follows that same clock.
+    const trim = Math.min(this.recordTrimFrames, pcm.length)
     const trimmed = trim > 0 ? pcm.slice(trim) : pcm
     this.recording = false
+    this.recordingAirwindows = null
     this.recordTrimFrames = 0
     this.update({ recording: false })
+    const shouldRebuild = this.micAirwindowsNeedsRebuild
+    this.micAirwindowsNeedsRebuild = false
+    if (shouldRebuild && (this.liveEnabled || this.monitorWanted)) {
+      await this.rebuildMicAirwindows()
+    }
+    const sampleRate = this.getContext().sampleRate
     this.releaseIfIdle()
-    return { pcm: trimmed, sampleRate: this.getContext().sampleRate }
+    return { pcm: trimmed, sampleRate }
   }
 
   // ------------------------------------------------------------------ inserts

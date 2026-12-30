@@ -1,0 +1,57 @@
+name: Build Airwindows realtime WASM
+
+on:
+  push:
+    branches:
+      - feat/souflee-vocal-engine-v2
+    paths:
+      - scripts/build-airwindows-wasm.sh
+      - .github/workflows/build-airwindows-wasm.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: airwindows-wasm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-commit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout Soufleè
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Checkout pinned MIT-only Airwindows WASM source
+        uses: actions/checkout@v4
+        with:
+          repository: signalsandsorcery/airwindows-wasm-headless
+          ref: fac6a155b9ee653e91aed2ffd5d1e3b1fd012c61
+          path: .vendor/airwindows-wasm
+
+      - name: Install Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 4.0.23
+          actions-cache-folder: emsdk-cache
+
+      - name: Build and smoke-test original Airwindows DSP
+        run: bash scripts/build-airwindows-wasm.sh
+
+      - name: Commit generated WebAssembly runtime
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "${{ github.ref_name }}"
+          git rebase "origin/${{ github.ref_name }}"
+          git add public/wasm/airwindows_fx.mjs public/wasm/airwindows_fx.wasm public/wasm/airwindows-build-info.json docs/licenses/AIRWINDOWS-WASM-LICENSE.md docs/licenses/AIRWINDOWS-WASM-SOURCE.md
+          if git diff --cached --quiet; then
+            echo "Airwindows runtime is already up to date."
+          else
+            git commit -m "Build pinned Airwindows realtime WebAssembly runtime"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi

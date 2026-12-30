@@ -32,6 +32,7 @@ import {
 import { DsButton, DsIconButton } from "./official"
 import { Knob, Switch, VerticalSlider } from "./ui"
 import { AutoPitchPanel } from "./AutoPitchPanel"
+import { AirwindowsPanel } from "./AirwindowsPanel"
 import { useAutoPitch } from "./use-auto-pitch"
 import { AUTOPITCH_SCALES, midiNoteLabel } from "@/src/audio/autopitch/scaleUtils"
 import { AUTOPITCH_PRESETS, type AutoPitchSettings } from "@/src/audio/autopitch/types"
@@ -713,7 +714,7 @@ export function BottomPanel() {
           {ui.bottomTab === "autopitch" ? (
             <AutoPitchCard />
           ) : ui.bottomTab === "effects" && track ? (
-            <EffectsCard track={track} />
+            <AirwindowsPanel track={track} />
           ) : (
             <EditorCard />
           )}

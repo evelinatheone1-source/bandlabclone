@@ -59,6 +59,7 @@ export interface StudioActions {
 }
 
 export interface StudioContextValue {
+  userId: string
   state: StudioState
   doc: StudioDoc
   dispatch: Dispatch<StudioAction>

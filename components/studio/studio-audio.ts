@@ -6,6 +6,8 @@ export interface TrackInsertHandle {
   input: AudioNode
   output: AudioNode
   latencyFrames: number
+  setAirwindowsEnabled?: (effectId: string, enabled: boolean) => void
+  setAirwindowsParameter?: (effectId: string, name: string, value: number) => void
   dispose: () => void
 }
 
@@ -27,6 +29,103 @@ export interface AudioAsset {
 }
 
 const PEAK_BUCKETS = 2400
+
+ 
+const AUDIO_ASSET_DB = "souflee-studio-audio"
+const AUDIO_ASSET_STORE = "assets"
+let audioAssetDbPromise: Promise<IDBDatabase> | null = null
+
+interface StoredAudioAsset {
+  id: string
+  sampleRate: number
+  channelData: Float32Array[]
+  duration: number
+}
+
+function openAudioAssetDb(): Promise<IDBDatabase> {
+  if (typeof indexedDB === "undefined") {
+    return Promise.reject(new Error("This browser does not support local audio storage."))
+  }
+  if (!audioAssetDbPromise) {
+    audioAssetDbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(AUDIO_ASSET_DB, 1)
+      request.onupgradeneeded = () => {
+        const db = request.result
+        if (!db.objectStoreNames.contains(AUDIO_ASSET_STORE)) {
+          db.createObjectStore(AUDIO_ASSET_STORE, { keyPath: "id" })
+        }
+      }
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => {
+        audioAssetDbPromise = null
+        reject(request.error ?? new Error("Could not open local audio storage."))
+      }
+      request.onblocked = () => {
+        audioAssetDbPromise = null
+        reject(new Error("Local audio storage is blocked by another open tab."))
+      }
+    })
+  }
+  return audioAssetDbPromise
+}
+
+/** Persist decoded PCM locally so project regions can be restored after reload. */
+export async function persistAudioAsset(
+  userId: string,
+  bufferId: string,
+  buffer: AudioBuffer,
+): Promise<void> {
+  const db = await openAudioAssetDb()
+  const record: StoredAudioAsset = {
+    id: `${userId}:${bufferId}`,
+    sampleRate: buffer.sampleRate,
+    duration: buffer.duration,
+    channelData: Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+      new Float32Array(buffer.getChannelData(channel)),
+    ),
+  }
+  await new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction(AUDIO_ASSET_STORE, "readwrite")
+    transaction.objectStore(AUDIO_ASSET_STORE).put(record)
+    transaction.oncomplete = () => resolve()
+    transaction.onerror = () => reject(transaction.error ?? new Error("Could not save audio locally."))
+    transaction.onabort = () => reject(transaction.error ?? new Error("Local audio save was interrupted."))
+  })
+}
+
+/** Restore any project PCM assets that are not already present in the live audio cache. */
+export async function restoreAudioAssets(
+  userId: string,
+  bufferIds: string[],
+  audio: StudioAudio,
+): Promise<number> {
+  if (bufferIds.length === 0) return 0
+  const missing = Array.from(new Set(bufferIds)).filter((id) => !audio.assets.has(id))
+  if (missing.length === 0) return 0
+  const db = await openAudioAssetDb()
+  const records = await Promise.all(
+    missing.map((bufferId) => new Promise<StoredAudioAsset | undefined>((resolve, reject) => {
+      const request = db.transaction(AUDIO_ASSET_STORE, "readonly")
+        .objectStore(AUDIO_ASSET_STORE)
+        .get(`${userId}:${bufferId}`)
+      request.onsuccess = () => resolve(request.result as StoredAudioAsset | undefined)
+      request.onerror = () => reject(request.error ?? new Error("Could not read local audio."))
+    })),
+  )
+  const context = audio.ensureContext()
+  let restored = 0
+  for (const record of records) {
+    if (!record || record.channelData.length < 1 || record.channelData.length > 2) continue
+    const frames = record.channelData[0]?.length ?? 0
+    if (frames === 0 || record.channelData.some((channel) => channel.length !== frames)) continue
+    const buffer = context.createBuffer(record.channelData.length, frames, record.sampleRate)
+    record.channelData.forEach((channel, index) => buffer.copyToChannel(channel, index))
+    const bufferId = record.id.slice(record.id.indexOf(":") + 1)
+    audio.assets.set(bufferId, { buffer, peaks: computePeaks(buffer), duration: buffer.duration })
+    restored += 1
+  }
+  return restored
+}
 
 function dbToGain(db: number): number {
   return Math.pow(10, db / 20)
@@ -65,6 +164,7 @@ export class StudioAudio {
   private trackGains = new Map<string, GainNode>()
   private trackPanners = new Map<string, StereoPannerNode>()
   private activeInserts: TrackInsertHandle[] = []
+  private activeInsertsByTrack = new Map<string, TrackInsertHandle>()
   private extraNodes: AudioNode[] = []
   private insertFactory: TrackInsertFactory | null = null
   private playToken = 0
@@ -101,6 +201,14 @@ export class StudioAudio {
   }
 
   assets = new Map<string, AudioAsset>()
+
+  setTrackAirwindowsEnabled(trackId: string, effectId: string, enabled: boolean) {
+    this.activeInsertsByTrack.get(trackId)?.setAirwindowsEnabled?.(effectId, enabled)
+  }
+
+  setTrackAirwindowsParameter(trackId: string, effectId: string, name: string, value: number) {
+    this.activeInsertsByTrack.get(trackId)?.setAirwindowsParameter?.(effectId, name, value)
+  }
 
   setMasterDb(db: number) {
     if (!this.master || !this.ctx) return
@@ -150,7 +258,7 @@ export class StudioAudio {
     const insertTracks = factory
       ? audibleTracks.filter(
           (track) =>
-            track.autopitch?.enabled &&
+            (track.autopitch?.enabled || track.airwindows?.some((effect) => effect.enabled)) &&
             track.regions.some((region) => region.bufferId && this.assets.has(region.bufferId)),
         )
       : []
@@ -185,6 +293,7 @@ export class StudioAudio {
         ...Array.from(created.values()).map((handle) => handle.latencyFrames),
       )
       this.activeInserts = Array.from(created.values())
+      this.activeInsertsByTrack = new Map(created)
       this.schedulePlayback(plans, latencyFrames, startSec, beatsPerSecond, created)
     })()
   }
@@ -265,6 +374,7 @@ export class StudioAudio {
     this.extraNodes = []
     const inserts = this.activeInserts
     this.activeInserts = []
+    this.activeInsertsByTrack.clear()
     inserts.forEach((insert) => {
       try {
         insert.dispose()
