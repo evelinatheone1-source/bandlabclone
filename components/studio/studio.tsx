@@ -79,6 +79,8 @@ function nextId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${idSequence.toString(36)}`
 }
 
+const EMPTY_AIRWINDOWS_CHAIN: Track["airwindows"] = []
+
 const EMPTY_TRACK: Omit<Track, "id" | "name"> = {
   kind: "audio",
   muted: false,
@@ -980,10 +982,11 @@ export function Studio({
   const dirty = serialized !== savedJson
   const engine = useMemo(() => getEngine(), [getEngine])
 
+  const selectedAirwindowsChain = doc.tracks.find((track) => track.id === doc.selectedTrackId)?.airwindows ?? EMPTY_AIRWINDOWS_CHAIN
+
   useEffect(() => {
-    const selectedTrack = doc.tracks.find((track) => track.id === doc.selectedTrackId)
-    engine.setLiveAirwindowsChain(selectedTrack?.airwindows ?? [])
-  }, [doc.selectedTrackId, doc.tracks, engine])
+    engine.setLiveAirwindowsChain(selectedAirwindowsChain)
+  }, [engine, selectedAirwindowsChain])
 
   const handleFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
