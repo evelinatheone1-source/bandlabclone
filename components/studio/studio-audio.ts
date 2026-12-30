@@ -35,6 +35,28 @@ function dbToGain(db: number): number {
   return Math.pow(10, db / 20)
 }
 
+/**
+ * decodeAudioData that also works on older iOS Safari builds whose promise form is missing.
+ * Each attempt gets its own ArrayBuffer copy because a failed decode can detach the input.
+ */
+export async function decodeAudioBuffer(context: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+  try {
+    return await context.decodeAudioData(data.slice(0))
+  } catch (firstError) {
+    const copy = data.slice(0)
+    try {
+      return await new Promise<AudioBuffer>((resolve, reject) => {
+        const maybe = context.decodeAudioData(copy, resolve, reject)
+        if (maybe && typeof (maybe as Promise<AudioBuffer>).then === "function") {
+          ;(maybe as Promise<AudioBuffer>).then(resolve, reject)
+        }
+      })
+    } catch {
+      throw firstError
+    }
+  }
+}
+
 export function computePeaks(buffer: AudioBuffer): Float32Array {
   const peaks = new Float32Array(PEAK_BUCKETS)
   const channels = Math.min(buffer.numberOfChannels, 2)
@@ -102,7 +124,10 @@ export class StudioAudio {
   async decodeFile(bufferId: string, file: File): Promise<AudioAsset> {
     const ctx = this.ensureContext()
     const data = await file.arrayBuffer()
-    const buffer = await ctx.decodeAudioData(data)
+    const buffer = await decodeAudioBuffer(ctx, data)
+    if (!buffer.length || !Number.isFinite(buffer.duration) || buffer.duration <= 0) {
+      throw new Error("The audio file is empty.")
+    }
     const asset: AudioAsset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
     this.assets.set(bufferId, asset)
     return asset

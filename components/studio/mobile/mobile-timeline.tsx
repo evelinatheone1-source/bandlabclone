@@ -13,22 +13,19 @@ import {
 import { cn } from "@/lib/utils"
 import { useStudio } from "../studio-context"
 import { BEATS_PER_BAR, clamp, formatBarsBeats, formatTime, mobilePxPerBeat, TRACK_COLORS } from "../studio-state"
-import { LiveRecordingWaveform } from "../live-recording-waveform"
-import {
-  MobileIconAutomation,
-  MobileIconMagnet,
-  MobileIconNotePlus,
-  MobileIconPlus,
-  MobileIconTrackMic,
-} from "../mobile-icons"
+import { MobileIconAutomation, MobileIconMagnet, MobileIconNotePlus } from "../mobile-icons"
 import { MobileClip } from "./mobile-clip"
-import { PLAYHEAD_ANCHOR_X, ROW_HEIGHT, RULER_BAND, SPARE_ROWS } from "./geometry"
+import { MobileTrackRail, type MobileTrackRailHandle } from "./mobile-track-rail"
+import type { FxPreset } from "./fx-presets"
+import { PLAYHEAD_ANCHOR_X, RAIL_EXPANDED_WIDTH, ROW_HEIGHT, RULER_BAND, SPARE_ROWS } from "./geometry"
 
 interface View {
   left: number
   top: number
   width: number
 }
+
+const NO_PRESETS: FxPreset[] = []
 
 export function MobileTimeline({
   onAddTrack,
@@ -55,6 +52,7 @@ export function MobileTimeline({
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const worldRef = useRef<HTMLDivElement | null>(null)
   const viewportRef = useRef<HTMLDivElement | null>(null)
+  const railRef = useRef<MobileTrackRailHandle | null>(null)
   const frameRef = useRef(0)
   const scrubPointerRef = useRef<number | null>(null)
   const playOriginBeatRef = useRef(0)
@@ -106,15 +104,20 @@ export function MobileTimeline({
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = 0
       syncView()
-      if (uiPlayingRef.current) return
       const el = scrollerRef.current
       if (!el) return
+      // The headers follow the raw scroll offset so a swipe collapses them in the same frame.
+      railRef.current?.setOffset(el.scrollLeft)
+      if (uiPlayingRef.current) return
       actions.seek(clamp(el.scrollLeft / pxPerBeatRef.current, 0, totalBeatsRef.current))
     })
   }, [actions, syncView])
 
   // The studio's paint() calls this on every playback tick; the world slides under the fixed playhead.
   const syncFollower = useCallback((beats: number, currentPxPerBeat: number) => {
+    // While playing, the effective scroll offset is the playhead position: beat 0 of the content sits
+    // `beats * pxPerBeat` left of the anchor, which is the same pixel the paused scroller would be at.
+    railRef.current?.setOffset(beats * currentPxPerBeat)
     const world = worldRef.current
     if (!world || !uiPlayingRef.current) return
     const shift = (beats - playOriginBeatRef.current) * currentPxPerBeat
@@ -155,6 +158,11 @@ export function MobileTimeline({
     const target = clamp(doc.playhead * pxPerBeat, 0, Math.max(0, el.scrollWidth - el.clientWidth))
     if (Math.abs(el.scrollLeft - target) > 1) el.scrollLeft = target
   }, [doc.playhead, pxPerBeat, ui.playing])
+
+  // First paint and zoom changes: put the headers at the playhead's offset before the browser paints.
+  useLayoutEffect(() => {
+    railRef.current?.setOffset(clamp(doc.playhead, 0, totalBeats) * pxPerBeat)
+  }, [doc.playhead, pxPerBeat, totalBeats])
 
   useLayoutEffect(() => {
     syncView()
@@ -352,18 +360,6 @@ export function MobileTimeline({
                     style={{ left: PLAYHEAD_ANCHOR_X }}
                   />
 
-                  {track.id === doc.selectedTrackId || ui.recordingTrackId === track.id ? (
-                    <div className="pointer-events-none absolute top-[2px] right-0 bottom-[2px]" style={{ left: PLAYHEAD_ANCHOR_X }}>
-                      <LiveRecordingWaveform
-                        trackId={track.id}
-                        recording={ui.recording}
-                        recordingTrackId={ui.recordingTrackId}
-                        startPx={(ui.recordingStartBeat ?? 0) * pxPerBeat}
-                        color={color}
-                      />
-                    </div>
-                  ) : null}
-
                   {track.regions.map((region) => {
                     const selected = ui.selectedRegionId === region.id
                     const linked = Boolean(region.linkedTo && region.linkedTo === ui.selectedRegionId)
@@ -466,67 +462,24 @@ export function MobileTimeline({
         <MobileIconMagnet size={14.7} />
       </button>
 
-      {/* Track rail */}
-      <div className="pointer-events-none absolute top-0 bottom-0 left-0 z-30 w-14 overflow-hidden">
+      {/* Track rail: headers open across the gutter left of beat 0 and collapse with the timeline scroll. */}
+      <div
+        className="pointer-events-none absolute top-0 bottom-0 left-0 z-30 overflow-hidden"
+        style={{ width: RAIL_EXPANDED_WIDTH }}
+      >
         <div
           className="absolute inset-x-0 top-0"
           style={{ transform: `translate3d(0, ${RULER_BAND - view.top}px, 0)` }}
         >
-          {doc.tracks.map((track, row) => {
-            const color = track.color ?? TRACK_COLORS[row % TRACK_COLORS.length]
-            const isSelectedTrack = track.id === doc.selectedTrackId
-            const title = track.name || (track.kind === "voice" ? "Voice/Audio" : `Track ${row + 1}`)
-            const presetId = track.fxPresetId
-            const hasPreset =
-              Boolean(presetId) && (doc.fx?.presets.some((preset) => preset.id === presetId) ?? false)
-            const hasFx = hasPreset || track.reverb > 0 || track.autopitch.enabled
-            return (
-              <div
-                key={track.id}
-                className="pointer-events-auto relative w-14"
-                style={{
-                  height: ROW_HEIGHT,
-                  backgroundColor: isSelectedTrack ? `rgba(${hexToRgb(color)}, 0.2)` : "#010101",
-                }}
-              >
-                <button
-                  type="button"
-                  aria-label={`Select ${title}`}
-                  aria-pressed={isSelectedTrack}
-                  onClick={() => actions.selectTrack(track.id)}
-                  className="absolute top-[13.6px] left-[5.8px] flex size-11 items-center justify-center rounded-full active:bg-white/10"
-                  style={{ color }}
-                >
-                  <MobileIconTrackMic size={22} />
-                </button>
-                {hasFx ? (
-                  <button
-                    type="button"
-                    aria-label={`${title} effects`}
-                    title={`${title} FX`}
-                    onClick={() => {
-                      actions.selectTrack(track.id)
-                      onOpenFx()
-                    }}
-                    className="absolute top-[53px] left-[8px] flex h-[15.7px] w-[19.7px] items-center justify-center rounded-full text-[10px] leading-none font-bold text-ink italic"
-                    style={{ backgroundColor: `rgba(${hexToRgb(color)}, 0.6)` }}
-                  >
-                    FX
-                  </button>
-                ) : null}
-              </div>
-            )
-          })}
-          <button
-            type="button"
-            aria-label="Add track"
-            title="Add track"
-            onClick={onAddTrack}
-            className="pointer-events-auto absolute left-[4px] flex size-12 items-center justify-center rounded-[10px] bg-panel-2 text-fg active:bg-white/20"
-            style={{ top: rowsHeight + 4 }}
-          >
-            <MobileIconPlus size={19} />
-          </button>
+          <MobileTrackRail
+            ref={railRef}
+            tracks={doc.tracks}
+            selectedTrackId={doc.selectedTrackId}
+            presets={doc.fx?.presets ?? NO_PRESETS}
+            onSelectTrack={actions.selectTrack}
+            onOpenFx={onOpenFx}
+            onAddTrack={onAddTrack}
+          />
         </div>
       </div>
 

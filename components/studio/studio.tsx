@@ -16,12 +16,8 @@ import { CONFETTI_ANIMATION } from "@/lib/bandlab-official"
 import { createClient } from "@/lib/supabase/client"
 import { StudioContext, type StudioActions, type StudioContextValue, type UiState } from "./studio-context"
 import {
-  WAVEFORM_RECORD_FAILED,
-  WAVEFORM_RECORD_FINISHED,
-  WAVEFORM_RECORD_TOGGLE,
-} from "./live-recording-waveform"
-import {
   BEATS_PER_BAR,
+  createInitialDoc,
   createInitialState,
   formatBarsBeats,
   formatTime,
@@ -30,9 +26,9 @@ import {
   type StudioDoc,
   type Track,
 } from "./studio-state"
-import { StudioAudio, computePeaks, renderMixdown } from "./studio-audio"
+import { StudioAudio, computePeaks, decodeAudioBuffer, renderMixdown } from "./studio-audio"
+import { VoiceRecorder } from "./voice-recorder"
 import { createTrackFxHandle } from "./track-fx"
-import { createDemoDoc, DEMO_SELECTED_REGION_ID, ensureDemoAssets } from "./demo-project"
 import {
   AutoPitchEngine,
   buildProcessorSettings,
@@ -56,6 +52,7 @@ const INITIAL_UI: UiState = {
   recording: false,
   recordingTrackId: null,
   recordingStartBeat: null,
+  recordingViewTrackId: null,
   panelOpen: true,
   bottomTab: "autopitch",
   sideTab: null,
@@ -69,7 +66,7 @@ const INITIAL_UI: UiState = {
   automationVisible: false,
   stretchMode: false,
   musicalTyping: false,
-  selectedRegionId: DEMO_SELECTED_REGION_ID,
+  selectedRegionId: null,
   screenRecording: false,
   dropActive: false,
 }
@@ -105,7 +102,7 @@ export function Studio({
   layout?: "auto" | "phone" | "desktop"
 }) {
   const router = useRouter()
-  const [state, dispatch] = useReducer(studioReducer, initialDoc ?? createDemoDoc(), createInitialState)
+  const [state, dispatch] = useReducer(studioReducer, initialDoc ?? createInitialDoc(), createInitialState)
   const doc = state.doc
   const [ui, setUiState] = useState<UiState>(INITIAL_UI)
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(state.doc))
@@ -134,6 +131,11 @@ export function Studio({
   const getAudioRef = useRef<(() => StudioAudio) | null>(null)
   const engineRef = useRef<AutoPitchEngine | null>(null)
   const engineDisposeTimerRef = useRef<number | null>(null)
+  const recorderRef = useRef<VoiceRecorder | null>(null)
+  const getRecorder = useCallback((): VoiceRecorder => {
+    if (!recorderRef.current) recorderRef.current = new VoiceRecorder()
+    return recorderRef.current
+  }, [])
 
   const createEngine = useCallback(
     (): AutoPitchEngine =>
@@ -160,7 +162,6 @@ export function Studio({
       })
       audio.setFxFactory((context, preset) => createTrackFxHandle(context, preset))
       audioRef.current = audio
-      ensureDemoAssets(audio, docRef.current)
     }
     return audioRef.current
   }, [createEngine])
@@ -182,7 +183,7 @@ export function Studio({
   const playheadRef = useRef(doc.playhead)
   const playingRef = useRef(false)
   const recordingRef = useRef(false)
-  const finishRecordingRef = useRef<(() => void) | null>(null)
+  const pendingRecordRef = useRef(false)
   const anchorRef = useRef({ wall: 0, beats: 0 })
   const nextClickRef = useRef(0)
   const rafRef = useRef<number | null>(null)
@@ -221,22 +222,21 @@ export function Studio({
   )
 
   const pauseTransport = useCallback(() => {
-    // Stopping the transport (space bar, stop button, project end) while a
-    // vocal take is recording finalizes the take instead of dropping it.
-    if (recordingRef.current && finishRecordingRef.current) {
-      finishRecordingRef.current()
+    // Stopping the transport (space bar, stop button, project end) while a vocal take is
+    // recording finalizes the take instead of dropping it.
+    if (recordingRef.current || pendingRecordRef.current) {
+      stopRecordingRef.current?.()
       return
     }
     if (!playingRef.current) return
     playingRef.current = false
-    recordingRef.current = false
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current)
       rafRef.current = null
     }
     getAudio().stop()
     dispatch({ type: "SET_PLAYHEAD", beats: playheadRef.current })
-    setUiState((prev) => ({ ...prev, playing: false, recording: false }))
+    setUiState((prev) => ({ ...prev, playing: false }))
   }, [getAudio])
 
   const tick = useCallback(() => {
@@ -334,83 +334,122 @@ export function Studio({
   }, [pauseTransport, seek])
 
   const recordingStartBeatRef = useRef(0)
+  const recordingTrackIdRef = useRef<string | null>(null)
+  const stopRecordingRef = useRef<(() => void) | null>(null)
 
-  const finishRecording = useCallback(() => {
-    if (!recordingRef.current) return
-    window.dispatchEvent(
-      new CustomEvent(WAVEFORM_RECORD_TOGGLE, {
-        detail: { trackId: uiRef.current.recordingTrackId ?? docRef.current.selectedTrackId },
-      }),
-    )
-  }, [])
+  const stopRecording = useCallback(() => {
+    const recorder = getRecorder()
+    const capturing = recordingRef.current
+    pendingRecordRef.current = false
+    recordingRef.current = false
 
-  finishRecordingRef.current = finishRecording
-
-  useEffect(() => {
-    const onFinished = (event: Event) => {
-      const { trackId, blob } = (event as CustomEvent<{ trackId: string; blob: Blob }>).detail
-      recordingRef.current = false
-      setUiState((previous) => ({ ...previous, recording: false, recordingTrackId: null, recordingStartBeat: null }))
-      pauseTransport()
-      void (async () => {
-        try {
-          if (!blob.size) throw new Error("No audio was captured.")
-          const ctx = getAudio().ensureContext()
-          const buffer = await ctx.decodeAudioData(await blob.arrayBuffer())
-          const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
-          const bufferId = nextId("buf")
-          getAudio().assets.set(bufferId, asset)
-          const current = docRef.current
-          const track = current.tracks.find((candidate) => candidate.id === trackId)
-          if (!track) throw new Error("The recorded track is no longer available.")
-          const start = Math.max(0, Math.min(current.projectBars * BEATS_PER_BAR, recordingStartBeatRef.current))
-          const length = Math.max(1, asset.duration * (current.bpm / 60))
-          const region = { id: nextId("region"), name: "", start, length, bufferId }
-          dispatch({ type: "ADD_REGION", trackId: track.id, region })
-          if (!track.name) dispatch({ type: "SET_TRACK_NAME", id: track.id, name: "Vocal take" })
-          setUiState((previous) => ({
-            ...previous,
-            assetsVersion: previous.assetsVersion + 1,
-            selectedRegionId: region.id,
-            regionNameActive: false,
-          }))
-        } catch (error) {
-          showNotice(error instanceof Error ? error.message : "Could not store the recorded take.")
-        }
-      })()
+    // Freeze the timeline and stop the clock in the same tap as the microphone.
+    playingRef.current = false
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
     }
-    const onFailed = (event: Event) => {
-      const { message } = (event as CustomEvent<{ trackId: string; message: string }>).detail
-      recordingRef.current = false
-      setUiState((previous) => ({ ...previous, recording: false, recordingTrackId: null, recordingStartBeat: null }))
-      pauseTransport()
-      showNotice(message)
-    }
-    window.addEventListener(WAVEFORM_RECORD_FINISHED, onFinished)
-    window.addEventListener(WAVEFORM_RECORD_FAILED, onFailed)
-    return () => {
-      window.removeEventListener(WAVEFORM_RECORD_FINISHED, onFinished)
-      window.removeEventListener(WAVEFORM_RECORD_FAILED, onFailed)
-    }
-  }, [dispatch, getAudio, pauseTransport, showNotice])
+    getAudio().stop()
+    dispatch({ type: "SET_PLAYHEAD", beats: playheadRef.current })
+    setUiState((prev) => ({ ...prev, playing: false, recording: false }))
+    paint()
 
-  const toggleRecord = useCallback(() => {
-    if (recordingRef.current) {
-      finishRecording()
+    if (!capturing || !recorder.isCapturing()) {
+      recorder.cancel()
+      setUiState((prev) => ({
+        ...prev,
+        recordingTrackId: null,
+        recordingStartBeat: null,
+        recordingViewTrackId: null,
+      }))
       return
     }
-    recordingRef.current = true
-    recordingStartBeatRef.current = playheadRef.current
+
+    const trackId = recordingTrackIdRef.current ?? docRef.current.selectedTrackId
+    const startBeat = recordingStartBeatRef.current
+    // `recorder.stop()` stops the MediaRecorder and every mic track before its first await.
+    const take = recorder.stop()
+    setUiState((prev) => ({ ...prev, recordingTrackId: null, recordingStartBeat: null }))
+    void (async () => {
+      try {
+        const blob = await take
+        const ctx = getAudio().ensureContext()
+        const buffer = await decodeAudioBuffer(ctx, await blob.arrayBuffer())
+        const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
+        const bufferId = nextId("buf")
+        getAudio().assets.set(bufferId, asset)
+        const current = docRef.current
+        const track = current.tracks.find((candidate) => candidate.id === trackId)
+        if (!track) throw new Error("The recorded track is no longer available.")
+        const start = Math.max(0, Math.min(current.projectBars * BEATS_PER_BAR, startBeat))
+        const length = Math.max(BEATS_PER_BAR / 16, asset.duration * (current.bpm / 60))
+        const region = { id: nextId("region"), name: "", start, length, bufferId }
+        dispatch({ type: "ADD_REGION", trackId: track.id, region })
+        if (!track.name) dispatch({ type: "SET_TRACK_NAME", id: track.id, name: "Vocal take" })
+        setUiState((previous) => ({
+          ...previous,
+          assetsVersion: previous.assetsVersion + 1,
+          selectedRegionId: region.id,
+          regionNameActive: false,
+          recordingViewTrackId: track.id,
+        }))
+      } catch (error) {
+        showNotice(error instanceof Error ? error.message : "Could not store the recorded take.")
+        setUiState((prev) => (prev.recordingViewTrackId ? { ...prev, recordingViewTrackId: null } : prev))
+      }
+    })()
+  }, [dispatch, getAudio, getRecorder, paint, showNotice])
+
+  stopRecordingRef.current = stopRecording
+
+  const toggleRecord = useCallback(() => {
+    if (recordingRef.current || pendingRecordRef.current) {
+      stopRecording()
+      return
+    }
     const trackId = docRef.current.selectedTrackId
-    if (!playingRef.current) startTransport(playheadRef.current)
+    if (!docRef.current.tracks.some((track) => track.id === trackId)) return
+    const startBeat = playheadRef.current
+    pendingRecordRef.current = true
+    recordingTrackIdRef.current = trackId
+    recordingStartBeatRef.current = startBeat
     setUiState((prev) => ({
       ...prev,
       recording: true,
       recordingTrackId: trackId,
-      recordingStartBeat: recordingStartBeatRef.current,
+      recordingStartBeat: startBeat,
+      recordingViewTrackId: trackId,
+      selectedRegionId: null,
     }))
-    window.dispatchEvent(new CustomEvent(WAVEFORM_RECORD_TOGGLE, { detail: { trackId } }))
-  }, [finishRecording, startTransport])
+    const recorder = getRecorder()
+    void (async () => {
+      try {
+        await recorder.start(getAudio().ensureContext())
+      } catch (error) {
+        if (!pendingRecordRef.current) return
+        pendingRecordRef.current = false
+        recordingRef.current = false
+        setUiState((prev) => ({
+          ...prev,
+          recording: false,
+          recordingTrackId: null,
+          recordingStartBeat: null,
+          recordingViewTrackId: null,
+        }))
+        showNotice(error instanceof Error ? error.message : "Microphone access was denied.")
+        return
+      }
+      if (!pendingRecordRef.current) {
+        recorder.cancel()
+        return
+      }
+      pendingRecordRef.current = false
+      recordingRef.current = true
+      recordingStartBeatRef.current = playheadRef.current
+      setUiState((prev) => ({ ...prev, recordingStartBeat: recordingStartBeatRef.current }))
+      startTransport(playheadRef.current)
+    })()
+  }, [getAudio, getRecorder, showNotice, startTransport, stopRecording])
 
   const undo = useCallback(() => {
     dispatch({ type: "UNDO" })
@@ -480,10 +519,16 @@ export function Studio({
 
   const importFiles = useCallback(
     async (files: File[], beat?: number) => {
+      if (files.length === 0) return
       const audioFiles = files.filter(
-        (file) => file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name),
+        (file) =>
+          file.type.startsWith("audio/") ||
+          /\.(mp3|m4a|mp4|wav|wave|aac|ogg|oga|opus|flac|aif|aiff|caf|webm)$/i.test(file.name),
       )
-      if (audioFiles.length === 0) return
+      if (audioFiles.length === 0) {
+        showNotice("That file isn't an audio clip. Choose an MP3, M4A, WAV or AAC file.")
+        return
+      }
       const audio = getAudio()
       const initial = docRef.current
       const virtualTracks: Track[] = initial.tracks.map((track) => ({
@@ -491,14 +536,15 @@ export function Studio({
         regions: track.regions.map((region) => ({ ...region })),
       }))
       let selectedId = initial.selectedTrackId
-      const start = Math.max(0, beat ?? 0)
+      const start = Math.max(0, beat ?? playheadRef.current)
 
       for (const file of audioFiles) {
         const bufferId = nextId("buf")
         try {
+          // decodeAudioData rejects unsupported or corrupt files; surface that to the user.
           const asset = await audio.decodeFile(bufferId, file)
           const bpm = docRef.current.bpm
-          const lengthBeats = Math.max(1, asset.duration * (bpm / 60))
+          const lengthBeats = Math.max(BEATS_PER_BAR / 16, asset.duration * (bpm / 60))
           let target = virtualTracks.find((track) => track.id === selectedId)
           const overlaps =
             target?.regions.some(
@@ -526,6 +572,7 @@ export function Studio({
             bufferId,
           }
           target.regions.push(region)
+          dispatch({ type: "SELECT_TRACK", id: target.id })
           dispatch({ type: "ADD_REGION", trackId: target.id, region })
           setUiState((prev) => ({
             ...prev,
@@ -533,13 +580,15 @@ export function Studio({
             selectedRegionId: region.id,
             regionNameActive: false,
             panelOpen: true,
+            recordingViewTrackId: null,
           }))
         } catch (error) {
-          console.error("[v0] Could not decode audio file:", file.name, error)
+          console.log("[v0] Could not decode audio file:", file.name, error)
+          showNotice(`Couldn't decode "${file.name}". Try a different audio file.`)
         }
       }
     },
-    [getAudio],
+    [getAudio, showNotice],
   )
 
   const addTrack = useCallback((options?: { name?: string; kind?: Track["kind"] }) => {
@@ -733,6 +782,8 @@ export function Studio({
       // auto-dismiss of a notice raised while mounting (e.g. an imported FX preset) and pin it on screen.
       audioRef.current?.dispose()
       audioRef.current = null
+      recorderRef.current?.dispose()
+      recorderRef.current = null
     }
   }, [])
 
@@ -929,12 +980,13 @@ export function Studio({
   const serialized = useMemo(() => JSON.stringify(doc), [doc])
   const dirty = serialized !== savedJson
   const engine = useMemo(() => getEngine(), [getEngine])
+  const recorder = getRecorder()
 
   const handleFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(event.target.files ?? [])
       event.target.value = ""
-      if (files.length) void importFiles(files, 0)
+      if (files.length) void importFiles(files)
     },
     [importFiles],
   )
@@ -959,6 +1011,7 @@ export function Studio({
       mobileTimeDisplayElRef,
       mobileTimeTenthsElRef,
       getAudio,
+      recorder,
       engine,
     }),
     [
@@ -980,6 +1033,7 @@ export function Studio({
       mobileTimeDisplayElRef,
       mobileTimeTenthsElRef,
       getAudio,
+      recorder,
       engine,
     ],
   )
@@ -1034,18 +1088,30 @@ export function Studio({
               {notice}
             </div>
           ) : null}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="audio/*"
-            multiple
-            className="hidden"
-            onChange={handleFileChange}
-          />
         </div>
         <div className={cn("relative z-10 h-full w-full", phoneLayout ? "block" : desktopLayout ? "hidden" : "md:hidden")}>
           <MobileStudio />
         </div>
+        {/* Kept out of the `hidden` desktop tree and off `display:none` so iOS Safari opens the picker. */}
+        <input
+          ref={fileInputRef}
+          id="studio-file-input"
+          type="file"
+          accept="audio/*,.mp3,.m4a,.mp4,.wav,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.caf,.webm"
+          multiple
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={handleFileChange}
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: 1,
+            height: 1,
+            opacity: 0,
+            pointerEvents: "none",
+          }}
+        />
         {celebration > 0 ? (
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
             <LottiePlayer

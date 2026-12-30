@@ -38,6 +38,10 @@ import {
 } from "./mobile-icons"
 import { MobileSheet, type MobileSheetTab } from "./mobile/mobile-sheet"
 import { MobileTimeline } from "./mobile/mobile-timeline"
+import { MobileRecordingView } from "./mobile/mobile-recording-view"
+import { MobileAutoPitch } from "./mobile/mobile-autopitch"
+import { AutoPitchGlyphIcon } from "./mobile/autopitch-icons"
+import { autoPitchPreset } from "./mobile/autopitch-presets"
 import { MobileFxChain } from "./mobile/mobile-fx-chain"
 import { MobilePresetLibrary } from "./mobile/mobile-preset-library"
 import { useFxLibrary } from "./mobile/fx-library"
@@ -174,17 +178,24 @@ function NewTrackSheet({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="grid shrink-0 grid-cols-3 gap-2 pt-3">
-          <button
-            type="button"
-            onClick={() => {
-              onClose()
-              actions.openFilePicker()
-            }}
-            className="flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl bg-panel-2 text-fg active:bg-elev-3"
-          >
+          {/* A real file input laid over the tile: iOS Safari only opens the picker from a direct tap. */}
+          <label className="relative flex min-h-[72px] cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl bg-panel-2 text-fg active:bg-elev-3">
             <IconNotePlus size={24} />
             <span className="text-[14px] font-semibold">Import</span>
-          </button>
+            <input
+              type="file"
+              accept="audio/*,.mp3,.m4a,.mp4,.wav,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.caf,.webm"
+              multiple
+              aria-label="Import audio files"
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? [])
+                event.target.value = ""
+                onClose()
+                if (files.length) void actions.importFiles(files)
+              }}
+              className="absolute inset-0 size-full cursor-pointer opacity-0"
+            />
+          </label>
           <button
             type="button"
             onClick={() => openDiscovery("loops")}
@@ -229,7 +240,7 @@ interface TransportItem {
 }
 
 export function MobileStudio() {
-  const { doc, state, ui, dispatch, actions, dirty, savedLabel, notice, engine, updateUi } = useStudio()
+  const { doc, state, ui, dispatch, actions, dirty, savedLabel, notice, engine, showNotice, updateUi } = useStudio()
   const router = useRouter()
   const fx = useFxLibrary()
   const [newTrackOpen, setNewTrackOpen] = useState(false)
@@ -240,7 +251,25 @@ export function MobileStudio() {
   const [libraryDialog, setLibraryDialog] = useState<"refine" | null>(null)
   const [libraryTab, setLibraryTab] = useState<FxTabId>("new")
 
+  const track = doc.tracks.find((candidate) => candidate.id === doc.selectedTrackId) ?? doc.tracks[0]
+  const autoPitchOn = Boolean(track?.autopitch.enabled && track.autopitch.amount > 0)
+  const autoPitch = autoPitchPreset(track?.autopitchPresetId)
+  const recordingView = ui.recording || ui.recordingViewTrackId !== null
+
+  // Recording takes over the whole middle of the studio: panels and pickers step aside.
+  useEffect(() => {
+    if (!ui.recording) return
+    setSheet(null)
+    setFxOpen(false)
+    setChainPresetId(null)
+    setNewTrackOpen(false)
+    actions.closePanel()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.recording])
+
   const openSheet = (tab: MobileSheetTab) => {
+    if (ui.recording) return
+    if (ui.recordingViewTrackId) updateUi({ recordingViewTrackId: null })
     setFxOpen(false)
     setSheet(tab)
     actions.openPanel(tab)
@@ -252,6 +281,8 @@ export function MobileStudio() {
   }
 
   const openFx = () => {
+    if (ui.recording) return
+    if (ui.recordingViewTrackId) updateUi({ recordingViewTrackId: null })
     if (sheet) {
       setSheet(null)
       actions.closePanel()
@@ -266,37 +297,40 @@ export function MobileStudio() {
     else if (sheet) closeSheet()
   }
 
+  const recording = ui.recording
   const transport: TransportItem[] = [
     {
       key: "settings",
       label: "Track settings",
       onPress: () => openSheet("editor"),
+      disabled: recording,
       content: <MobileIconSliders size={23} />,
-      className: "text-fg active:bg-white/10",
+      className: recording ? "text-white/25" : "text-fg active:bg-white/10",
     },
     {
       key: "undo",
       label: "Undo",
       onPress: actions.undo,
-      disabled: state.past.length === 0,
+      disabled: recording || state.past.length === 0,
       content: <MobileIconUndo size={20} />,
-      className: state.past.length === 0 ? "text-white/30" : "text-fg active:bg-white/10",
+      className: recording || state.past.length === 0 ? "text-white/25" : "text-fg active:bg-white/10",
     },
     {
       key: "start",
       label: "Go to start",
       onPress: actions.jumpToStart,
+      disabled: recording,
       content: <MobileIconSkipBack size={18} />,
-      className: "text-fg active:bg-white/10",
+      className: recording ? "text-white/25" : "text-fg active:bg-white/10",
     },
     {
       key: "record",
-      label: ui.recording ? "Stop recording" : "Start recording",
+      label: recording ? "Stop recording" : "Start recording",
       onPress: actions.toggleRecord,
-      pressed: ui.recording,
-      content: ui.recording ? (
-        <span className="flex size-11 items-center justify-center rounded-full border-2 border-brand">
-          <span className="size-[16px] rounded-[4px] bg-brand" />
+      pressed: recording,
+      content: recording ? (
+        <span className="flex size-11 items-center justify-center rounded-full bg-brand">
+          <span className="size-[17px] rounded-[5px] bg-[#8c1610]" />
         </span>
       ) : (
         <span className="size-11 rounded-full bg-brand" />
@@ -307,24 +341,26 @@ export function MobileStudio() {
       key: "play",
       label: ui.playing ? "Pause" : "Play",
       onPress: actions.togglePlay,
+      disabled: recording,
       content: ui.playing ? <PauseGlyph /> : <MobileIconPlay size={19.7} />,
-      className: "text-fg active:bg-white/10",
+      className: recording ? "text-white/25" : "text-fg active:bg-white/10",
     },
     {
       key: "redo",
       label: "Redo",
       onPress: actions.redo,
-      disabled: state.future.length === 0,
+      disabled: recording || state.future.length === 0,
       content: <MobileIconRedo size={20} />,
-      className: state.future.length === 0 ? "text-white/30" : "text-fg active:bg-white/10",
+      className: recording || state.future.length === 0 ? "text-white/25" : "text-fg active:bg-white/10",
     },
     {
       key: "metronome",
       label: doc.metronome ? "Turn metronome off" : "Turn metronome on",
       onPress: () => dispatch({ type: "TOGGLE_METRONOME" }),
+      disabled: recording,
       pressed: doc.metronome,
       content: <MobileIconMetronome size={20} />,
-      className: cn(doc.metronome ? "text-green" : "text-fg", "active:bg-white/10"),
+      className: cn(doc.metronome ? "text-green" : recording ? "text-white/25" : "text-fg", "active:bg-white/10"),
     },
   ]
 
@@ -384,7 +420,13 @@ export function MobileStudio() {
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <MobileTimeline onAddTrack={() => setNewTrackOpen(true)} onOpenSheet={openSheet} onOpenFx={openFx} />
+        {recordingView ? (
+          <MobileRecordingView onClose={() => updateUi({ recordingViewTrackId: null })} />
+        ) : sheet === "autopitch" ? (
+          <MobileAutoPitch onClose={closeSheet} />
+        ) : (
+          <MobileTimeline onAddTrack={() => setNewTrackOpen(true)} onOpenSheet={openSheet} onOpenFx={openFx} />
+        )}
         {fxOpen ? (
           <MobilePresetLibrary
             fx={fx}
@@ -407,16 +449,21 @@ export function MobileStudio() {
         style={{ paddingBottom: "max(env(safe-area-inset-bottom), 40px)" } as CSSProperties}
       >
         <div className="relative mt-[8.3px] h-[35.7px]">
-          <div className="absolute top-0 left-[18.7px] h-full w-[180.6px] rounded-full bg-panel-2">
+          <div className="absolute top-0 left-[18.7px] h-full w-[188px] rounded-full bg-panel-2">
             <button
               type="button"
               aria-label="Microphone input"
               title="Microphone input"
+              disabled={recording}
               onClick={() => {
                 void engine.acquireMic()
                 void engine.refreshDevices()
               }}
-              className="absolute top-0 left-0 flex h-full w-[53.3px] items-center justify-start rounded-full pr-2 pl-[6.2px] text-fg active:bg-white/10"
+              className={cn(
+                "absolute top-0 left-0 flex h-full w-[44px] items-center justify-center rounded-full",
+                autoPitchOn ? "bg-white text-[#0f1113]" : "text-fg active:bg-white/10",
+                recording && "opacity-40",
+              )}
             >
               <MobileIconMic size={18.5} />
             </button>
@@ -424,8 +471,9 @@ export function MobileStudio() {
               type="button"
               aria-label="Effects presets"
               title="Effects"
+              disabled={recording}
               onClick={openFx}
-              className="absolute top-[2px] left-[53.3px] h-[31.7px] w-[28px] rounded-[7px] active:opacity-80"
+              className={cn("absolute top-[2px] left-[52px] h-[31.7px] w-[28px] rounded-[7px] active:opacity-80", recording && "opacity-40")}
             >
               <PresetCover
                 src={fx.active.cover}
@@ -443,10 +491,31 @@ export function MobileStudio() {
               aria-label="AutoPitch"
               aria-pressed={sheet === "autopitch"}
               title="AutoPitch"
-              onClick={() => openSheet("autopitch")}
-              className="absolute top-0 right-0 left-[81.3px] flex h-full items-center gap-[5.5px] pl-[21px] text-fg active:opacity-80"
+              disabled={recording}
+              onClick={() => (sheet === "autopitch" ? closeSheet() : openSheet("autopitch"))}
+              className={cn(
+                "absolute top-0 right-[2px] left-[86px] flex h-full items-center gap-[6px] rounded-full pr-2 pl-[8px] active:opacity-85",
+                sheet === "autopitch" ? "bg-white text-[#0f1113]" : "text-fg",
+                recording && "opacity-40",
+              )}
             >
-              <MobileIconAutoPitch size={18} />
+              <span className="relative flex size-[20px] shrink-0 items-center justify-center">
+                {autoPitch ? (
+                  <AutoPitchGlyphIcon name={autoPitch.glyph} size={18} strokeWidth={1.9} />
+                ) : (
+                  <MobileIconAutoPitch size={18} />
+                )}
+                {autoPitchOn ? (
+                  <span
+                    className={cn(
+                      "pointer-events-none absolute -top-[9px] -left-[5px] rounded-full px-[4px] text-[8px] leading-[12px] font-bold",
+                      sheet === "autopitch" ? "bg-[#0f1113] text-white" : "bg-white text-[#0f1113]",
+                    )}
+                  >
+                    On
+                  </span>
+                ) : null}
+              </span>
               <span className="text-[12px] leading-none font-semibold whitespace-nowrap">AutoPitch</span>
             </button>
           </div>
@@ -510,7 +579,9 @@ export function MobileStudio() {
         </div>
       ) : null}
       {ui.sideTab ? <SidePanel /> : null}
-      {sheet ? <MobileSheet tab={sheet} onClose={closeSheet} onSwitchTab={setSheet} onOpenFx={openFx} /> : null}
+      {sheet && sheet !== "autopitch" ? (
+        <MobileSheet tab={sheet} onClose={closeSheet} onSwitchTab={setSheet} onOpenFx={openFx} />
+      ) : null}
       {chainPresetId ? (
         <MobileFxChain
           fx={fx}

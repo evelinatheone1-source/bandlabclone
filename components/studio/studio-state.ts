@@ -39,6 +39,8 @@ export interface Track {
   regions: Region[]
   /** Per-track AutoPitch insert settings (saved with the project). */
   autopitch: AutoPitchSettings
+  /** BandLab AutoPitch preset picked on the phone screen (e.g. "modern-rap"), saved with the project. */
+  autopitchPresetId?: string | null
   /** FX preset this track processes its clips with; clips moved here take this sound. */
   fxPresetId?: string | null
 }
@@ -224,6 +226,9 @@ export function createInitialDoc(): StudioDoc {
   }
 }
 
+/** Clips from the retired sample song; saved copies of it must not linger as silent regions. */
+const LEGACY_DEMO_BUFFER_PREFIX = "demo-"
+
 /** Fills in AutoPitch defaults for projects saved before the effect existed. */
 export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
   const scale: ScaleName = isAutoPitchScale(doc.scale)
@@ -244,6 +249,7 @@ export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
       ...track,
       color: track.color ?? (index === 0 ? TRACK_COLORS[1] : TRACK_COLORS[(index - 1) % TRACK_COLORS.length]),
       autopitch: normalizeAutoPitchSettings((track as { autopitch?: unknown }).autopitch),
+      regions: track.regions.filter((region) => !region.bufferId?.startsWith(LEGACY_DEMO_BUFFER_PREFIX)),
     })),
   }
 }
@@ -276,6 +282,7 @@ export type StudioAction =
       patch: Partial<AutoPitchSettings>
       mergeKey?: string
     }
+  | { type: "SET_TRACK_AUTOPITCH_PRESET"; id: string; presetId: string | null }
   | { type: "TOGGLE_COLLAPSE"; id: string }
   | { type: "ADD_REGION"; trackId: string; region: Region }
   | { type: "MOVE_REGION"; trackId: string; regionId: string; start: number; mergeKey?: string }
@@ -419,6 +426,12 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
           ? track
           : { ...track, autopitch: next }
       })
+    case "SET_TRACK_AUTOPITCH_PRESET":
+      return updateTrack(doc, action.id, (track) =>
+        (track.autopitchPresetId ?? null) === action.presetId
+          ? track
+          : { ...track, autopitchPresetId: action.presetId },
+      )
     case "TOGGLE_COLLAPSE":
       return updateTrack(doc, action.id, (track) => ({ ...track, collapsed: !track.collapsed }))
     case "ADD_REGION":
@@ -549,6 +562,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
   const noHistory =
     action.type === "SELECT_TRACK" ||
     action.type === "SET_PLAYHEAD" ||
+    action.type === "SET_TRACK_AUTOPITCH_PRESET" ||
     action.type === "SET_TRACK_FX_PRESET" ||
     action.type === "CLEAR_TRACK_FX_PRESETS"
 

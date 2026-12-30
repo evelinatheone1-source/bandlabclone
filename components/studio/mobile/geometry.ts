@@ -10,6 +10,15 @@ export const SPARE_ROWS = 4
 /** Horizontal centres of the seven transport buttons on the 402pt-wide transport bar. */
 export const TRANSPORT_CENTERS = [27.9, 84.3, 140.8, 200.85, 262.3, 317.4, 373.9]
 
+/**
+ * Track headers fill the gutter left of beat 0, so their open edge sits on the playhead anchor at
+ * 00:00 and follows the beat-0 ruler line left until only the mic column is left.
+ */
+export const RAIL_EXPANDED_WIDTH = PLAYHEAD_ANCHOR_X
+export const RAIL_COLLAPSED_WIDTH = 56
+/** Timeline scroll (px) at which beat 0 has slid from the anchor to the collapsed column edge. */
+export const RAIL_COLLAPSE_TRAVEL = RAIL_EXPANDED_WIDTH - RAIL_COLLAPSED_WIDTH
+
 export function withAlpha(hex: string, alpha: number): string {
   const value = hex.replace("#", "")
   const full = value.length === 3 ? value.split("").map((c) => c + c).join("") : value

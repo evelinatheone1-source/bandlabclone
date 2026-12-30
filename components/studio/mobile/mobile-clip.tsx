@@ -322,16 +322,21 @@ export const MobileClip = memo(function MobileClip({
     >
       <div
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-[5px]"
-        style={{ backgroundColor: withAlpha(color, 0.5) }}
+        style={{ backgroundColor: withAlpha(color, selected ? 0.62 : 0.5) }}
       >
-        {highlighted ? <span className="absolute inset-0 rounded-[5px] bg-white/60" /> : null}
+        {highlighted ? (
+          <span className={cn("absolute inset-0 rounded-[5px]", selected ? "bg-black/35" : "bg-white/20")} />
+        ) : null}
         <MobileWaveform peaks={asset?.peaks} width={width} height={CLIP_HEIGHT} color={color} />
       </div>
 
       {highlighted ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[5px] shadow-[inset_0_0_0_3px_#fff]"
+          className={cn(
+            "pointer-events-none absolute inset-0 rounded-[5px]",
+            selected ? "shadow-[inset_0_0_0_2.5px_#fff]" : "shadow-[inset_0_0_0_2px_rgba(255,255,255,0.7)]",
+          )}
         />
       ) : null}
 
