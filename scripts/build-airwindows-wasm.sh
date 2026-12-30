@@ -24,17 +24,6 @@ cp "${SOURCE_DIR}/build-wasm/airwindows_fx.wasm" public/wasm/airwindows_fx.wasm
 cp "${SOURCE_DIR}/LICENSE.md" docs/licenses/AIRWINDOWS-WASM-LICENSE.md
 cp "${SOURCE_DIR}/SOURCE.md" docs/licenses/AIRWINDOWS-WASM-SOURCE.md
 
-cat > public/wasm/airwindows-build-info.json <<EOF
-{
-  "engine": "Airwindows Headless WebAssembly",
-  "abi": "WEB_FX_ABI_V1",
-  "sourceRepository": "https://github.com/signalsandsorcery/airwindows-wasm-headless",
-  "sourceCommit": "${ACTUAL_COMMIT}",
-  "license": "MIT",
-  "buildMode": "headless-wasm-only",
-  "jucePlugin": false,
-  "rackPlugin": false
-}
-EOF
+AIRWINDOWS_SOURCE_COMMIT="$ACTUAL_COMMIT" node scripts/write-airwindows-runtime-info.mjs
 
-echo "Airwindows realtime WASM assets built and copied from ${ACTUAL_COMMIT}."
+echo "Airwindows realtime WASM assets built and copied from $ACTUAL_COMMIT."
