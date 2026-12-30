@@ -37,6 +37,7 @@ import {
   type AutoPitchInsert,
 } from "@/src/audio/autopitch/AutoPitchEngine"
 import { DEFAULT_AUTOPITCH_SETTINGS } from "@/src/audio/autopitch/types"
+import { createAirwindowsLiveInsert } from "@/src/audio/airwindows/AirwindowsLiveNode"
 import { StudioHeader } from "./header"
 import { TrackHeaderColumn } from "./track-headers"
 import { Timeline } from "./timeline"
@@ -166,10 +167,50 @@ export function Studio({
         onError: (message) => showNotice(message),
       })
       engineRef.current = engine
-      getAudio().setInsertFactory((context, track) => {
+      getAudio().setInsertFactory(async (context, track) => {
         const current = docRef.current
-        const settings = buildProcessorSettings(track.autopitch, current.keyRoot, current.scale)
-        return engine.createInsert(track.id, settings) as Promise<AutoPitchInsert | null>
+        const nodes: Array<{
+          input: AudioNode
+          output: AudioNode
+          latencyFrames: number
+          dispose: () => void
+          setAirwindowsEnabled?: (effectId: string, enabled: boolean) => void
+          setAirwindowsParameter?: (effectId: string, name: string, value: number) => void
+        }> = []
+
+        if (track.autopitch?.enabled) {
+          const settings = buildProcessorSettings(track.autopitch, current.keyRoot, current.scale)
+          const autoPitch = await engine.createInsert(track.id, settings)
+          if (autoPitch) nodes.push(autoPitch)
+        }
+
+        let airwindows: Awaited<ReturnType<typeof createAirwindowsLiveInsert>> = null
+        if (track.airwindows?.some((effect) => effect.enabled)) {
+          try {
+            airwindows = await createAirwindowsLiveInsert(context, track.airwindows)
+            if (airwindows) nodes.push(airwindows)
+          } catch (error) {
+            showNotice(error instanceof Error ? `Airwindows realtime engine: ${error.message}` : "Airwindows realtime engine could not start.")
+          }
+        }
+
+        if (nodes.length === 0) return null
+        for (let index = 0; index < nodes.length - 1; index++) {
+          nodes[index].output.connect(nodes[index + 1].input)
+        }
+
+        return {
+          input: nodes[0].input,
+          output: nodes[nodes.length - 1].output,
+          latencyFrames: nodes.reduce((total, node) => total + node.latencyFrames, 0),
+          setAirwindowsEnabled: airwindows?.setEffectEnabled,
+          setAirwindowsParameter: airwindows?.setEffectParameter,
+          dispose: () => {
+            for (const node of [...nodes].reverse()) {
+              try { node.dispose() } catch { /* already disposed */ }
+            }
+          },
+        }
       })
     }
     return engineRef.current
