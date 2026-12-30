@@ -1,0 +1,10 @@
+{
+  "engine": "Airwindows Headless WebAssembly",
+  "abi": "WEB_FX_ABI_V1",
+  "sourceRepository": "https://github.com/signalsandsorcery/airwindows-wasm-headless",
+  "sourceCommit": "fac6a155b9ee653e91aed2ffd5d1e3b1fd012c61",
+  "license": "MIT",
+  "buildMode": "headless-wasm-only",
+  "jucePlugin": false,
+  "rackPlugin": false
+}
