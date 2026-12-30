@@ -144,6 +144,7 @@ export class AutoPitchEngine {
   private monitorGain: GainNode | null = null
   private micAirwindows: AirwindowsLiveInsert | null = null
   private liveAirwindowsChain: AirwindowsInsert[] = []
+  private micAirwindowsGeneration = 0
   private stream: MediaStream | null = null
   private micStarting: Promise<void> | null = null
   private micGeneration = 0
@@ -285,6 +286,7 @@ export class AutoPitchEngine {
 
   /** Apply the selected track's Airwindows chain to live microphone monitoring. */
   setLiveAirwindowsChain(chain: readonly AirwindowsInsert[]) {
+    this.micAirwindowsGeneration += 1
     this.liveAirwindowsChain = chain.map((effect) => ({
       ...effect,
       parameters: { ...effect.parameters },
@@ -305,14 +307,16 @@ export class AutoPitchEngine {
     const monitor = this.monitorGain
     if (!micNode || !monitor) return
     const generation = this.micGeneration
+    const chainGeneration = this.micAirwindowsGeneration
+    const chain = this.liveAirwindowsChain
     let next: AirwindowsLiveInsert | null = null
     try {
-      next = await createAirwindowsLiveInsert(this.getContext(), this.liveAirwindowsChain)
+      next = await createAirwindowsLiveInsert(this.getContext(), chain)
     } catch (error) {
       this.onError(error instanceof Error ? `Airwindows mic monitor: ${error.message}` : "Airwindows mic monitor could not start.")
       return
     }
-    if (this.micNode !== micNode || this.monitorGain !== monitor || generation !== this.micGeneration) {
+    if (this.micNode !== micNode || this.monitorGain !== monitor || generation !== this.micGeneration || chainGeneration !== this.micAirwindowsGeneration) {
       next?.dispose()
       return
     }
@@ -435,6 +439,7 @@ export class AutoPitchEngine {
 
       this.micNode = node
       this.micAirwindows = micAirwindows
+      const initialChainGeneration = this.micAirwindowsGeneration
       const monitor = ctx.createGain()
       monitor.gain.value = this.monitorWanted ? 1 : 0
       this.monitorGain = monitor
@@ -447,6 +452,7 @@ export class AutoPitchEngine {
       }
       monitor.connect(ctx.destination)
       node.setStatusListener((status) => this.handleMicStatus(status))
+      if (initialChainGeneration !== this.micAirwindowsGeneration) void this.rebuildMicAirwindows()
 
       const track = stream.getAudioTracks()[0]
       if (track) {
