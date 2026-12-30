@@ -43,7 +43,7 @@ function encodeWav(buffer: AudioBuffer): Blob {
 }
 
 export function AirwindowsPanel({ track }: { track: Track }) {
-  const { doc, ui, dispatch, getAudio, actions, showNotice } = useStudio()
+  const { doc, ui, dispatch, getAudio, actions, showNotice, engine } = useStudio()
   const [query, setQuery] = useState("")
   const [selectedPlugin, setSelectedPlugin] = useState("PurestDrive")
   const [rendering, setRendering] = useState(false)
