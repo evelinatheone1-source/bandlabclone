@@ -74,7 +74,18 @@ export async function createAirwindowsLiveInsert(
       if (disposed) return;
       disposed = true;
       node.disconnect();
-      node.port.close();
+      const closePort = () => {
+        node.port.removeEventListener("message", onDisposed);
+        node.port.close();
+      };
+      const onDisposed = (event: MessageEvent) => {
+        if (event.data?.type !== "disposed") return;
+        window.clearTimeout(closeTimer);
+        closePort();
+      };
+      const closeTimer = window.setTimeout(closePort, 1000);
+      node.port.addEventListener("message", onDisposed);
+      node.port.postMessage({ type: "dispose" });
     },
   };
 }
