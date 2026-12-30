@@ -1,6 +1,17 @@
 import createAirwindowsFx from "./airwindows_fx.mjs";
 
 const PROCESSOR_NAME = "souflee-airwindows";
+let sharedModulePromise = null;
+
+function getSharedModule() {
+  if (!sharedModulePromise) {
+    sharedModulePromise = createAirwindowsFx({ locateFile: (path) => new URL(path, import.meta.url).href }).catch((error) => {
+      sharedModulePromise = null;
+      throw error;
+    });
+  }
+  return sharedModulePromise;
+}
 
 class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
   constructor(options) {
@@ -12,6 +23,7 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
     this.slots = [];
     this.ready = false;
     this.failed = false;
+    this.disposed = false;
     this.left = new Float32Array(128);
     this.right = new Float32Array(128);
     this.nextLeft = new Float32Array(128);
@@ -22,9 +34,9 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
 
   async initialize() {
     try {
-      const module = await createAirwindowsFx({
-        locateFile: (path) => new URL(path, import.meta.url).href,
-      });
+      const module = await getSharedModule();
+      if (this.disposed) return;
+      this.module = module;
       const sampleRateHz = globalThis.sampleRate || 48000;
       const slots = [];
       for (const effect of this.config) {
@@ -60,12 +72,14 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
           outL: module._malloc(frames * 4),
           outR: module._malloc(frames * 4),
         });
+        this.slots = slots;
       }
-      this.module = module;
       this.slots = slots;
+      if (this.disposed) { this.releaseSlots(); return; }
       this.ready = true;
       this.port.postMessage({ type: "ready", effects: slots.length });
     } catch (error) {
+      this.releaseSlots();
       this.failed = true;
       this.port.postMessage({
         type: "error",
@@ -74,8 +88,29 @@ class SoufleeAirwindowsProcessor extends AudioWorkletProcessor {
     }
   }
 
+  releaseSlots() {
+    if (this.module) {
+      for (const slot of this.slots) {
+        this.module._wasm_fx_destroy(slot.handle);
+        this.module._free(slot.inL);
+        this.module._free(slot.inR);
+        this.module._free(slot.outL);
+        this.module._free(slot.outR);
+      }
+    }
+    this.slots = [];
+    this.ready = false;
+  }
+
   handleMessage(message) {
-    if (!message || !this.ready) return;
+    if (!message) return;
+    if (message.type === "dispose") {
+      this.disposed = true;
+      this.releaseSlots();
+      this.port.postMessage({ type: "disposed" });
+      return;
+    }
+    if (!this.ready) return;
     if (message.type === "set-enabled") {
       const slot = this.slots.find((item) => item.id === message.effectId);
       if (slot) slot.enabled = Boolean(message.enabled);
