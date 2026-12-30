@@ -12,9 +12,10 @@ import {
 } from "react"
 import { cn } from "@/lib/utils"
 import { useStudio } from "../studio-context"
-import { BEATS_PER_BAR, clamp, formatBarsBeats, formatTime, mobilePxPerBeat, TRACK_COLORS } from "../studio-state"
+import { BEATS_PER_BAR, clamp, formatBarsBeats, formatTime, mobilePxPerBeat, TRACK_COLORS, type Region } from "../studio-state"
 import { MobileIconAutomation, MobileIconMagnet, MobileIconNotePlus } from "../mobile-icons"
 import { MobileClip } from "./mobile-clip"
+import { MobileClipActions, type ClipboardRegion } from "./mobile-clip-actions"
 import { MobileTrackRail, type MobileTrackRailHandle } from "./mobile-track-rail"
 import type { FxPreset } from "./fx-presets"
 import { PLAYHEAD_ANCHOR_X, RAIL_EXPANDED_WIDTH, ROW_HEIGHT, RULER_BAND, SPARE_ROWS } from "./geometry"
@@ -47,6 +48,7 @@ export function MobileTimeline({
     mobilePlayheadSyncRef,
     playheadBeatsRef,
     updateUi,
+    showNotice,
   } = useStudio()
 
   const scrollerRef = useRef<HTMLDivElement | null>(null)
@@ -57,6 +59,8 @@ export function MobileTimeline({
   const scrubPointerRef = useRef<number | null>(null)
   const playOriginBeatRef = useRef(0)
   const [dropRow, setDropRow] = useState<number | null>(null)
+  const [clipboard, setClipboard] = useState<ClipboardRegion | null>(null)
+  const [trimActive, setTrimActive] = useState(false)
 
   const pxPerBeat = mobilePxPerBeat(doc.pxPerBeat)
   const barWidth = BEATS_PER_BAR * pxPerBeat
@@ -269,6 +273,27 @@ export function MobileTimeline({
 
   const onHoverRow = useCallback((row: number | null) => setDropRow(row), [])
 
+  const pasteClipboard = useCallback(
+    (copy: ClipboardRegion, trackId: string) => {
+      const target = doc.tracks.find((track) => track.id === trackId) ?? doc.tracks[0]
+      if (!target) return
+      const start = doc.snap ? Math.round(doc.playhead * 4) / 4 : doc.playhead
+      const id = `region-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+      const next: Region = { ...copy, id, start: Math.max(0, start) }
+      dispatch({ type: "ADD_REGION", trackId: target.id, region: next })
+      dispatch({ type: "SELECT_TRACK", id: target.id })
+      updateUi({ selectedRegionId: id })
+      showNotice("Pasted clip")
+    },
+    [dispatch, doc, showNotice, updateUi],
+  )
+
+  const openAiTools = useCallback(() => onOpenSheet("autopitch"), [onOpenSheet])
+
+  useEffect(() => {
+    setTrimActive(false)
+  }, [ui.selectedRegionId])
+
   const playheadPx = doc.playhead * pxPerBeat
   const maxVisibleRight = view.left + view.width
   const timeText = formatTime((doc.playhead * 60) / doc.bpm)
@@ -378,6 +403,7 @@ export function MobileTimeline({
                         pxPerBeat={pxPerBeat}
                         selected={selected}
                         linked={linked}
+                        trimActive={trimActive && selected}
                         rowIndex={row}
                         trackAtClientY={trackAtClientY}
                         onHoverRow={onHoverRow}
@@ -499,6 +525,28 @@ export function MobileTimeline({
             )
           })}
         </div>
+      ) : null}
+
+      {selection ? (
+        <MobileClipActions
+          region={selection.region}
+          trackId={doc.tracks[selection.row]?.id ?? doc.selectedTrackId}
+          row={selection.row}
+          pxPerBeat={pxPerBeat}
+          view={view}
+          clipboard={clipboard}
+          onCopy={(copy) => setClipboard(copy)}
+          onPaste={pasteClipboard}
+          onOpenAi={openAiTools}
+          trimActive={trimActive}
+          onToggleTrim={() => {
+            setTrimActive((value) => {
+              const next = !value
+              if (next) showNotice("Trim: drag the circular clip handles")
+              return next
+            })
+          }}
+        />
       ) : null}
 
       <button

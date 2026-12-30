@@ -17,9 +17,64 @@ export type TrackFxFactory = (context: AudioContext, preset: FxPreset) => Promis
 interface PlaybackPlan {
   track: Track
   asset: AudioAsset
+  region: StudioDoc["tracks"][number]["regions"][number]
+  /** Buffer seconds to start reading from, already scaled by the clip's playback speed. */
   offset: number
+  /** Length to play in timeline seconds. */
   duration: number
   regionStartSec: number
+  /** Timeline seconds into the region where playback begins (drives partial fades). */
+  elapsedSec: number
+}
+
+const MIN_STRETCH = 0.5
+const MAX_STRETCH = 2
+
+function clampStretch(value: number | undefined): number {
+  if (!Number.isFinite(value) || !value) return 1
+  return Math.min(MAX_STRETCH, Math.max(MIN_STRETCH, value))
+}
+
+function reverseBuffer(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBuffer {
+  const output = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate)
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const input = buffer.getChannelData(channel)
+    const target = output.getChannelData(channel)
+    for (let i = 0; i < input.length; i++) target[i] = input[input.length - 1 - i]
+  }
+  return output
+}
+
+/** Downward expander: learns the clip's noise floor from its quietest frames and ducks everything below it. */
+function denoiseBuffer(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBuffer {
+  const output = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate)
+  const frame = 1024
+  const reference = buffer.getChannelData(0)
+  const levels: number[] = []
+  for (let start = 0; start + frame <= reference.length; start += frame) {
+    let sum = 0
+    for (let i = start; i < start + frame; i++) sum += reference[i] * reference[i]
+    levels.push(Math.sqrt(sum / frame))
+  }
+  levels.sort((a, b) => a - b)
+  const noiseFloor = levels[Math.floor(levels.length * 0.1)] ?? 0
+  const threshold = Math.max(noiseFloor * 2.4, 0.004)
+  const decay = Math.pow(0.9993, buffer.sampleRate / 44100)
+  for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+    const input = buffer.getChannelData(channel)
+    const target = output.getChannelData(channel)
+    let envelope = 0
+    let gate = 1
+    for (let i = 0; i < input.length; i++) {
+      const sample = input[i]
+      const magnitude = Math.abs(sample)
+      envelope = magnitude > envelope ? magnitude : envelope * decay
+      const nextGate = envelope < threshold ? 0.14 : 1
+      gate += (nextGate - gate) * 0.0035
+      target[i] = sample * gate
+    }
+  }
+  return output
 }
 
 export interface AudioAsset {
@@ -147,6 +202,7 @@ export class StudioAudio {
   }
 
   assets = new Map<string, AudioAsset>()
+  private variants = new Map<string, AudioBuffer>()
 
   setMasterDb(db: number) {
     if (!this.master || !this.ctx) return
@@ -184,10 +240,17 @@ export class StudioAudio {
         const regionStartSec = region.start / beatsPerSecond
         const regionEndSec = (region.start + region.length) / beatsPerSecond
         if (regionEndSec <= startSec + 0.01) continue
-        const offset = Math.max(0, startSec - regionStartSec)
-        const duration = Math.min(regionEndSec - regionStartSec - offset, asset.duration - offset)
+        const elapsedSec = Math.max(0, startSec - regionStartSec)
+        const duration = regionEndSec - Math.max(startSec, regionStartSec)
         if (duration <= 0.01) continue
-        plans.push({ track, asset, offset, duration, regionStartSec })
+        const rate = clampStretch(region.stretch)
+        let offset = elapsedSec * rate
+        if (region.loop) {
+          offset = asset.duration > 0 ? offset % asset.duration : 0
+        } else if (offset >= asset.duration - 0.01) {
+          continue
+        }
+        plans.push({ track, asset, region, offset, duration, regionStartSec, elapsedSec })
       }
     }
     if (plans.length === 0) return
@@ -329,17 +392,74 @@ export class StudioAudio {
     }
 
     for (const plan of plans) {
-      const { track, asset, offset, duration, regionStartSec } = plan
+      const { track, asset, region, offset, duration, regionStartSec, elapsedSec } = plan
       const output = ensureOutput(track)
       const insert = inserts.get(track.id)
       const source = ctx.createBufferSource()
-      source.buffer = asset.buffer
-      if (insert) source.connect(insert.input)
-      else source.connect(output)
+      source.buffer = this.getRegionBuffer(region, asset)
+      source.playbackRate.value = clampStretch(region.stretch)
+      if (region.transposeSemitones) source.detune.value = region.transposeSemitones * 100
+      if (region.loop && source.buffer.duration > 0) {
+        source.loop = true
+        source.loopStart = 0
+        source.loopEnd = source.buffer.duration
+      }
+
       const when = now + Math.max(0, regionStartSec - startSec)
-      source.start(when, offset, duration)
+      const baseGain = dbToGain(region.gainDb ?? 0)
+      const clipGain = ctx.createGain()
+      const fadeIn = Math.max(0, (region.fadeInMs ?? 0) / 1000)
+      const fadeOut = Math.max(0, (region.fadeOutMs ?? 0) / 1000)
+      if (fadeIn > 0) {
+        const startLevel = elapsedSec < fadeIn ? Math.max(0.0001, baseGain * (elapsedSec / fadeIn)) : baseGain
+        clipGain.gain.setValueAtTime(startLevel, when)
+        const remaining = fadeIn - elapsedSec
+        if (remaining > 0) clipGain.gain.linearRampToValueAtTime(baseGain, when + Math.min(remaining, duration))
+      } else {
+        clipGain.gain.setValueAtTime(baseGain, when)
+      }
+      if (fadeOut > 0) {
+        const fadeOutLength = Math.min(fadeOut, duration)
+        clipGain.gain.setValueAtTime(baseGain, when + Math.max(0, duration - fadeOutLength))
+        clipGain.gain.linearRampToValueAtTime(0.0001, when + duration)
+      }
+
+      source.connect(clipGain)
+      if (insert) clipGain.connect(insert.input)
+      else clipGain.connect(output)
+      source.start(when, offset)
+      source.stop(when + duration + 0.03)
+      this.extraNodes.push(clipGain)
       this.sources.push(source)
     }
+  }
+
+  /** Reversed and denoised buffers are derived lazily from the decoded clip and cached per asset. */
+  private getRegionBuffer(region: StudioDoc["tracks"][number]["regions"][number], asset: AudioAsset): AudioBuffer {
+    if (!region.reversed && !region.denoise) return asset.buffer
+    const ctx = this.ctx
+    if (!ctx) return asset.buffer
+    const baseKey = region.bufferId ?? "asset"
+    let buffer = asset.buffer
+    if (region.denoise) {
+      const key = `${baseKey}:dn`
+      let denoised = this.variants.get(key)
+      if (!denoised) {
+        denoised = denoiseBuffer(ctx, buffer)
+        this.variants.set(key, denoised)
+      }
+      buffer = denoised
+    }
+    if (region.reversed) {
+      const key = `${baseKey}:rev${region.denoise ? "+dn" : ""}`
+      let reversed = this.variants.get(key)
+      if (!reversed) {
+        reversed = reverseBuffer(ctx, buffer)
+        this.variants.set(key, reversed)
+      }
+      buffer = reversed
+    }
+    return buffer
   }
 
   stop() {
@@ -427,6 +547,7 @@ export class StudioAudio {
     this.ctx = null
     this.master = null
     this.assets.clear()
+    this.variants.clear()
     this.metronomeBuffers.clear()
     this.metronomePending.clear()
   }
@@ -500,7 +621,7 @@ export async function renderMixdown(
         buffer: asset.buffer,
         when: startSec,
         duration,
-        gain: dbToGain(track.volumeDb),
+        gain: dbToGain(track.volumeDb) * dbToGain(region.gainDb ?? 0),
         pan: Math.max(-1, Math.min(1, track.pan / 100)),
       })
       endSec = Math.max(endSec, startSec + duration)

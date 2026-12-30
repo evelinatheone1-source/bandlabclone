@@ -84,6 +84,7 @@ export const MobileClip = memo(function MobileClip({
   pxPerBeat,
   selected,
   linked,
+  trimActive,
   rowIndex,
   trackAtClientY,
   onHoverRow,
@@ -94,6 +95,7 @@ export const MobileClip = memo(function MobileClip({
   pxPerBeat: number
   selected: boolean
   linked: boolean
+  trimActive: boolean
   rowIndex: number
   trackAtClientY: (clientY: number) => number
   onHoverRow: (row: number | null) => void
@@ -340,7 +342,7 @@ export const MobileClip = memo(function MobileClip({
         />
       ) : null}
 
-      {selected ? (
+      {selected && trimActive ? (
         <>
           <button
             type="button"
@@ -350,7 +352,7 @@ export const MobileClip = memo(function MobileClip({
             onPointerUp={endTrim}
             onPointerCancel={endTrim}
             onClick={(event) => event.stopPropagation()}
-            className="absolute top-1/2 left-0 size-[20.5px] -translate-x-1/2 -translate-y-1/2 touch-none rounded-full bg-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+            className="absolute top-1/2 left-0 size-[20.5px] -translate-x-1/2 -translate-y-1/2 touch-none rounded-full bg-white shadow-[0_0_0_6px_rgba(255,255,255,0.22)] outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             style={{ cursor: "ew-resize" }}
           />
           <button
@@ -361,7 +363,7 @@ export const MobileClip = memo(function MobileClip({
             onPointerUp={endTrim}
             onPointerCancel={endTrim}
             onClick={(event) => event.stopPropagation()}
-            className="absolute top-1/2 left-full size-[20.5px] -translate-x-1/2 -translate-y-1/2 touch-none rounded-full bg-white outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+            className="absolute top-1/2 left-full size-[20.5px] -translate-x-1/2 -translate-y-1/2 touch-none rounded-full bg-white shadow-[0_0_0_6px_rgba(255,255,255,0.22)] outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             style={{ cursor: "ew-resize" }}
           />
         </>

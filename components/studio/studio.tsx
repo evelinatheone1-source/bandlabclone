@@ -56,6 +56,7 @@ import { cn } from "@/lib/utils"
 import "./bandlab-official.css"
 import "./publish-flow.css"
 import "./share-menu.css"
+import "./mobile/mobile-clip-actions.css"
 
 const INITIAL_UI: UiState = {
   playing: false,

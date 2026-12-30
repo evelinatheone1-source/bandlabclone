@@ -23,6 +23,21 @@ export interface Region {
   bufferPathname?: string
   /** Id of the region this one is linked to; linked clips highlight together. */
   linkedTo?: string
+  /** Clip gain in dB from the phone clip menu's Gain / Normalize tools. */
+  gainDb?: number
+  /** Fade lengths in milliseconds, ramped at the clip edges during playback. */
+  fadeInMs?: number
+  fadeOutMs?: number
+  /** Plays the clip's audio backwards. */
+  reversed?: boolean
+  /** Repeats the clip's audio for the whole region length. */
+  loop?: boolean
+  /** Pitch offset in semitones from the Transpose tool. */
+  transposeSemitones?: number
+  /** Playback speed multiplier from the Timestretch tool (1 = original speed). */
+  stretch?: number
+  /** Runs the clip through the noise gate before playback. */
+  denoise?: boolean
 }
 
 export const TRACK_COLORS = ["#f12c18", "#b400ff", "#ffaf13", "#ff8c2a", "#00c8d8", "#00c37d", "#2f93f6"] as const
@@ -307,6 +322,14 @@ export type StudioAction =
       mergeKey?: string
     }
   | { type: "RENAME_REGION"; trackId: string; regionId: string; name: string; mergeKey?: string }
+  | { type: "DELETE_REGION"; trackId: string; regionId: string }
+  | {
+      type: "UPDATE_REGION"
+      trackId: string
+      regionId: string
+      patch: Partial<Omit<Region, "id">>
+      mergeKey?: string
+    }
   | { type: "SET_BPM"; bpm: number }
   | { type: "SET_KEY"; root: number }
   | { type: "SET_SCALE"; scale: ScaleName }
@@ -496,6 +519,21 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return updateRegion(doc, action.trackId, action.regionId, (region) =>
         region.name === action.name ? region : { ...region, name: action.name },
       )
+    case "DELETE_REGION":
+      return updateTrack(doc, action.trackId, (track) => {
+        if (!track.regions.some((region) => region.id === action.regionId)) return track
+        return {
+          ...track,
+          regions: track.regions
+            .filter((region) => region.id !== action.regionId)
+            .map((region) => (region.linkedTo === action.regionId ? { ...region, linkedTo: undefined } : region)),
+        }
+      })
+    case "UPDATE_REGION":
+      return updateRegion(doc, action.trackId, action.regionId, (region) => {
+        const next = { ...region, ...action.patch, id: region.id }
+        return JSON.stringify(next) === JSON.stringify(region) ? region : next
+      })
     case "SET_BPM":
       return { ...doc, bpm: clamp(Math.round(action.bpm), 40, 240) }
     case "SET_KEY":
