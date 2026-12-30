@@ -11,8 +11,9 @@ import json
 from array import array
 import audiocore
 import audioairwindows
-from js import pcm_data, render_config
+from js import pcm_data, render_config_json
 
+render_config = json.loads(str(render_config_json))
 values = pcm_data.to_py()
 channels = int(render_config["channels"])
 rate = int(render_config["sampleRate"])
