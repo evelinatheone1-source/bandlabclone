@@ -1,0 +1,356 @@
+{
+  "version": 1,
+  "source": "FX Studio upload: 70 Airwindows effects",
+  "effects": [
+    {
+      "id": "Pressure4",
+      "name": "Компрессор Pressure 4",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "Pressure5",
+      "name": "Компрессор Pressure 5",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "ButterComp2",
+      "name": "Мягкий компрессор ButterComp 2",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "Logical4",
+      "name": "Прозрачный компрессор Logical 4",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "PurestSquish",
+      "name": "Мягкое сжатие PurestSquish",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "Pop2",
+      "name": "Контроль пиков Pop 2",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "VariMu",
+      "name": "Ламповый компрессор VariMu",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "BlockParty",
+      "name": "Компрессор BlockParty",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "Surge",
+      "name": "Компрессор Surge",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "DeBess",
+      "name": "Устранение резких «с» и «ш» (DeBess)",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "DeEss",
+      "name": "Де-эссер (DeEss)",
+      "category": "Компрессоры"
+    },
+    {
+      "id": "Air3",
+      "name": "Air 3 — эквалайзер",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "Air4",
+      "name": "Air 4 — эквалайзер",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "Baxandall2",
+      "name": "Эквалайзер Baxandall 2",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "Capacitor2",
+      "name": "Эквалайзер Capacitor 2",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "ToneSlant",
+      "name": "Наклонный эквалайзер ToneSlant",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "Hermepass",
+      "name": "Фильтр Hermepass",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "Highpass2",
+      "name": "Фильтр высоких частот",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "Lowpass2",
+      "name": "Фильтр низких частот",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "SmoothEQ3",
+      "name": "Мягкий эквалайзер SmoothEQ 3",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "Weight",
+      "name": "Плотность звучания Weight",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "Isolator3",
+      "name": "Полосовой изолятор Isolator 3",
+      "category": "Эквалайзеры"
+    },
+    {
+      "id": "ToTape6",
+      "name": "Аналоговая лента ToTape 6",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "ToTape8",
+      "name": "Аналоговая лента ToTape 8",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "IronOxide5",
+      "name": "Ленточная сатурация IronOxide 5",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Density",
+      "name": "Плотность и насыщение Density",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Density2",
+      "name": "Плотность и насыщение Density 2",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "PurestDrive",
+      "name": "Мягкая сатурация PurestDrive",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Spiral2",
+      "name": "Гармоническая сатурация Spiral 2",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Tube2",
+      "name": "Ламповая окраска Tube 2",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Coils",
+      "name": "Окраска катушек Coils",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Drive",
+      "name": "Драйв и насыщение",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Mojo",
+      "name": "Характер и плотность Mojo",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Channel9",
+      "name": "Аналоговый канал Channel9",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Console7Channel",
+      "name": "Окраска микшерной консоли Console7",
+      "category": "Тепло и сатурация"
+    },
+    {
+      "id": "Verbity",
+      "name": "Реверберация Verbity",
+      "category": "Реверберация"
+    },
+    {
+      "id": "Verbity2",
+      "name": "Реверберация Verbity 2",
+      "category": "Реверберация"
+    },
+    {
+      "id": "Galactic",
+      "name": "Пространственная реверберация Galactic",
+      "category": "Реверберация"
+    },
+    {
+      "id": "Galactic2",
+      "name": "Пространственная реверберация Galactic 2",
+      "category": "Реверберация"
+    },
+    {
+      "id": "MV2",
+      "name": "Реверберация MV2",
+      "category": "Реверберация"
+    },
+    {
+      "id": "StarChild",
+      "name": "Реверберация StarChild",
+      "category": "Реверберация"
+    },
+    {
+      "id": "NonlinearSpace",
+      "name": "Нелинейная реверберация",
+      "category": "Реверберация"
+    },
+    {
+      "id": "Infinity2",
+      "name": "Реверберация Infinity 2",
+      "category": "Реверберация"
+    },
+    {
+      "id": "kCathedral",
+      "name": "Большой соборный ревербератор",
+      "category": "Реверберация"
+    },
+    {
+      "id": "kPlateA",
+      "name": "Пластинчатая реверберация",
+      "category": "Реверберация"
+    },
+    {
+      "id": "ClearCoat",
+      "name": "Пространственная обработка ClearCoat",
+      "category": "Реверберация"
+    },
+    {
+      "id": "TapeDelay",
+      "name": "Ленточное эхо",
+      "category": "Эхо и задержка"
+    },
+    {
+      "id": "TapeDelay2",
+      "name": "Ленточное эхо TapeDelay 2",
+      "category": "Эхо и задержка"
+    },
+    {
+      "id": "SampleDelay",
+      "name": "Задержка сигнала",
+      "category": "Эхо и задержка"
+    },
+    {
+      "id": "Doublelay",
+      "name": "Двойное эхо",
+      "category": "Эхо и задержка"
+    },
+    {
+      "id": "PitchDelay",
+      "name": "Эхо с изменением высоты тона",
+      "category": "Эхо и задержка"
+    },
+    {
+      "id": "ADT",
+      "name": "Автоматическое удвоение вокала (ADT)",
+      "category": "Эхо и задержка"
+    },
+    {
+      "id": "Chorus",
+      "name": "Хорус",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "ChorusEnsemble",
+      "name": "Объёмный хорус",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "Vibrato",
+      "name": "Вибрато",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "Tremolo",
+      "name": "Тремоло",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "AutoPan",
+      "name": "Автопанорама",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "Wider",
+      "name": "Расширение стерео",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "Srsly",
+      "name": "Стереообработка Srsly",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "PitchNasty",
+      "name": "Эффект изменения высоты тона",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "GlitchShifter",
+      "name": "Глитч-шифтер",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "Melt",
+      "name": "Плавное искажение Melt",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "Gringer",
+      "name": "Гранулярный эффект Gringer",
+      "category": "Модуляция и стерео"
+    },
+    {
+      "id": "Fracture",
+      "name": "Глитч-искажение Fracture",
+      "category": "Искажение"
+    },
+    {
+      "id": "Distortion",
+      "name": "Дисторшн",
+      "category": "Искажение"
+    },
+    {
+      "id": "HardVacuum",
+      "name": "Жёсткое искажение HardVacuum",
+      "category": "Искажение"
+    },
+    {
+      "id": "BitShiftGain",
+      "name": "Цифровое искажение BitShiftGain",
+      "category": "Искажение"
+    },
+    {
+      "id": "DeRez2",
+      "name": "Понижение цифрового разрешения DeRez 2",
+      "category": "Искажение"
+    },
+    {
+      "id": "Pafnuty",
+      "name": "Искажение Pafnuty",
+      "category": "Искажение"
+    },
+    {
+      "id": "Dyno",
+      "name": "Динамическое усиление Dyno",
+      "category": "Искажение"
+    }
+  ]
+}
