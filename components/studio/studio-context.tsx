@@ -5,6 +5,7 @@ import type { StudioAction, StudioDoc, StudioState, Track } from "./studio-state
 import type { StudioAudio } from "./studio-audio"
 import type { VoiceRecorder } from "./voice-recorder"
 import type { AutoPitchEngine } from "@/src/audio/autopitch/AutoPitchEngine"
+import type { PublicationDraft, StudioResult, StudioRevisionSummary } from "@/lib/studio-publication"
 
 export type BottomTab = "autopitch" | "effects" | "editor"
 export type SideTab = "lyrics" | "loops" | "beats" | "history" | "mastering"
@@ -24,6 +25,7 @@ export interface UiState {
   monitoring: boolean
   regionNameActive: boolean
   saving: boolean
+  publishOpen: boolean
   timeMode: "time" | "beats"
   assetsVersion: number
   automationVisible: boolean
@@ -43,7 +45,9 @@ export interface StudioActions {
   stop: () => void
   jumpToStart: () => void
   toggleRecord: () => void
-  save: (publish?: boolean) => void
+  save: () => void
+  publish: (draft: PublicationDraft) => Promise<StudioResult>
+  restoreRevision: (id: string) => Promise<StudioResult>
   openFilePicker: () => void
   importFiles: (files: File[], beat?: number) => Promise<void>
   addTrack: (options?: { name?: string; kind?: Track["kind"] }) => void
@@ -70,6 +74,7 @@ export interface StudioContextValue {
   actions: StudioActions
   dirty: boolean
   savedLabel: string
+  revisions: StudioRevisionSummary[]
   notice: string | null
   showNotice: (message: string | null) => void
   playheadElRef: RefObject<HTMLDivElement | null>

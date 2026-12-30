@@ -266,6 +266,7 @@ export function createInitialState(doc?: StudioDoc): StudioState {
 }
 
 export type StudioAction =
+  | { type: "REPLACE_DOC"; doc: StudioDoc }
   | { type: "SELECT_TRACK"; id: string }
   | { type: "SET_PLAYHEAD"; beats: number }
   | { type: "END_MERGE" }
@@ -530,6 +531,14 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
 }
 
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
+  if (action.type === "REPLACE_DOC") {
+    return {
+      doc: action.doc,
+      past: [...state.past.slice(-99), state.doc],
+      future: [],
+      lastMergeKey: null,
+    }
+  }
   if (action.type === "UNDO") {
     if (state.past.length === 0) return state
     const previous = state.past[state.past.length - 1]

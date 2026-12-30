@@ -1,11 +1,27 @@
 "use server"
 
-import { del, head } from "@vercel/blob"
+import { del, head, put } from "@vercel/blob"
 import { revalidatePath } from "next/cache"
 import type { StudioDoc } from "@/components/studio/studio-state"
 import { createClient } from "@/lib/supabase/server"
+import {
+  PUBLISH_COVERS,
+  PUBLISH_DESCRIPTION_MAX,
+  PUBLISH_TITLE_MAX,
+  isPublishCoverKey,
+  isPublishGenreId,
+  isPublishMasteringId,
+  type PublicationMetadata,
+  type StudioRevisionSummary,
+} from "@/lib/studio-publication"
 import { isOwnStudioPathname } from "@/lib/studio-paths"
-import { createStudioTrack, deleteStudioTrackRecord, saveStudioProjectRecord } from "@/lib/studio-store"
+import {
+  createStudioRevision,
+  createStudioTrack,
+  deleteStudioTrackRecord,
+  getStudioRevision,
+  saveStudioProjectRecord,
+} from "@/lib/studio-store"
 import { USERNAME_PATTERN } from "@/lib/types"
 
 export interface ActionResult {
@@ -324,7 +340,19 @@ export async function deleteTrack(trackId: string): Promise<ActionResult> {
 export interface SaveStudioResult {
   ok: boolean
   savedAt?: string
+  revision?: StudioRevisionSummary
+  created?: boolean
   error?: string
+}
+
+export interface LoadStudioRevisionResult extends ActionResult {
+  revision?: {
+    id: string
+    name: string
+    kind: "save" | "publish"
+    doc: StudioDoc
+    createdAt: string
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -376,24 +404,128 @@ function cleanStudioDoc(input: unknown, ownerId: string): StudioDoc | null {
   return doc as unknown as StudioDoc
 }
 
-export async function saveStudioProject(input: { name: string; doc: unknown }): Promise<SaveStudioResult> {
+function cleanPublicationMetadata(input: unknown, fallbackTitle: string): PublicationMetadata | null {
+  if (!isRecord(input)) return null
+  const fallback = fallbackTitle.trim().slice(0, PUBLISH_TITLE_MAX) || "Untitled track"
+  const title =
+    typeof input.title === "string" ? input.title.trim().slice(0, PUBLISH_TITLE_MAX) || fallback : fallback
+  return {
+    title,
+    description: typeof input.description === "string" ? input.description.trim().slice(0, PUBLISH_DESCRIPTION_MAX) : "",
+    genre: isPublishGenreId(input.genre) ? input.genre : null,
+    mastering: isPublishMasteringId(input.mastering) ? input.mastering : "none",
+    coverKey: isPublishCoverKey(input.coverKey) ? input.coverKey : null,
+    allowForks: input.allowForks !== false,
+    bandName: typeof input.bandName === "string" ? input.bandName.trim().slice(0, 60) || null : null,
+  }
+}
+
+export async function saveStudioProject(input: {
+  name: string
+  doc: unknown
+  kind?: "save" | "publish"
+  publication?: unknown
+}): Promise<SaveStudioResult> {
   const { user } = await currentUser()
   if (!user) return { ok: false, error: "Sign in to save your project." }
   const name = typeof input?.name === "string" ? input.name.trim().slice(0, 100) || "Untitled project" : "Untitled project"
   const doc = cleanStudioDoc(input?.doc, user.id)
   if (!doc) return { ok: false, error: "This project could not be saved because its data is invalid." }
 
+  const kind = input?.kind === "publish" ? "publish" : "save"
+  const publication = kind === "publish" ? cleanPublicationMetadata(input?.publication, name) : null
+  if (kind === "publish") {
+    if (!publication) return { ok: false, error: "Publish details are missing." }
+    doc.name = publication.title
+  }
+
   try {
-    const row = await saveStudioProjectRecord(user.id, name, doc)
-    return { ok: true, savedAt: (row?.updatedAt ?? new Date()).toISOString() }
+    const row = await saveStudioProjectRecord(user.id, kind === "publish" && publication ? publication.title : name, doc)
+    const savedAt = row?.updatedAt ?? new Date()
+    let revision: StudioRevisionSummary | undefined
+    let created: boolean | undefined
+    try {
+      const snapshot = await createStudioRevision({
+        ownerId: user.id,
+        name: kind === "publish" && publication ? publication.title : name,
+        doc,
+        kind,
+        publication,
+        force: kind === "publish",
+      })
+      revision = snapshot.revision
+      created = snapshot.created
+    } catch (snapshotError) {
+      console.log(
+        "[v0] saveStudioProject revision snapshot failed:",
+        snapshotError instanceof Error ? snapshotError.message : snapshotError,
+      )
+    }
+    return { ok: true, savedAt: savedAt.toISOString(), revision, created }
   } catch (error) {
     console.log("[v0] saveStudioProject failed:", error instanceof Error ? error.message : error)
     return { ok: false, error: "Could not save your project." }
   }
 }
 
+export async function loadStudioRevision(input: { id: string }): Promise<LoadStudioRevisionResult> {
+  const id = typeof input?.id === "string" ? input.id : ""
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return { ok: false, error: "That version is not available." }
+  }
+  const { user } = await currentUser()
+  if (!user) return { ok: false, error: "Sign in to open saved versions." }
+
+  try {
+    const row = await getStudioRevision(user.id, id)
+    if (!row) return { ok: false, error: "That version is no longer available." }
+    const doc = cleanStudioDoc(row.doc, user.id)
+    if (!doc) return { ok: false, error: "That version could not be loaded." }
+    return {
+      ok: true,
+      revision: {
+        id: row.id,
+        name: row.name,
+        kind: row.kind === "publish" ? "publish" : "save",
+        doc,
+        createdAt: row.createdAt.toISOString(),
+      },
+    }
+  } catch (error) {
+    console.log("[v0] loadStudioRevision failed:", error instanceof Error ? error.message : error)
+    return { ok: false, error: "Could not open that version." }
+  }
+}
+
+const COVER_DATA_URL = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/
+const MAX_COVER_BYTES = 1_500_000
+
+async function uploadInlineCover(ownerId: string, dataUrl: string): Promise<{ url: string; pathname: string } | null> {
+  if (dataUrl.length > 2_100_000) return null
+  const match = COVER_DATA_URL.exec(dataUrl)
+  if (!match) return null
+  const mime = match[1]
+  const bytes = Buffer.from(match[2], "base64")
+  if (bytes.length === 0 || bytes.length > MAX_COVER_BYTES) return null
+  const extension = mime === "jpeg" ? "jpg" : mime
+  const pathname = `covers/${ownerId}/${crypto.randomUUID()}.${extension}`
+  const blob = await put(pathname, bytes, {
+    access: "public",
+    contentType: `image/${mime}`,
+    addRandomSuffix: false,
+  })
+  return { url: blob.url, pathname: blob.pathname }
+}
+
 export async function publishStudioTrack(input: {
   title: string
+  description: string
+  genre: string | null
+  mastering: string
+  coverKey?: string | null
+  coverDataUrl?: string | null
+  allowForks: boolean
+  bandName?: string | null
   audioPathname: string
   durationSeconds: number
 }): Promise<ActionResult> {
@@ -402,14 +534,46 @@ export async function publishStudioTrack(input: {
   if (!isOwnStudioPathname(user.id, input?.audioPathname, "tracks")) {
     return { ok: false, error: "Upload the mixdown first." }
   }
-  const title = typeof input.title === "string" ? input.title.trim().slice(0, 100) || "Untitled track" : "Untitled track"
+  const title = typeof input.title === "string" ? input.title.trim().slice(0, PUBLISH_TITLE_MAX) : ""
+  if (!title) return { ok: false, error: "Add a name before publishing." }
+  const description =
+    typeof input.description === "string" ? input.description.trim().slice(0, PUBLISH_DESCRIPTION_MAX) : ""
+  const genre = isPublishGenreId(input.genre) ? input.genre : null
+  const coverKey = isPublishCoverKey(input.coverKey) ? input.coverKey : null
   const duration = Math.min(3600, Math.max(0, Math.round(Number(input.durationSeconds) || 0)))
+
+  let coverUrl: string | null = coverKey ? (PUBLISH_COVERS.find((cover) => cover.key === coverKey)?.src ?? null) : null
+  let uploadedCoverUrl: string | null = null
+  if (typeof input.coverDataUrl === "string" && input.coverDataUrl) {
+    try {
+      const uploaded = await uploadInlineCover(user.id, input.coverDataUrl)
+      if (!uploaded) return { ok: false, error: "That cover image could not be used. Try a JPG, PNG or WebP." }
+      uploadedCoverUrl = uploaded.url
+      coverUrl = uploaded.url
+    } catch (coverError) {
+      console.log("[v0] publishStudioTrack cover upload failed:", coverError instanceof Error ? coverError.message : coverError)
+      return { ok: false, error: "Could not upload the cover. Try again." }
+    }
+  }
+
+  const cleanupCover = async () => {
+    if (!uploadedCoverUrl) return
+    try {
+      await del(uploadedCoverUrl)
+    } catch (cleanupError) {
+      console.log("[v0] publishStudioTrack cover cleanup failed:", cleanupError instanceof Error ? cleanupError.message : cleanupError)
+    }
+  }
 
   try {
     const uploaded = await head(input.audioPathname)
-    if (!uploaded || uploaded.size <= 0) return { ok: false, error: "Upload the mixdown first." }
+    if (!uploaded || uploaded.size <= 0) {
+      await cleanupCover()
+      return { ok: false, error: "Upload the mixdown first." }
+    }
   } catch (error) {
     console.log("[v0] publishStudioTrack blob check failed:", error instanceof Error ? error.message : error)
+    await cleanupCover()
     return { ok: false, error: "Upload the mixdown first." }
   }
 
@@ -424,6 +588,7 @@ export async function publishStudioTrack(input: {
     studioTrackId = studioTrack.id
   } catch (error) {
     console.log("[v0] publishStudioTrack studio record failed:", error instanceof Error ? error.message : error)
+    await cleanupCover()
     return { ok: false, error: "Could not publish your track." }
   }
 
@@ -432,8 +597,10 @@ export async function publishStudioTrack(input: {
     .insert({
       owner_id: user.id,
       title,
-      description: "Mixed in Studio",
+      description: description || "Mixed in Studio",
+      genre,
       audio_path: `/api/studio/tracks/${studioTrackId}/audio`,
+      cover_url: coverUrl,
       duration_seconds: duration,
     })
     .select("id")
@@ -449,6 +616,7 @@ export async function publishStudioTrack(input: {
         console.log("[v0] publishStudioTrack rollback failed:", rollbackError instanceof Error ? rollbackError.message : rollbackError)
       }
     }
+    await cleanupCover()
     return { ok: false, error: "Could not publish your track." }
   }
 

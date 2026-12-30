@@ -344,7 +344,8 @@ export function StudioHeader() {
               color="primary"
               size="medium"
               icon={<IconGlobe size={16} />}
-              onClick={() => actions.save(true)}
+              disabled={ui.recording || ui.saving}
+              onClick={() => updateUi({ publishOpen: true })}
             >
               Publish
             </DsButton>

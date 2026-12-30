@@ -4,7 +4,8 @@ import { Studio } from "@/components/studio/studio"
 import type { StudioDoc } from "@/components/studio/studio-state"
 import { getDeviceContext } from "@/lib/device"
 import { timeAgo } from "@/lib/format"
-import { getStudioProject } from "@/lib/studio-store"
+import type { StudioRevisionSummary } from "@/lib/studio-publication"
+import { getStudioProject, listStudioRevisions } from "@/lib/studio-store"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = {
@@ -34,6 +35,13 @@ export default async function StudioPage() {
 
   const initialDoc = isStudioDoc(project?.doc) ? project.doc : null
 
+  let revisions: StudioRevisionSummary[] = []
+  try {
+    revisions = await listStudioRevisions(user.id, 30)
+  } catch (error) {
+    console.log("[v0] studio revision load failed:", error instanceof Error ? error.message : error)
+  }
+
   // "phone" and "desktop" follow the preview switch; "auto" lets the CSS breakpoint decide.
   const device = await getDeviceContext()
   const layout = device.phone ? "phone" : device.preference === "desktop" ? "desktop" : "auto"
@@ -42,6 +50,7 @@ export default async function StudioPage() {
     <Studio
       userId={user.id}
       initialDoc={initialDoc}
+      initialRevisions={revisions}
       savedLabel={project?.updatedAt ? timeAgo(project.updatedAt.toISOString()) : "Not saved yet"}
       layout={layout}
     />

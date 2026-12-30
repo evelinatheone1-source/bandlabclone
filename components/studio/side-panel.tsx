@@ -1,6 +1,7 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { timeAgo } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import {
   MASTERING_PRESETS,
@@ -422,22 +423,53 @@ function LyricsTab() {
 }
 
 function HistoryTab() {
+  const { revisions, actions } = useStudio()
+  const [restoringId, setRestoringId] = useState<string | null>(null)
+
+  const restore = async (id: string) => {
+    if (restoringId) return
+    setRestoringId(id)
+    await actions.restoreRevision(id)
+    setRestoringId(null)
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pb-2">
       <div className="rounded-lg border border-line-2 bg-elev-2 px-3 py-2.5">
         <span className="block text-[13px] font-medium leading-5 text-fg">Current Version</span>
-        <span className="block text-[12px] leading-4 text-fg-2">Today</span>
+        <span className="block text-[12px] leading-4 text-fg-2">Working copy</span>
       </div>
-      {Array.from({ length: 3 }, (_, index) => (
-        <div
-          key={index}
-          aria-hidden="true"
-          className="flex flex-col gap-2 rounded-lg border border-dashed border-line px-3 py-2.5"
-        >
-          <span className="h-3 w-2/3 animate-pulse rounded bg-elev" />
-          <span className="h-2.5 w-1/3 animate-pulse rounded bg-elev" />
-        </div>
-      ))}
+      {revisions.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-line px-3 py-3 text-[12px] leading-5 text-fg-2">
+          No saved versions yet. Use Save to keep a snapshot here. Earlier versions are never overwritten.
+        </p>
+      ) : (
+        revisions.map((revision) => (
+          <div
+            key={revision.id}
+            className="flex items-start justify-between gap-3 rounded-lg border border-line px-3 py-2.5"
+          >
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="truncate text-[13px] font-medium leading-5 text-fg">{revision.name}</span>
+              <span className="text-[12px] leading-4 text-fg-2">
+                {revision.kind === "publish" ? "Published" : "Saved"} · {timeAgo(revision.createdAt)}
+              </span>
+              <span className="text-[11px] leading-4 text-fg-3">
+                {revision.trackCount} {revision.trackCount === 1 ? "track" : "tracks"} · {revision.regionCount}{" "}
+                {revision.regionCount === 1 ? "clip" : "clips"}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={restoringId !== null}
+              onClick={() => void restore(revision.id)}
+              className="shrink-0 rounded-full bg-elev-2 px-2.5 py-1 text-[11px] font-semibold text-fg hover:bg-elev-3 disabled:opacity-50"
+            >
+              {restoringId === revision.id ? "Restoring..." : "Restore"}
+            </button>
+          </div>
+        ))
+      )}
     </div>
   )
 }

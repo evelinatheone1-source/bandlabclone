@@ -11,9 +11,15 @@ import {
   type ChangeEvent,
 } from "react"
 import { Snowfall } from "@/components/christmas/christmas-scene"
-import { publishStudioTrack, saveStudioProject } from "@/lib/actions"
+import { loadStudioRevision, publishStudioTrack, saveStudioProject } from "@/lib/actions"
 import { CONFETTI_ANIMATION } from "@/lib/bandlab-official"
 import { uploadStudioBlob } from "@/lib/studio-blob"
+import type {
+  PublicationDraft,
+  PublicationMetadata,
+  StudioResult,
+  StudioRevisionSummary,
+} from "@/lib/studio-publication"
 import { StudioContext, type StudioActions, type StudioContextValue, type UiState } from "./studio-context"
 import {
   BEATS_PER_BAR,
@@ -22,6 +28,7 @@ import {
   formatBarsBeats,
   formatTime,
   mobilePxPerBeat,
+  normalizeStudioDoc,
   studioReducer,
   type StudioDoc,
   type Track,
@@ -44,8 +51,11 @@ import { SidePanel } from "./side-panel"
 import { ShortcutsFlyout } from "./shortcuts-flyout"
 import { LottiePlayer } from "./lottie-player"
 import { MobileStudio } from "./mobile-studio"
+import { PublishFlow } from "./publish-flow"
 import { cn } from "@/lib/utils"
 import "./bandlab-official.css"
+import "./publish-flow.css"
+import "./share-menu.css"
 
 const INITIAL_UI: UiState = {
   playing: false,
@@ -61,6 +71,7 @@ const INITIAL_UI: UiState = {
   monitoring: false,
   regionNameActive: true,
   saving: false,
+  publishOpen: false,
   timeMode: "time",
   assetsVersion: 0,
   automationVisible: false,
@@ -92,11 +103,13 @@ const EMPTY_TRACK: Omit<Track, "id" | "name"> = {
 export function Studio({
   userId,
   initialDoc = null,
+  initialRevisions = [],
   savedLabel: initialSavedLabel = "Not saved yet",
   layout = "auto",
 }: {
   userId: string
   initialDoc?: StudioDoc | null
+  initialRevisions?: StudioRevisionSummary[]
   savedLabel?: string
   /** "phone" / "desktop" pin the layout from the preview switch; "auto" follows the CSS breakpoint. */
   layout?: "auto" | "phone" | "desktop"
@@ -107,9 +120,17 @@ export function Studio({
   const [ui, setUiState] = useState<UiState>(INITIAL_UI)
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(state.doc))
   const [savedLabel, setSavedLabel] = useState(initialSavedLabel)
+  const [revisions, setRevisions] = useState<StudioRevisionSummary[]>(initialRevisions)
   const [notice, setNotice] = useState<string | null>(null)
   const noticeTimerRef = useRef<number | null>(null)
+  const savingRef = useRef(false)
   const [celebration, setCelebration] = useState(0)
+
+  const rememberRevision = useCallback((revision: StudioRevisionSummary) => {
+    setRevisions((previous) =>
+      previous.some((item) => item.id === revision.id) ? previous : [revision, ...previous].slice(0, 40),
+    )
+  }, [])
 
   const showNotice = useCallback((message: string | null) => {
     setNotice(message)
@@ -171,6 +192,43 @@ export function Studio({
     if (!engineRef.current) engineRef.current = createEngine()
     return engineRef.current
   }, [createEngine])
+
+  const assetLoadsRef = useRef<Map<string, Promise<void>>>(new Map())
+
+  /** Fetches and decodes saved clips that aren't in memory yet; shared by the reopen effect and publishing. */
+  const loadSavedAssets = useCallback(
+    async (targetDoc: StudioDoc): Promise<number> => {
+      const audio = getAudio()
+      const jobs: Promise<void>[] = []
+      let loaded = 0
+      for (const track of targetDoc.tracks) {
+        for (const region of track.regions) {
+          const bufferId = region.bufferId
+          const pathname = region.bufferPathname
+          if (!bufferId || !pathname || audio.assets.has(bufferId)) continue
+          let job = assetLoadsRef.current.get(bufferId)
+          if (!job) {
+            job = audio
+              .decodeUrl(bufferId, `/api/studio/assets?pathname=${encodeURIComponent(pathname)}`)
+              .then(() => {
+                loaded += 1
+              })
+              .catch((error) => {
+                console.log("[v0] could not reload saved audio asset:", pathname, error)
+              })
+              .finally(() => {
+                assetLoadsRef.current.delete(bufferId)
+              })
+            assetLoadsRef.current.set(bufferId, job)
+          }
+          jobs.push(job)
+        }
+      }
+      if (jobs.length > 0) await Promise.all(jobs)
+      return loaded
+    },
+    [getAudio],
+  )
 
   const playheadElRef = useRef<HTMLDivElement | null>(null)
   const mobilePlayheadElRef = useRef<HTMLDivElement | null>(null)
@@ -471,64 +529,156 @@ export function Studio({
     dispatch({ type: "REDO" })
   }, [])
 
-  const save = useCallback(
-    (publish?: boolean) => {
-      if (uiRef.current.saving) return
-      updateUi({ saving: true })
-      void (async () => {
-        try {
-          const currentDoc = docRef.current
-          if (publish) {
-            const rendered = await renderMixdown(currentDoc, getAudio().assets)
-            if (!rendered) {
-              showNotice("Import audio onto the timeline before publishing.")
-              return
-            }
-            let audioPathname: string
-            try {
-              const uploaded = await uploadStudioBlob({
-                ownerId: userId,
-                folder: "tracks",
-                data: rendered.blob,
-                filename: `${currentDoc.name}.wav`,
-                contentType: "audio/wav",
-              })
-              audioPathname = uploaded.pathname
-            } catch (uploadError) {
-              console.log("[v0] studio mixdown upload failed:", uploadError instanceof Error ? uploadError.message : uploadError)
-              showNotice("Could not upload the mixdown. Try again.")
-              return
-            }
-            const result = await publishStudioTrack({
-              title: currentDoc.name,
-              audioPathname,
-              durationSeconds: rendered.duration,
-            })
-            if (!result.ok) {
-              showNotice(result.error ?? "Could not publish your track.")
-              return
-            }
-            showNotice(`Published "${currentDoc.name}" to your Library.`)
-            setCelebration((count) => count + 1)
-            router.refresh()
-          }
-
-          const result = await saveStudioProject({ name: currentDoc.name, doc: currentDoc })
-          if (result.ok) {
-            setSavedJson(JSON.stringify(currentDoc))
-            setSavedLabel("just now")
-          } else {
-            showNotice(result.error ?? "Could not save your project.")
-          }
-        } catch (error) {
-          console.error("[v0] studio save failed:", error)
-          showNotice("Something went wrong while saving. Try again.")
-        } finally {
-          updateUi({ saving: false })
+  const save = useCallback(() => {
+    if (savingRef.current) return
+    savingRef.current = true
+    updateUi({ saving: true })
+    void (async () => {
+      try {
+        const currentDoc = docRef.current
+        const result = await saveStudioProject({ name: currentDoc.name, doc: currentDoc })
+        if (!result.ok) {
+          showNotice(result.error ?? "Could not save your project.")
+          return
         }
-      })()
+        setSavedJson(JSON.stringify(currentDoc))
+        setSavedLabel("just now")
+        if (result.revision) rememberRevision(result.revision)
+        showNotice(
+          result.created === false
+            ? "No changes since the last saved version."
+            : "Saved a new version. Earlier versions are kept.",
+        )
+      } catch (error) {
+        console.error("[v0] studio save failed:", error)
+        showNotice("Something went wrong while saving. Try again.")
+      } finally {
+        savingRef.current = false
+        updateUi({ saving: false })
+      }
+    })()
+  }, [rememberRevision, showNotice, updateUi])
+
+  const publish = useCallback(
+    async (draft: PublicationDraft): Promise<StudioResult> => {
+      if (savingRef.current) {
+        return { ok: false, error: "A save is already in progress. Try again in a moment." }
+      }
+      const title = draft.title.trim().slice(0, 100)
+      if (!title) {
+        const error = "Add a name before publishing."
+        showNotice(error)
+        return { ok: false, error }
+      }
+
+      savingRef.current = true
+      updateUi({ saving: true })
+      try {
+        const currentDoc = docRef.current
+        await loadSavedAssets(currentDoc)
+        const rendered = await renderMixdown(currentDoc, getAudio().assets)
+        if (!rendered) {
+          const error = "Import or record audio before publishing."
+          showNotice(error)
+          return { ok: false, error }
+        }
+
+        let audioPathname: string
+        try {
+          const uploaded = await uploadStudioBlob({
+            ownerId: userId,
+            folder: "tracks",
+            data: rendered.blob,
+            filename: `${title}.wav`,
+            contentType: "audio/wav",
+          })
+          audioPathname = uploaded.pathname
+        } catch (uploadError) {
+          console.log("[v0] studio mixdown upload failed:", uploadError instanceof Error ? uploadError.message : uploadError)
+          const error = "Could not upload the mixdown. Try again."
+          showNotice(error)
+          return { ok: false, error }
+        }
+
+        const result = await publishStudioTrack({
+          title,
+          description: draft.description,
+          genre: draft.genre,
+          mastering: draft.mastering,
+          coverKey: draft.coverKey,
+          coverDataUrl: draft.coverKey ? null : (draft.coverDataUrl ?? null),
+          allowForks: draft.allowForks,
+          bandName: draft.bandName,
+          audioPathname,
+          durationSeconds: rendered.duration,
+        })
+        if (!result.ok) {
+          const error = result.error ?? "Could not publish your track."
+          showNotice(error)
+          return { ok: false, error }
+        }
+
+        const publishedDoc: StudioDoc = { ...currentDoc, name: title }
+        dispatch({ type: "SET_PROJECT_NAME", name: title })
+        const publication: PublicationMetadata = {
+          title,
+          description: draft.description.trim().slice(0, 250),
+          genre: draft.genre,
+          mastering: draft.mastering,
+          coverKey: draft.coverKey,
+          allowForks: draft.allowForks,
+          bandName: draft.bandName?.trim() || null,
+        }
+        const saved = await saveStudioProject({
+          name: title,
+          doc: publishedDoc,
+          kind: "publish",
+          publication,
+        })
+        if (saved.ok) {
+          setSavedJson(JSON.stringify(publishedDoc))
+          setSavedLabel("just now")
+          if (saved.revision) rememberRevision(saved.revision)
+          showNotice(`Published "${title}" to your Library.`)
+        } else {
+          showNotice("Published, but the project save failed. Use Save to keep this version.")
+        }
+        setCelebration((count) => count + 1)
+        router.refresh()
+        return { ok: true }
+      } catch (error) {
+        console.error("[v0] studio publish failed:", error)
+        const message = "Something went wrong while publishing. Try again."
+        showNotice(message)
+        return { ok: false, error: message }
+      } finally {
+        savingRef.current = false
+        updateUi({ saving: false })
+      }
     },
-    [getAudio, router, showNotice, updateUi, userId],
+    [getAudio, loadSavedAssets, rememberRevision, router, showNotice, updateUi, userId],
+  )
+
+  const restoreRevision = useCallback(
+    async (id: string): Promise<StudioResult> => {
+      if (recordingRef.current || pendingRecordRef.current) {
+        return { ok: false, error: "Finish recording before restoring a version." }
+      }
+      const result = await loadStudioRevision({ id })
+      if (!result.ok || !result.revision) {
+        const error = result.error ?? "Could not open that version."
+        showNotice(error)
+        return { ok: false, error }
+      }
+      if (playingRef.current) pauseTransport()
+      const nextDoc = normalizeStudioDoc(result.revision.doc)
+      playheadRef.current = nextDoc.playhead
+      dispatch({ type: "REPLACE_DOC", doc: nextDoc })
+      setUiState((prev) => ({ ...prev, selectedRegionId: null, recordingViewTrackId: null }))
+      showNotice(`Restored "${result.revision.name}" as your working copy. Save to keep it as a new version.`)
+      return { ok: true }
+    },
+    [pauseTransport, showNotice],
   )
 
   const openFilePicker = useCallback(() => {
@@ -701,6 +851,8 @@ export function Studio({
       jumpToStart,
       toggleRecord,
       save,
+      publish,
+      restoreRevision,
       openFilePicker,
       importFiles,
       addTrack,
@@ -727,6 +879,8 @@ export function Studio({
       jumpToStart,
       toggleRecord,
       save,
+      publish,
+      restoreRevision,
       openFilePicker,
       importFiles,
       addTrack,
@@ -806,43 +960,18 @@ export function Studio({
     document.title = `${doc.name} - Studio`
   }, [doc.name])
 
-  // Saved regions carry private Blob pathnames; fetch and decode them after reopening the project.
+  // Saved regions carry private Blob pathnames; fetch and decode them after reopening or restoring a project.
   useEffect(() => {
-    let cancelled = false
-    const audio = getAudio()
-    const pending: { bufferId: string; pathname: string }[] = []
-    for (const track of docRef.current.tracks) {
-      for (const region of track.regions) {
-        if (region.bufferId && region.bufferPathname && !audio.assets.has(region.bufferId)) {
-          pending.push({ bufferId: region.bufferId, pathname: region.bufferPathname })
-        }
-      }
-    }
-    if (pending.length === 0) return
-
-    void (async () => {
-      let loaded = 0
-      await Promise.all(
-        pending.map(async ({ bufferId, pathname }) => {
-          try {
-            if (!audio.assets.has(bufferId)) {
-              await audio.decodeUrl(bufferId, `/api/studio/assets?pathname=${encodeURIComponent(pathname)}`)
-              loaded += 1
-            }
-          } catch (error) {
-            console.log("[v0] could not reload saved audio asset:", pathname, error)
-          }
-        }),
-      )
-      if (!cancelled && loaded > 0) {
+    let active = true
+    void loadSavedAssets(doc).then((loaded) => {
+      if (active && loaded > 0) {
         setUiState((prev) => ({ ...prev, assetsVersion: prev.assetsVersion + 1 }))
       }
-    })()
-
+    })
     return () => {
-      cancelled = true
+      active = false
     }
-  }, [getAudio])
+  }, [doc, loadSavedAssets])
 
   useEffect(() => {
     const input = fileInputRef.current
@@ -1072,6 +1201,7 @@ export function Studio({
       actions,
       dirty,
       savedLabel,
+      revisions,
       notice,
       showNotice,
       playheadElRef,
@@ -1094,6 +1224,7 @@ export function Studio({
       actions,
       dirty,
       savedLabel,
+      revisions,
       notice,
       showNotice,
       playheadElRef,
@@ -1183,6 +1314,7 @@ export function Studio({
             pointerEvents: "none",
           }}
         />
+        {ui.publishOpen ? <PublishFlow /> : null}
         {celebration > 0 ? (
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
             <LottiePlayer

@@ -7,7 +7,7 @@ import { useStudio } from "./studio-context"
 import { SidePanel } from "./side-panel"
 import type { Track } from "./studio-state"
 import { DsButton } from "./official"
-import { IconGlobe } from "./icons"
+import { ShareMenu } from "./share-menu"
 import {
   IconAutoPitch,
   IconBeats,
@@ -22,7 +22,6 @@ import {
 import {
   MobileIconAutoPitch,
   MobileIconBack,
-  MobileIconCloud,
   MobileIconHeadphones,
   MobileIconHex,
   MobileIconMetronome,
@@ -241,7 +240,7 @@ interface TransportItem {
 }
 
 export function MobileStudio() {
-  const { doc, state, ui, dispatch, actions, dirty, savedLabel, notice, engine, showNotice, updateUi } = useStudio()
+  const { doc, state, ui, dispatch, actions, notice, engine, showNotice, updateUi } = useStudio()
   const router = useRouter()
   const fx = useFxLibrary()
   const [newTrackOpen, setNewTrackOpen] = useState(false)
@@ -409,31 +408,7 @@ export function MobileStudio() {
           })}
         </div>
 
-        <button
-          type="button"
-          aria-label="Publish track"
-          title={ui.saving ? "Publishing..." : "Publish track"}
-          disabled={ui.saving}
-          onClick={() => actions.save(true)}
-          className={cn(
-            HEADER_BUTTON,
-            "absolute top-[64.8px] right-[50px] text-blue disabled:opacity-50",
-            ui.saving && "animate-pulse",
-          )}
-        >
-          <IconGlobe size={18} />
-        </button>
-
-        <button
-          type="button"
-          aria-label={dirty ? "Save project" : "Project saved"}
-          title={dirty ? "Save project" : `Saved ${savedLabel}`}
-          onClick={() => actions.save()}
-          disabled={ui.saving}
-          className={cn(HEADER_BUTTON, "absolute top-[64.8px] right-[6px]", ui.saving && "animate-pulse")}
-        >
-          <MobileIconCloud size={18} />
-        </button>
+        <ShareMenu />
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
