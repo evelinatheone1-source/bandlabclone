@@ -28,8 +28,8 @@ export async function createAirwindowsLiveInsert(
   context: AudioContext,
   chain: readonly AirwindowsInsert[],
 ): Promise<AirwindowsLiveInsert | null> {
-  const effects = chain.filter((effect) => effect.enabled);
-  if (effects.length === 0) return null;
+  if (!chain.some((effect) => effect.enabled)) return null;
+  const effects = chain;
   await ensureWorklet(context);
   const node = new AudioWorkletNode(context, PROCESSOR_NAME, {
     numberOfInputs: 1,
