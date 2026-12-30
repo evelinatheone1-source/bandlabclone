@@ -1,4 +1,5 @@
 import type { StudioDoc, Track } from "./studio-state"
+import type { FxPreset } from "./mobile/fx-presets"
 import { metronomeSampleUrl, type MetronomeSoundId } from "@/lib/bandlab-official"
 
 /** A real-time insert effect created for a single track's playback. */
@@ -10,6 +11,8 @@ export interface TrackInsertHandle {
 }
 
 export type TrackInsertFactory = (context: AudioContext, track: Track) => Promise<TrackInsertHandle | null>
+/** Builds the live effect chain for a track's FX preset. */
+export type TrackFxFactory = (context: AudioContext, preset: FxPreset) => Promise<TrackInsertHandle | null>
 
 interface PlaybackPlan {
   track: Track
@@ -30,6 +33,28 @@ const PEAK_BUCKETS = 2400
 
 function dbToGain(db: number): number {
   return Math.pow(10, db / 20)
+}
+
+/**
+ * decodeAudioData that also works on older iOS Safari builds whose promise form is missing.
+ * Each attempt gets its own ArrayBuffer copy because a failed decode can detach the input.
+ */
+export async function decodeAudioBuffer(context: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+  try {
+    return await context.decodeAudioData(data.slice(0))
+  } catch (firstError) {
+    const copy = data.slice(0)
+    try {
+      return await new Promise<AudioBuffer>((resolve, reject) => {
+        const maybe = context.decodeAudioData(copy, resolve, reject)
+        if (maybe && typeof (maybe as Promise<AudioBuffer>).then === "function") {
+          ;(maybe as Promise<AudioBuffer>).then(resolve, reject)
+        }
+      })
+    } catch {
+      throw firstError
+    }
+  }
 }
 
 export function computePeaks(buffer: AudioBuffer): Float32Array {
@@ -67,6 +92,7 @@ export class StudioAudio {
   private activeInserts: TrackInsertHandle[] = []
   private extraNodes: AudioNode[] = []
   private insertFactory: TrackInsertFactory | null = null
+  private fxFactory: TrackFxFactory | null = null
   private playToken = 0
   private metronomeBuffers = new Map<string, AudioBuffer>()
   private metronomePending = new Map<string, Promise<void>>()
@@ -77,6 +103,10 @@ export class StudioAudio {
 
   setInsertFactory(factory: TrackInsertFactory | null) {
     this.insertFactory = factory
+  }
+
+  setFxFactory(factory: TrackFxFactory | null) {
+    this.fxFactory = factory
   }
 
   ensureContext(): AudioContext {
@@ -94,7 +124,10 @@ export class StudioAudio {
   async decodeFile(bufferId: string, file: File): Promise<AudioAsset> {
     const ctx = this.ensureContext()
     const data = await file.arrayBuffer()
-    const buffer = await ctx.decodeAudioData(data)
+    const buffer = await decodeAudioBuffer(ctx, data)
+    if (!buffer.length || !Number.isFinite(buffer.duration) || buffer.duration <= 0) {
+      throw new Error("The audio file is empty.")
+    }
     const asset: AudioAsset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
     this.assets.set(bufferId, asset)
     return asset
@@ -147,29 +180,79 @@ export class StudioAudio {
     if (plans.length === 0) return
 
     const factory = this.insertFactory
-    const insertTracks = factory
-      ? audibleTracks.filter(
-          (track) =>
-            track.autopitch?.enabled &&
-            track.regions.some((region) => region.bufferId && this.assets.has(region.bufferId)),
-        )
-      : []
-    if (!factory || insertTracks.length === 0) {
+    const fxFactory = this.fxFactory
+    const presetFor = (track: Track): FxPreset | undefined => {
+      const presetId = track.fxPresetId
+      if (!presetId) return undefined
+      return doc.fx?.presets.find((preset) => preset.id === presetId)
+    }
+    const insertTracks = audibleTracks.filter((track) => {
+      const hasAudio = track.regions.some((region) => region.bufferId && this.assets.has(region.bufferId))
+      if (!hasAudio) return false
+      const wantsAutoPitch = Boolean(factory && track.autopitch?.enabled)
+      const preset = fxFactory ? presetFor(track) : undefined
+      const wantsFx = Boolean(
+        preset && preset.blend > 0 && preset.chain.some((item) => item.enabled),
+      )
+      return wantsAutoPitch || wantsFx
+    })
+    if ((!factory && !fxFactory) || insertTracks.length === 0) {
       this.schedulePlayback(plans, 0, startSec, beatsPerSecond)
       return
     }
 
-    // AutoPitch inserts load their worklet lazily; schedule once they exist.
+    // AutoPitch inserts load their worklet lazily; schedule once the track chains exist.
     void (async () => {
       const created = new Map<string, TrackInsertHandle>()
       await Promise.all(
         insertTracks.map(async (track) => {
-          try {
-            const handle = await factory(ctx, track)
-            if (handle) created.set(track.id, handle)
-          } catch (error) {
-            console.log("[v0] AutoPitch insert could not be created:", error)
+          const preset = fxFactory ? presetFor(track) : undefined
+          const [autoHandle, fxHandle] = await Promise.all([
+            factory && track.autopitch?.enabled
+              ? factory(ctx, track).catch((error) => {
+                  console.log("[v0] AutoPitch insert could not be created:", error)
+                  return null
+                })
+              : Promise.resolve(null),
+            fxFactory && preset
+              ? fxFactory(ctx, preset).catch((error) => {
+                  console.log("[v0] Track FX chain could not be created:", error)
+                  return null
+                })
+              : Promise.resolve(null),
+          ])
+          if (!autoHandle && !fxHandle) return
+          if (autoHandle && fxHandle) {
+            try {
+              autoHandle.output.connect(fxHandle.input)
+            } catch (error) {
+              console.log("[v0] Could not chain AutoPitch into track FX:", error)
+              fxHandle.dispose()
+              created.set(track.id, autoHandle)
+              return
+            }
+            created.set(track.id, {
+              input: autoHandle.input,
+              output: fxHandle.output,
+              latencyFrames: autoHandle.latencyFrames,
+              dispose: () => {
+                try {
+                  autoHandle.dispose()
+                } finally {
+                  fxHandle.dispose()
+                }
+              },
+            })
+            return
           }
+          const single = autoHandle ?? fxHandle
+          if (!single) return
+          created.set(track.id, {
+            input: single.input,
+            output: single.output,
+            latencyFrames: autoHandle?.latencyFrames ?? 0,
+            dispose: single.dispose,
+          })
         }),
       )
       if (token !== this.playToken) {

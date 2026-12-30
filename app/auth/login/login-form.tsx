@@ -3,8 +3,11 @@
 import Link from "next/link"
 import { useActionState, useRef, useState, type FormEvent, type SVGProps } from "react"
 import { signIn, type AuthState } from "@/lib/auth-actions"
+import { startOAuth, type OAuthProvider } from "@/lib/oauth"
 
 const INITIAL: AuthState = {}
+
+type Notice = { text: string; tone: "info" | "error" }
 
 function EyeIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -45,12 +48,27 @@ function SpinnerIcon() {
 export function LoginForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(signIn, INITIAL)
   const [showPassword, setShowPassword] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const [oauthPending, setOauthPending] = useState<OAuthProvider | null>(null)
   const usernameRef = useRef<HTMLInputElement>(null)
 
   const showUnavailable = (label: string) => {
-    setNotice(`${label} sign-in isn't available yet. Log in with your username or email and password instead.`)
+    setNotice({
+      text: `${label} sign-in isn't available yet. Log in with your username or email and password instead.`,
+      tone: "info",
+    })
     usernameRef.current?.focus()
+  }
+
+  const handleOAuth = async (provider: OAuthProvider) => {
+    if (oauthPending) return
+    setNotice(null)
+    setOauthPending(provider)
+    const error = await startOAuth(provider, next)
+    if (error) {
+      setNotice({ text: error, tone: "error" })
+      setOauthPending(null)
+    }
   }
 
   const handleSubmit = (_event: FormEvent<HTMLFormElement>) => {
@@ -154,8 +172,12 @@ export function LoginForm({ next }: { next: string }) {
 
       {notice ? (
         <div className="form-field-default">
-          <p role="status" aria-live="polite" className="bandlab-auth-notice">
-            {notice}
+          <p
+            role={notice.tone === "error" ? "alert" : "status"}
+            aria-live={notice.tone === "error" ? "assertive" : "polite"}
+            className="bandlab-auth-notice"
+          >
+            {notice.text}
           </p>
         </div>
       ) : null}
@@ -195,9 +217,11 @@ export function LoginForm({ next }: { next: string }) {
       <div className="form-field-default auth-form-sns">
         <button
           type="button"
-          onClick={() => showUnavailable("Google")}
-          className="ds-icon-button ds-button-color-tertiary ds-icon-button-size-medium ds-icon-button-shape-pill"
-          aria-label="Continue with Google"
+          onClick={() => void handleOAuth("google")}
+          disabled={oauthPending !== null}
+          aria-busy={oauthPending === "google"}
+          className="ds-icon-button ds-button-color-tertiary ds-icon-button-size-medium ds-icon-button-shape-pill disabled:opacity-60"
+          aria-label={oauthPending === "google" ? "Connecting to Google" : "Continue with Google"}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="ds-button-icon">
             <g clipPath="url(#bandlab-google)">
@@ -239,9 +263,11 @@ export function LoginForm({ next }: { next: string }) {
         </button>
         <button
           type="button"
-          onClick={() => showUnavailable("Apple")}
-          className="ds-icon-button ds-button-color-tertiary ds-icon-button-size-medium ds-icon-button-shape-pill"
-          aria-label="Continue with your Apple ID account"
+          onClick={() => void handleOAuth("apple")}
+          disabled={oauthPending !== null}
+          aria-busy={oauthPending === "apple"}
+          className="ds-icon-button ds-button-color-tertiary ds-icon-button-size-medium ds-icon-button-shape-pill disabled:opacity-60"
+          aria-label={oauthPending === "apple" ? "Connecting to Apple" : "Continue with your Apple ID account"}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" className="ds-button-icon">
             <path
@@ -256,7 +282,12 @@ export function LoginForm({ next }: { next: string }) {
         <button
           type="button"
           className="bandlab-auth-inline-button"
-          onClick={() => setNotice("SoufLee & BandLab needs an account to continue. Log in above, or sign up below.")}
+          onClick={() =>
+            setNotice({
+              text: "SoufLee & BandLab needs an account to continue. Log in above, or sign up below.",
+              tone: "info",
+            })
+          }
         >
           Not now
         </button>

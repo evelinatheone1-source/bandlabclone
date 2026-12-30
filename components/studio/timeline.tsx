@@ -13,7 +13,6 @@ import {
 import { cn } from "@/lib/utils"
 import { IconNotePlus, IconSnap, IconZoomIn, IconZoomOut } from "./icons"
 import { useStudio } from "./studio-context"
-import { LiveRecordingWaveform } from "./live-recording-waveform"
 import { BEATS_PER_BAR, TRACK_COLORS, trackHeight, type Region, type Track } from "./studio-state"
 
 const RULER_HEIGHT = 40
@@ -237,15 +236,6 @@ function TrackLane({ track }: { track: Track }) {
         actions.seek(Math.max(0, beat), { snap: doc.snap })
       }}
     >
-      {selectedTrack || ui.recordingTrackId === track.id ? (
-        <LiveRecordingWaveform
-          trackId={track.id}
-          recording={ui.recording}
-          recordingTrackId={ui.recordingTrackId}
-          startPx={(ui.recordingStartBeat ?? 0) * doc.pxPerBeat}
-          color={track.color ?? TRACK_COLORS[1]}
-        />
-      ) : null}
       {track.regions.map((region) => (
         <RegionBlock
           key={region.id}
