@@ -6,6 +6,8 @@ export interface TrackInsertHandle {
   input: AudioNode
   output: AudioNode
   latencyFrames: number
+  setAirwindowsEnabled?: (effectId: string, enabled: boolean) => void
+  setAirwindowsParameter?: (effectId: string, name: string, value: number) => void
   dispose: () => void
 }
 
@@ -162,6 +164,7 @@ export class StudioAudio {
   private trackGains = new Map<string, GainNode>()
   private trackPanners = new Map<string, StereoPannerNode>()
   private activeInserts: TrackInsertHandle[] = []
+  private activeInsertsByTrack = new Map<string, TrackInsertHandle>()
   private extraNodes: AudioNode[] = []
   private insertFactory: TrackInsertFactory | null = null
   private playToken = 0
@@ -198,6 +201,14 @@ export class StudioAudio {
   }
 
   assets = new Map<string, AudioAsset>()
+
+  setTrackAirwindowsEnabled(trackId: string, effectId: string, enabled: boolean) {
+    this.activeInsertsByTrack.get(trackId)?.setAirwindowsEnabled?.(effectId, enabled)
+  }
+
+  setTrackAirwindowsParameter(trackId: string, effectId: string, name: string, value: number) {
+    this.activeInsertsByTrack.get(trackId)?.setAirwindowsParameter?.(effectId, name, value)
+  }
 
   setMasterDb(db: number) {
     if (!this.master || !this.ctx) return
@@ -247,7 +258,7 @@ export class StudioAudio {
     const insertTracks = factory
       ? audibleTracks.filter(
           (track) =>
-            track.autopitch?.enabled &&
+            (track.autopitch?.enabled || track.airwindows?.some((effect) => effect.enabled)) &&
             track.regions.some((region) => region.bufferId && this.assets.has(region.bufferId)),
         )
       : []
@@ -282,6 +293,7 @@ export class StudioAudio {
         ...Array.from(created.values()).map((handle) => handle.latencyFrames),
       )
       this.activeInserts = Array.from(created.values())
+      this.activeInsertsByTrack = new Map(created)
       this.schedulePlayback(plans, latencyFrames, startSec, beatsPerSecond, created)
     })()
   }
@@ -362,6 +374,7 @@ export class StudioAudio {
     this.extraNodes = []
     const inserts = this.activeInserts
     this.activeInserts = []
+    this.activeInsertsByTrack.clear()
     inserts.forEach((insert) => {
       try {
         insert.dispose()
