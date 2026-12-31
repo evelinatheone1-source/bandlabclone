@@ -60,7 +60,7 @@ function LibraryEmptyState({ tab, query, searching }: { tab: FxTabId; query: str
     : tab === "favorites"
       ? { title: "No favorites yet", body: "Open a preset’s … menu and choose Add to Favorites." }
       : tab === "mine"
-        ? { title: "No presets yet", body: "Tap Generate for an AI preset, or Create to build one by hand." }
+        ? { title: "No presets yet", body: "Tap Build to start from a description, or Create to build one by hand." }
         : { title: "Nothing here yet", body: "New community presets will land here soon." }
   return (
     <div className="flex min-h-[180px] flex-col items-center justify-center gap-1.5 px-6 text-center">
@@ -466,9 +466,9 @@ export function MobilePresetLibrary({
                 className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-panel-2 px-3 text-[16px] font-semibold text-fg active:bg-elev-3"
               >
                 <Sparkles size={19} aria-hidden="true" />
-                Generate
+                Build
                 <span className="rounded-[6px] bg-blue px-1.5 py-0.5 text-[12px] leading-none font-bold text-white">
-                  AI
+                  NEW
                 </span>
               </button>
               <button
@@ -578,9 +578,9 @@ export function MobilePresetLibrary({
       ) : null}
       {dialog === "generate" ? (
         <PromptDialog
-          title="Generate with AI"
-          description="Describe the voice you want and AI builds an FX chain for it, saved straight to My Presets."
-          submitLabel="Generate"
+          title="Build from a description"
+          description="Describe the voice you want and Bunnify assembles matching real FX into a chain, saved straight to My Presets."
+          submitLabel="Build"
           submittingLabel="Generating…"
           placeholder="e.g. Dreamy R&B vocal with shimmer"
           onSubmit={(prompt) => {

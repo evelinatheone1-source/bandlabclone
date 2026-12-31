@@ -1,5 +1,7 @@
 import type { StudioDoc, Track } from "./studio-state"
 import type { FxPreset } from "./mobile/fx-presets"
+import { loadAutoPitchWorklet, loadRubberBandWasm } from "@/src/audio/autopitch/AutoPitchNode"
+import { loadGateWorklet } from "./track-fx"
 import { metronomeSampleUrl, type MetronomeSoundId } from "@/lib/bandlab-official"
 
 /** A real-time insert effect created for a single track's playback. */
@@ -168,12 +170,41 @@ export class StudioAudio {
     if (!this.ctx) {
       const Ctor: typeof AudioContext =
         window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      this.ctx = new Ctor()
+      // "interactive" asks for the smallest output buffer the device offers, keeping mic monitoring and transport responsive.
+      try {
+        this.ctx = new Ctor({ latencyHint: "interactive" })
+      } catch {
+        this.ctx = new Ctor()
+      }
       this.master = this.ctx.createGain()
       this.master.connect(this.ctx.destination)
     }
     if (this.ctx.state === "suspended") void this.ctx.resume()
     return this.ctx
+  }
+
+  /**
+   * Loads what the first play press needs: the AutoPitch worklet and Rubber Band WASM, the noise-gate worklet,
+   * and each FX chain used in the project. Failures are swallowed here — playback retries lazily and reports then.
+   */
+  async warmUp(doc: StudioDoc): Promise<void> {
+    const ctx = this.ensureContext()
+    await Promise.allSettled([
+      loadAutoPitchWorklet(ctx),
+      loadRubberBandWasm(),
+      loadGateWorklet(ctx),
+    ])
+
+    const factor = this.fxFactory
+    if (!factor) return
+    const seen = new Set<string>()
+    for (const track of doc.tracks) {
+      const preset = track.fxPresetId ? doc.fx?.presets.find((item) => item.id === track.fxPresetId) : undefined
+      if (!preset || preset.blend <= 0 || !preset.chain.some((item) => item.enabled) || seen.has(preset.id)) continue
+      seen.add(preset.id)
+      const handle = await factor(ctx, preset).catch(() => null)
+      handle?.dispose()
+    }
   }
 
   async decodeFile(bufferId: string, file: File): Promise<AudioAsset> {

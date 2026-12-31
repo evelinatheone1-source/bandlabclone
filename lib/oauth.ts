@@ -2,9 +2,9 @@
 
 import { createClient } from "@/lib/supabase/client"
 
-export type OAuthProvider = "google" | "apple"
+export type OAuthProvider = "google"
 
-const PROVIDER_LABEL: Record<OAuthProvider, string> = { google: "Google", apple: "Apple" }
+const PROVIDER_LABEL: Record<OAuthProvider, string> = { google: "Google" }
 
 /** Sends the browser to the provider's consent screen. Resolves to a user-facing message only when sign-in could not start. */
 export async function startOAuth(provider: OAuthProvider, next: string): Promise<string | null> {

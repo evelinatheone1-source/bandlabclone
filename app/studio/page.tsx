@@ -10,7 +10,7 @@ import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = {
   title: "Studio",
-  description: "Record, arrange and mix your next track in the browser with BandLab Studio.",
+  description: "Record, arrange and mix your next track in the browser with Bunnify Studio.",
 }
 
 function isStudioDoc(value: unknown): value is StudioDoc {

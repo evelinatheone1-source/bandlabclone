@@ -4,17 +4,7 @@
 export const OWN_AUTHOR = "@you"
 export const DEFAULT_PRESET_COVER = "/presets/new-preset.jpg"
 
-export const FX_COVER_CHOICES = [
-  "/presets/new-preset.jpg",
-  "/presets/looks-can-kill.jpg",
-  "/presets/hypevox.jpg",
-  "/presets/west-dubai.jpg",
-  "/presets/quevedo.jpg",
-  "/presets/rnb.jpg",
-  "/presets/saucedo.jpg",
-  "/presets/ih8ithere.jpg",
-  "/presets/phone-mic.jpg",
-] as const
+export const FX_COVER_CHOICES = [DEFAULT_PRESET_COVER] as const
 
 export type FxPreviewKind =
   | "gate"
@@ -427,9 +417,9 @@ export const DEFAULT_FX_LIBRARY: FxLibrary = {
     seedPreset(
       "looks-can-kill",
       {
-        name: "Looks can kill",
-        author: "@melody_uoi",
-        cover: "/presets/looks-can-kill.jpg",
+        name: "Studio Vocal",
+        author: "Bunnify",
+        cover: "/presets/new-preset.jpg",
         blend: 100,
         mine: true,
         tabs: ["recommended", "trending"],
@@ -439,9 +429,9 @@ export const DEFAULT_FX_LIBRARY: FxLibrary = {
     seedPreset(
       "hypevox",
       {
-        name: "HypeVox rq4p unme",
-        author: "@melody_uoi",
-        cover: "/presets/hypevox.jpg",
+        name: "Bright Vocal",
+        author: "Bunnify",
+        cover: "/presets/new-preset.jpg",
         blend: 80,
         mine: true,
         tabs: [],
@@ -451,9 +441,9 @@ export const DEFAULT_FX_LIBRARY: FxLibrary = {
     seedPreset(
       "west-dubai",
       {
-        name: "West Dubai Preset (main)",
-        author: "@dubaiaudio",
-        cover: "/presets/west-dubai.jpg",
+        name: "Warm Lead",
+        author: "Bunnify",
+        cover: "/presets/new-preset.jpg",
         blend: 100,
         mine: false,
         isNew: true,
@@ -464,9 +454,9 @@ export const DEFAULT_FX_LIBRARY: FxLibrary = {
     seedPreset(
       "quevedo",
       {
-        name: "Quevedo Preset (main)",
-        author: "@quevedo.fx",
-        cover: "/presets/quevedo.jpg",
+        name: "Clean Lead",
+        author: "Bunnify",
+        cover: "/presets/new-preset.jpg",
         blend: 100,
         mine: false,
         isNew: true,
@@ -477,9 +467,9 @@ export const DEFAULT_FX_LIBRARY: FxLibrary = {
     seedPreset(
       "rnb",
       {
-        name: "R&B",
-        author: "@rnb.kit",
-        cover: "/presets/rnb.jpg",
+        name: "Smooth R&B",
+        author: "Bunnify",
+        cover: "/presets/new-preset.jpg",
         blend: 90,
         mine: false,
         isNew: true,
@@ -490,9 +480,9 @@ export const DEFAULT_FX_LIBRARY: FxLibrary = {
     seedPreset(
       "saucedo",
       {
-        name: "Saucedo MX To",
-        author: "@saucedo.audio",
-        cover: "/presets/saucedo.jpg",
+        name: "Airy Vocal",
+        author: "Bunnify",
+        cover: "/presets/new-preset.jpg",
         blend: 100,
         mine: false,
         isNew: true,
@@ -503,9 +493,9 @@ export const DEFAULT_FX_LIBRARY: FxLibrary = {
     seedPreset(
       "ih8ithere",
       {
-        name: "IH8ITHERE PRESET",
-        author: "@ih8ithere",
-        cover: "/presets/ih8ithere.jpg",
+        name: "Lo-fi Tape",
+        author: "Bunnify",
+        cover: "/presets/new-preset.jpg",
         blend: 100,
         mine: false,
         isNew: true,
@@ -517,8 +507,8 @@ export const DEFAULT_FX_LIBRARY: FxLibrary = {
       "phone-mic",
       {
         name: "Phone Mic",
-        author: "@phonemic",
-        cover: "/presets/phone-mic.jpg",
+        author: "Bunnify",
+        cover: "/presets/new-preset.jpg",
         blend: 85,
         mine: false,
         isNew: true,
@@ -863,7 +853,7 @@ const GENRES: [RegExp, string][] = [
 
 function presetNameFromPrompt(prompt: string): string {
   const text = prompt.trim()
-  if (!text) return "AI Preset"
+  if (!text) return "Custom Preset"
   for (const [pattern, genre] of GENRES) {
     if (pattern.test(text)) return `${genre} Vocal`
   }

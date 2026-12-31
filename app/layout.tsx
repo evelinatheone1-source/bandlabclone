@@ -14,12 +14,12 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: {
-    default: "BandLab",
-    template: "%s · BandLab",
+    default: "Bunnify",
+    template: "%s · Bunnify",
   },
   description:
-    "The cloud platform where musicians and fans create music, collaborate and engage with each other across the globe.",
-  applicationName: "BandLab",
+    "Bunnify is a browser recording studio: record takes, tune vocals with AutoPitch, shape them with real-time FX, and share finished tracks.",
+  applicationName: "Bunnify",
   generator: "v0.app",
 }
 

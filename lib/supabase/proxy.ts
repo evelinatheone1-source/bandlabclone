@@ -39,11 +39,13 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl
   const isAuthPath = AUTH_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  // The home screens are public: signed-out visitors read them and choose Log in or Sign up themselves.
+  const isPublicPath = pathname === "/" || pathname === "/phone"
 
-  if (!user && !isAuthPath) {
+  if (!user && !isAuthPath && !isPublicPath) {
     const url = request.nextUrl.clone()
     url.pathname = "/auth/login"
-    url.search = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname)}`
+    url.search = `?next=${encodeURIComponent(pathname)}`
     return NextResponse.redirect(url)
   }
 

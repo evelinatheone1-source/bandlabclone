@@ -28,7 +28,7 @@ function SearchIcon({ size = 16, className }: { size?: number; className?: strin
 
 const TITLES: Record<SideTab, string> = {
   lyrics: "Lyrics/Notes",
-  loops: "BandLab Sounds",
+  loops: "Bunnify Sounds",
   beats: "Beats",
   history: "Version History",
   mastering: "Mastering",

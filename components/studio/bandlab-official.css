@@ -1,8 +1,8 @@
 /* BandLab Studio controls and design tokens, extracted from the captured studio page
    (data-theme="dark"). Rules are scoped to .bl-official so they only style Studio. */
-@font-face { font-display: swap; font-family: "BandLab Sans"; font-style: italic; font-weight: 400; src: url("/fonts/bandlab-sans/BandLabSans-BookItalic.woff2") format("woff2"); }
-@font-face { font-display: swap; font-family: "BandLab Sans"; font-style: normal; font-weight: 400; src: url("/fonts/bandlab-sans/BandLabSans-Book.woff2") format("woff2"); }
-@font-face { font-display: swap; font-family: "BandLab Sans"; font-style: normal; font-weight: 500; src: url("/fonts/bandlab-sans/BandLabSans-Medium.woff2") format("woff2"); }
+@font-face { font-display: swap; font-family: "Bunnify Sans"; font-style: italic; font-weight: 400; src: url("/fonts/bandlab-sans/BandLabSans-BookItalic.woff2") format("woff2"); }
+@font-face { font-display: swap; font-family: "Bunnify Sans"; font-style: normal; font-weight: 400; src: url("/fonts/bandlab-sans/BandLabSans-Book.woff2") format("woff2"); }
+@font-face { font-display: swap; font-family: "Bunnify Sans"; font-style: normal; font-weight: 500; src: url("/fonts/bandlab-sans/BandLabSans-Medium.woff2") format("woff2"); }
 .bl-official {
   --accent-color: #2f93f6;
   --accounts-background-image: url(https://www.bandlab.com/web-app/images/accounts/accounts-light-background-7c3d699dff.svg);
@@ -920,7 +920,7 @@
   --walkthrough-popover-color: #fff;
 }
 
-.bl-official { font-family: "BandLab Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+.bl-official { font-family: "Bunnify Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
 .bl-official button { font-family: inherit; }
 
 

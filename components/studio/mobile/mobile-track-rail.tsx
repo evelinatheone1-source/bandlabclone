@@ -226,7 +226,7 @@ export const MobileTrackRail = forwardRef<
     apply(offsetRef.current)
   }, [tracks, presets, selectedTrackId, collect, apply])
 
-  // Pixel widths depend on the webfont, so measure again once BandLab Sans has loaded.
+  // Pixel widths depend on the webfont, so measure again once Bunnify Sans has loaded.
   useLayoutEffect(() => {
     const refresh = () => {
       collect()

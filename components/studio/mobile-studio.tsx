@@ -122,7 +122,7 @@ function NewTrackSheet({ onClose }: { onClose: () => void }) {
           <DsButton
             color="monetization"
             size="medium"
-            aria-label="Get BandLab Membership"
+            aria-label="Get Bunnify Membership"
             onClick={() => onClose()}
             iconAfter={<IconCrown size={16} />}
           >
@@ -169,9 +169,6 @@ function NewTrackSheet({ onClose }: { onClose: () => void }) {
                   <span className="text-[16px] leading-5 font-semibold text-fg">{choice.title}</span>
                   <span className="text-[14px] leading-5 text-fg-2">{choice.description}</span>
                 </span>
-                {choice.title === "SongStarter" ? (
-                  <span className="rounded bg-blue px-1.5 py-0.5 text-[11px] leading-4 font-bold text-white">AI</span>
-                ) : null}
               </button>
             ))}
           </div>
@@ -367,7 +364,7 @@ export function MobileStudio() {
   return (
     <main
       className="relative flex h-full min-h-0 w-full flex-col overflow-hidden bg-ink text-fg select-none"
-      style={{ fontFamily: '"BandLab Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif' }}
+      style={{ fontFamily: '"Bunnify Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif' }}
     >
       <header className="relative shrink-0" style={{ height: 112 }}>
         <span aria-hidden="true" className="absolute top-[29.3px] left-[55.3%] size-[7px] -translate-x-1/2 rounded-full bg-[#ff8d28]" />

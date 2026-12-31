@@ -50,6 +50,7 @@ import { StudioFooter } from "./footer"
 import { SidePanel } from "./side-panel"
 import { ShortcutsFlyout } from "./shortcuts-flyout"
 import { LottiePlayer } from "./lottie-player"
+import { StudioBootScreen } from "./studio-boot-screen"
 import { MobileStudio } from "./mobile-studio"
 import { PublishFlow } from "./publish-flow"
 import { cn } from "@/lib/utils"
@@ -126,6 +127,9 @@ export function Studio({
   const noticeTimerRef = useRef<number | null>(null)
   const savingRef = useRef(false)
   const [celebration, setCelebration] = useState(0)
+  const [boot, setBoot] = useState({ ready: false, progress: 6, label: "Warming up the audio engine" })
+  const [bootVisible, setBootVisible] = useState(true)
+  const hideBoot = useCallback(() => setBootVisible(false), [])
 
   const rememberRevision = useCallback((revision: StudioRevisionSummary) => {
     setRevisions((previous) =>
@@ -230,6 +234,35 @@ export function Studio({
     },
     [getAudio],
   )
+
+  // Loading screen: stays up until the audio engine, AutoPitch worklet + WASM, FX chains and saved takes are ready.
+  useEffect(() => {
+    let cancelled = false
+    const step = (progress: number, label: string) => {
+      if (!cancelled) setBoot({ ready: false, progress, label })
+    }
+    const run = async () => {
+      try {
+        step(12, "Starting the audio engine")
+        const audio = getAudio()
+        audio.ensureContext()
+        step(22, "Loading AutoPitch and FX")
+        await audio.warmUp(docRef.current)
+        step(64, "Loading your saved takes")
+        await loadSavedAssets(docRef.current)
+        step(96, "Almost ready")
+      } catch (error) {
+        console.log("[v0] studio preload hit an error:", error instanceof Error ? error.message : error)
+      }
+      if (cancelled) return
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 200))
+      if (!cancelled) setBoot({ ready: true, progress: 100, label: "Ready" })
+    }
+    void run()
+    return () => {
+      cancelled = true
+    }
+  }, [getAudio, loadSavedAssets])
 
   const playheadElRef = useRef<HTMLDivElement | null>(null)
   const mobilePlayheadElRef = useRef<HTMLDivElement | null>(null)
@@ -1316,6 +1349,9 @@ export function Studio({
           }}
         />
         {ui.publishOpen ? <PublishFlow /> : null}
+        {bootVisible ? (
+          <StudioBootScreen ready={boot.ready} progress={boot.progress} label={boot.label} onHidden={hideBoot} />
+        ) : null}
         {celebration > 0 ? (
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
             <LottiePlayer

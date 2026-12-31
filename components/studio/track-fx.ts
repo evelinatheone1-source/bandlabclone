@@ -49,7 +49,7 @@ function impulse(ctx: BaseAudioContext, seconds: number, damp: number, brightnes
   return buffer
 }
 
-function loadGateWorklet(ctx: BaseAudioContext): Promise<boolean> {
+export function loadGateWorklet(ctx: BaseAudioContext): Promise<boolean> {
   if (typeof AudioWorkletNode === "undefined" || !ctx.audioWorklet) return Promise.resolve(false)
   let pending = GATE_MODULE.get(ctx)
   if (!pending) {

@@ -1,6 +1,6 @@
-import { SoufleeWordmark } from "@/components/brand/souflee-wordmark"
+import { BunnifyWordmark } from "@/components/brand/bunnify-wordmark"
 
-/** BandLab accounts page chrome used by every auth screen, with the SoufLee & BandLab lockup. */
+/** Bunnify accounts page chrome used by every auth screen. */
 export function BandlabAuthShell({
   state,
   children,
@@ -18,10 +18,10 @@ export function BandlabAuthShell({
                 <div className="auth">
                   <div className="auth-logotype">
                     <span className="hidden justify-center sm:flex">
-                      <SoufleeWordmark size="lg" />
+                      <BunnifyWordmark size="lg" />
                     </span>
                     <span className="flex justify-center sm:hidden">
-                      <SoufleeWordmark size="md" />
+                      <BunnifyWordmark size="md" />
                     </span>
                   </div>
                   {children}
@@ -33,14 +33,7 @@ export function BandlabAuthShell({
         <section>
           <div className="adaptive-content auth-footer row-gap-8">
             <p className="auth-footer-content">
-              By continuing, you agree to SoufLee &amp; BandLab’s <br />
-              <a href="https://bandlabtechnologies.com/policies/bandlab-terms-of-use/" target="_blank" rel="noreferrer">
-                Terms of Use
-              </a>{" "}
-              and{" "}
-              <a href="https://bandlabtechnologies.com/policies/bandlab-privacy-policy/" target="_blank" rel="noreferrer">
-                Privacy Policy
-              </a>
+              By continuing, you agree to Bunnify’s Terms of Use and Privacy Policy.
             </p>
             <p className="auth-footer-content">Protected by reCAPTCHA</p>
           </div>

@@ -4,8 +4,8 @@ import Link from "next/link"
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { cn } from "@/lib/utils"
 import { METRONOME_SOUNDS, type MetronomeSoundId } from "@/lib/bandlab-official"
+import { BunnifyWordmark } from "@/components/brand/bunnify-wordmark"
 import {
-  BandLabLogo,
   IconBell,
   IconChevronDown,
   IconChevronRight,
@@ -299,8 +299,8 @@ export function StudioHeader() {
           <button type="button" className="mix-editor-menu-opener" aria-label="Studio menu" title="Studio menu">
             <IconMenu size={24} />
           </button>
-          <Link href="/" aria-label="Back to BandLab home" className="flex items-center">
-            <BandLabLogo />
+          <Link href="/" aria-label="Back to Bunnify home" className="flex items-center">
+            <BunnifyWordmark size="sm" />
           </Link>
           <button type="button" className="studio-header-membership-button" aria-label="Get Membership">
             Get

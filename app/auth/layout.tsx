@@ -5,7 +5,7 @@ import "./bandlab-login.css"
 export const metadata: Metadata = {
   title: {
     default: "Log in",
-    template: "%s · SoufLee & BandLab",
+    template: "%s · Bunnify",
   },
 }
 
