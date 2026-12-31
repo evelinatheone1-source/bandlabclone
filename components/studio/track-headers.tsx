@@ -212,19 +212,6 @@ export function TrackHeaderColumn() {
           <TrackHeader key={track.id} track={track} index={index} />
         ))}
         <div aria-hidden="true" className="h-1 shrink-0" />
-        <button
-          type="button"
-          title="AutoMix"
-          className="flex h-9 shrink-0 items-center gap-2 bg-panel-2 px-2 text-left transition-colors hover:bg-panel"
-        >
-          <IconAutomix size={20} className="shrink-0 text-fg-2" />
-          <span className="text-[12px] font-medium leading-4 text-fg">AutoMix</span>
-          <span className="flex h-4 items-center rounded-[3px] bg-blue px-1 text-[10px] font-bold leading-none text-white">
-            AI
-          </span>
-          <IconCrown size={14} className="text-amber" />
-          <IconChevronRight size={16} className="ml-auto text-fg-2" />
-        </button>
         <div className="min-h-0 flex-1" />
       </div>
     </div>

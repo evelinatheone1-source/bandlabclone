@@ -11,26 +11,31 @@ import {
   type ChangeEvent,
 } from "react"
 import { Snowfall } from "@/components/christmas/christmas-scene"
-import { publishStudioTrack, saveStudioProject } from "@/lib/actions"
+import { loadStudioRevision, publishStudioTrack, saveStudioProject } from "@/lib/actions"
 import { CONFETTI_ANIMATION } from "@/lib/bandlab-official"
-import { createClient } from "@/lib/supabase/client"
+import { uploadStudioBlob } from "@/lib/studio-blob"
+import type {
+  PublicationDraft,
+  PublicationMetadata,
+  StudioResult,
+  StudioRevisionSummary,
+} from "@/lib/studio-publication"
 import { StudioContext, type StudioActions, type StudioContextValue, type UiState } from "./studio-context"
 import {
-  WAVEFORM_RECORD_FAILED,
-  WAVEFORM_RECORD_FINISHED,
-  WAVEFORM_RECORD_TOGGLE,
-} from "./live-recording-waveform"
-import {
   BEATS_PER_BAR,
+  createInitialDoc,
   createInitialState,
   formatBarsBeats,
   formatTime,
   mobilePxPerBeat,
+  normalizeStudioDoc,
   studioReducer,
   type StudioDoc,
   type Track,
 } from "./studio-state"
-import { StudioAudio, computePeaks, renderMixdown } from "./studio-audio"
+import { StudioAudio, computePeaks, decodeAudioBuffer, renderMixdown } from "./studio-audio"
+import { VoiceRecorder } from "./voice-recorder"
+import { createTrackFxHandle } from "./track-fx"
 import {
   AutoPitchEngine,
   buildProcessorSettings,
@@ -45,15 +50,21 @@ import { StudioFooter } from "./footer"
 import { SidePanel } from "./side-panel"
 import { ShortcutsFlyout } from "./shortcuts-flyout"
 import { LottiePlayer } from "./lottie-player"
+import { StudioBootScreen } from "./studio-boot-screen"
 import { MobileStudio } from "./mobile-studio"
+import { PublishFlow } from "./publish-flow"
 import { cn } from "@/lib/utils"
 import "./bandlab-official.css"
+import "./publish-flow.css"
+import "./share-menu.css"
+import "./mobile/mobile-clip-actions.css"
 
 const INITIAL_UI: UiState = {
   playing: false,
   recording: false,
   recordingTrackId: null,
   recordingStartBeat: null,
+  recordingViewTrackId: null,
   panelOpen: true,
   bottomTab: "autopitch",
   sideTab: null,
@@ -62,6 +73,7 @@ const INITIAL_UI: UiState = {
   monitoring: false,
   regionNameActive: true,
   saving: false,
+  publishOpen: false,
   timeMode: "time",
   assetsVersion: 0,
   automationVisible: false,
@@ -93,24 +105,37 @@ const EMPTY_TRACK: Omit<Track, "id" | "name"> = {
 export function Studio({
   userId,
   initialDoc = null,
+  initialRevisions = [],
   savedLabel: initialSavedLabel = "Not saved yet",
   layout = "auto",
 }: {
   userId: string
   initialDoc?: StudioDoc | null
+  initialRevisions?: StudioRevisionSummary[]
   savedLabel?: string
   /** "phone" / "desktop" pin the layout from the preview switch; "auto" follows the CSS breakpoint. */
   layout?: "auto" | "phone" | "desktop"
 }) {
   const router = useRouter()
-  const [state, dispatch] = useReducer(studioReducer, initialDoc ?? undefined, createInitialState)
+  const [state, dispatch] = useReducer(studioReducer, initialDoc ?? createInitialDoc(), createInitialState)
   const doc = state.doc
   const [ui, setUiState] = useState<UiState>(INITIAL_UI)
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(state.doc))
   const [savedLabel, setSavedLabel] = useState(initialSavedLabel)
+  const [revisions, setRevisions] = useState<StudioRevisionSummary[]>(initialRevisions)
   const [notice, setNotice] = useState<string | null>(null)
   const noticeTimerRef = useRef<number | null>(null)
+  const savingRef = useRef(false)
   const [celebration, setCelebration] = useState(0)
+  const [boot, setBoot] = useState({ ready: false, progress: 6, label: "Warming up the audio engine" })
+  const [bootVisible, setBootVisible] = useState(true)
+  const hideBoot = useCallback(() => setBootVisible(false), [])
+
+  const rememberRevision = useCallback((revision: StudioRevisionSummary) => {
+    setRevisions((previous) =>
+      previous.some((item) => item.id === revision.id) ? previous : [revision, ...previous].slice(0, 40),
+    )
+  }, [])
 
   const showNotice = useCallback((message: string | null) => {
     setNotice(message)
@@ -129,31 +154,119 @@ export function Studio({
   }, [])
 
   const audioRef = useRef<StudioAudio | null>(null)
-  const getAudio = useCallback((): StudioAudio => {
-    if (!audioRef.current) audioRef.current = new StudioAudio()
-    return audioRef.current
-  }, [])
-
+  const getAudioRef = useRef<(() => StudioAudio) | null>(null)
   const engineRef = useRef<AutoPitchEngine | null>(null)
   const engineDisposeTimerRef = useRef<number | null>(null)
-  const getEngine = useCallback((): AutoPitchEngine => {
-    if (!engineRef.current) {
-      const engine = new AutoPitchEngine({
-        getContext: () => getAudio().ensureContext(),
+  const recorderRef = useRef<VoiceRecorder | null>(null)
+  const getRecorder = useCallback((): VoiceRecorder => {
+    if (!recorderRef.current) recorderRef.current = new VoiceRecorder()
+    return recorderRef.current
+  }, [])
+
+  const createEngine = useCallback(
+    (): AutoPitchEngine =>
+      new AutoPitchEngine({
+        getContext: () => {
+          const audio = getAudioRef.current?.()
+          if (!audio) throw new Error("Audio engine is not ready.")
+          return audio.ensureContext()
+        },
         onError: (message) => showNotice(message),
-      })
-      engineRef.current = engine
-      getAudio().setInsertFactory((context, track) => {
+      }),
+    [showNotice],
+  )
+
+  const getAudio = useCallback((): StudioAudio => {
+    if (!audioRef.current) {
+      const audio = new StudioAudio()
+      // Factories are attached to the instance itself so a remount can never lose them.
+      audio.setInsertFactory((context, track) => {
+        const engine = engineRef.current ?? (engineRef.current = createEngine())
         const current = docRef.current
         const settings = buildProcessorSettings(track.autopitch, current.keyRoot, current.scale)
         return engine.createInsert(track.id, settings) as Promise<AutoPitchInsert | null>
       })
+      audio.setFxFactory((context, preset) => createTrackFxHandle(context, preset))
+      audioRef.current = audio
     }
+    return audioRef.current
+  }, [createEngine])
+  getAudioRef.current = getAudio
+
+  const getEngine = useCallback((): AutoPitchEngine => {
+    if (!engineRef.current) engineRef.current = createEngine()
     return engineRef.current
-  }, [getAudio, showNotice])
+  }, [createEngine])
+
+  const assetLoadsRef = useRef<Map<string, Promise<void>>>(new Map())
+
+  /** Fetches and decodes saved clips that aren't in memory yet; shared by the reopen effect and publishing. */
+  const loadSavedAssets = useCallback(
+    async (targetDoc: StudioDoc): Promise<number> => {
+      const audio = getAudio()
+      const jobs: Promise<void>[] = []
+      let loaded = 0
+      for (const track of targetDoc.tracks) {
+        for (const region of track.regions) {
+          const bufferId = region.bufferId
+          const pathname = region.bufferPathname
+          if (!bufferId || !pathname || audio.assets.has(bufferId)) continue
+          let job = assetLoadsRef.current.get(bufferId)
+          if (!job) {
+            job = audio
+              .decodeUrl(bufferId, `/api/studio/assets?pathname=${encodeURIComponent(pathname)}`)
+              .then(() => {
+                loaded += 1
+              })
+              .catch((error) => {
+                console.log("[v0] could not reload saved audio asset:", pathname, error)
+              })
+              .finally(() => {
+                assetLoadsRef.current.delete(bufferId)
+              })
+            assetLoadsRef.current.set(bufferId, job)
+          }
+          jobs.push(job)
+        }
+      }
+      if (jobs.length > 0) await Promise.all(jobs)
+      return loaded
+    },
+    [getAudio],
+  )
+
+  // Loading screen: stays up until the audio engine, AutoPitch worklet + WASM, FX chains and saved takes are ready.
+  useEffect(() => {
+    let cancelled = false
+    const step = (progress: number, label: string) => {
+      if (!cancelled) setBoot({ ready: false, progress, label })
+    }
+    const run = async () => {
+      try {
+        step(12, "Starting the audio engine")
+        const audio = getAudio()
+        audio.ensureContext()
+        step(22, "Loading AutoPitch and FX")
+        await audio.warmUp(docRef.current)
+        step(64, "Loading your saved takes")
+        await loadSavedAssets(docRef.current)
+        step(96, "Almost ready")
+      } catch (error) {
+        console.log("[v0] studio preload hit an error:", error instanceof Error ? error.message : error)
+      }
+      if (cancelled) return
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 200))
+      if (!cancelled) setBoot({ ready: true, progress: 100, label: "Ready" })
+    }
+    void run()
+    return () => {
+      cancelled = true
+    }
+  }, [getAudio, loadSavedAssets])
 
   const playheadElRef = useRef<HTMLDivElement | null>(null)
   const mobilePlayheadElRef = useRef<HTMLDivElement | null>(null)
+  const mobilePlayheadSyncRef = useRef<((beats: number, pxPerBeat: number) => void) | null>(null)
   const timeDisplayElRef = useRef<HTMLSpanElement | null>(null)
   const mobileTimeDisplayElRef = useRef<HTMLSpanElement | null>(null)
   const mobileTimeTenthsElRef = useRef<HTMLSpanElement | null>(null)
@@ -162,7 +275,7 @@ export function Studio({
   const playheadRef = useRef(doc.playhead)
   const playingRef = useRef(false)
   const recordingRef = useRef(false)
-  const finishRecordingRef = useRef<(() => void) | null>(null)
+  const pendingRecordRef = useRef(false)
   const anchorRef = useRef({ wall: 0, beats: 0 })
   const nextClickRef = useRef(0)
   const rafRef = useRef<number | null>(null)
@@ -176,7 +289,10 @@ export function Studio({
     const current = docRef.current
     const beats = playheadRef.current
     if (playheadElRef.current) playheadElRef.current.style.transform = `translate3d(${beats * current.pxPerBeat}px, 0, 0)`
-    if (mobilePlayheadElRef.current) {
+    if (mobilePlayheadSyncRef.current) {
+      // The phone playhead stays put; its timeline slides underneath it.
+      mobilePlayheadSyncRef.current(beats, mobilePxPerBeat(current.pxPerBeat))
+    } else if (mobilePlayheadElRef.current) {
       mobilePlayheadElRef.current.style.transform = `translate3d(${beats * mobilePxPerBeat(current.pxPerBeat)}px, 0, 0)`
     }
     const seconds = (beats * 60) / current.bpm
@@ -198,22 +314,21 @@ export function Studio({
   )
 
   const pauseTransport = useCallback(() => {
-    // Stopping the transport (space bar, stop button, project end) while a
-    // vocal take is recording finalizes the take instead of dropping it.
-    if (recordingRef.current && finishRecordingRef.current) {
-      finishRecordingRef.current()
+    // Stopping the transport (space bar, stop button, project end) while a vocal take is
+    // recording finalizes the take instead of dropping it.
+    if (recordingRef.current || pendingRecordRef.current) {
+      stopRecordingRef.current?.()
       return
     }
     if (!playingRef.current) return
     playingRef.current = false
-    recordingRef.current = false
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current)
       rafRef.current = null
     }
     getAudio().stop()
     dispatch({ type: "SET_PLAYHEAD", beats: playheadRef.current })
-    setUiState((prev) => ({ ...prev, playing: false, recording: false }))
+    setUiState((prev) => ({ ...prev, playing: false }))
   }, [getAudio])
 
   const tick = useCallback(() => {
@@ -311,83 +426,141 @@ export function Studio({
   }, [pauseTransport, seek])
 
   const recordingStartBeatRef = useRef(0)
+  const recordingTrackIdRef = useRef<string | null>(null)
+  const stopRecordingRef = useRef<(() => void) | null>(null)
 
-  const finishRecording = useCallback(() => {
-    if (!recordingRef.current) return
-    window.dispatchEvent(
-      new CustomEvent(WAVEFORM_RECORD_TOGGLE, {
-        detail: { trackId: uiRef.current.recordingTrackId ?? docRef.current.selectedTrackId },
-      }),
-    )
-  }, [])
+  const stopRecording = useCallback(() => {
+    const recorder = getRecorder()
+    const capturing = recordingRef.current
+    pendingRecordRef.current = false
+    recordingRef.current = false
 
-  finishRecordingRef.current = finishRecording
-
-  useEffect(() => {
-    const onFinished = (event: Event) => {
-      const { trackId, blob } = (event as CustomEvent<{ trackId: string; blob: Blob }>).detail
-      recordingRef.current = false
-      setUiState((previous) => ({ ...previous, recording: false, recordingTrackId: null, recordingStartBeat: null }))
-      pauseTransport()
-      void (async () => {
-        try {
-          if (!blob.size) throw new Error("No audio was captured.")
-          const ctx = getAudio().ensureContext()
-          const buffer = await ctx.decodeAudioData(await blob.arrayBuffer())
-          const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
-          const bufferId = nextId("buf")
-          getAudio().assets.set(bufferId, asset)
-          const current = docRef.current
-          const track = current.tracks.find((candidate) => candidate.id === trackId)
-          if (!track) throw new Error("The recorded track is no longer available.")
-          const start = Math.max(0, Math.min(current.projectBars * BEATS_PER_BAR, recordingStartBeatRef.current))
-          const length = Math.max(1, asset.duration * (current.bpm / 60))
-          const region = { id: nextId("region"), name: "", start, length, bufferId }
-          dispatch({ type: "ADD_REGION", trackId: track.id, region })
-          if (!track.name) dispatch({ type: "SET_TRACK_NAME", id: track.id, name: "Vocal take" })
-          setUiState((previous) => ({
-            ...previous,
-            assetsVersion: previous.assetsVersion + 1,
-            selectedRegionId: region.id,
-            regionNameActive: false,
-          }))
-        } catch (error) {
-          showNotice(error instanceof Error ? error.message : "Could not store the recorded take.")
-        }
-      })()
+    // Freeze the timeline and stop the clock in the same tap as the microphone.
+    playingRef.current = false
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current)
+      rafRef.current = null
     }
-    const onFailed = (event: Event) => {
-      const { message } = (event as CustomEvent<{ trackId: string; message: string }>).detail
-      recordingRef.current = false
-      setUiState((previous) => ({ ...previous, recording: false, recordingTrackId: null, recordingStartBeat: null }))
-      pauseTransport()
-      showNotice(message)
-    }
-    window.addEventListener(WAVEFORM_RECORD_FINISHED, onFinished)
-    window.addEventListener(WAVEFORM_RECORD_FAILED, onFailed)
-    return () => {
-      window.removeEventListener(WAVEFORM_RECORD_FINISHED, onFinished)
-      window.removeEventListener(WAVEFORM_RECORD_FAILED, onFailed)
-    }
-  }, [dispatch, getAudio, pauseTransport, showNotice])
+    getAudio().stop()
+    dispatch({ type: "SET_PLAYHEAD", beats: playheadRef.current })
+    setUiState((prev) => ({ ...prev, playing: false, recording: false }))
+    paint()
 
-  const toggleRecord = useCallback(() => {
-    if (recordingRef.current) {
-      finishRecording()
+    if (!capturing || !recorder.isCapturing()) {
+      recorder.cancel()
+      setUiState((prev) => ({
+        ...prev,
+        recordingTrackId: null,
+        recordingStartBeat: null,
+        recordingViewTrackId: null,
+      }))
       return
     }
-    recordingRef.current = true
-    recordingStartBeatRef.current = playheadRef.current
+
+    const trackId = recordingTrackIdRef.current ?? docRef.current.selectedTrackId
+    const startBeat = recordingStartBeatRef.current
+    // `recorder.stop()` stops the MediaRecorder and every mic track before its first await.
+    const take = recorder.stop()
+    // Dropping recordingViewTrackId now lets the recording sheet slide down over the timeline.
+    setUiState((prev) => ({ ...prev, recordingTrackId: null, recordingStartBeat: null, recordingViewTrackId: null }))
+    void (async () => {
+      try {
+        const blob = await take
+        const ctx = getAudio().ensureContext()
+        const buffer = await decodeAudioBuffer(ctx, await blob.arrayBuffer())
+        const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
+        const bufferId = nextId("buf")
+        getAudio().assets.set(bufferId, asset)
+        const current = docRef.current
+        const track = current.tracks.find((candidate) => candidate.id === trackId)
+        if (!track) throw new Error("The recorded track is no longer available.")
+        const start = Math.max(0, Math.min(current.projectBars * BEATS_PER_BAR, startBeat))
+        const length = Math.max(BEATS_PER_BAR / 16, asset.duration * (current.bpm / 60))
+        const region = { id: nextId("region"), name: "", start, length, bufferId }
+        // Show the clip on its track immediately; the Blob upload finishes in the background.
+        dispatch({ type: "ADD_REGION", trackId: track.id, region })
+        if (!track.name) dispatch({ type: "SET_TRACK_NAME", id: track.id, name: "Vocal take" })
+        setUiState((previous) => ({
+          ...previous,
+          assetsVersion: previous.assetsVersion + 1,
+          selectedRegionId: region.id,
+          regionNameActive: false,
+        }))
+        void uploadStudioBlob({
+          ownerId: userId,
+          folder: "assets",
+          data: blob,
+          filename: "take",
+          contentType: blob.type,
+        })
+          .then((uploaded) => {
+            dispatch({
+              type: "UPDATE_REGION",
+              trackId: track.id,
+              regionId: region.id,
+              patch: { bufferPathname: uploaded.pathname },
+            })
+          })
+          .catch((uploadError) => {
+            console.log("[v0] recorded take upload failed:", uploadError instanceof Error ? uploadError.message : uploadError)
+          })
+      } catch (error) {
+        showNotice(error instanceof Error ? error.message : "Could not store the recorded take.")
+        setUiState((prev) => (prev.recordingViewTrackId ? { ...prev, recordingViewTrackId: null } : prev))
+      }
+    })()
+  }, [dispatch, getAudio, getRecorder, paint, showNotice, userId])
+
+  stopRecordingRef.current = stopRecording
+
+  const toggleRecord = useCallback(() => {
+    if (recordingRef.current || pendingRecordRef.current) {
+      stopRecording()
+      return
+    }
     const trackId = docRef.current.selectedTrackId
-    if (!playingRef.current) startTransport(playheadRef.current)
+    if (!docRef.current.tracks.some((track) => track.id === trackId)) return
+    const startBeat = playheadRef.current
+    pendingRecordRef.current = true
+    recordingTrackIdRef.current = trackId
+    recordingStartBeatRef.current = startBeat
     setUiState((prev) => ({
       ...prev,
       recording: true,
       recordingTrackId: trackId,
-      recordingStartBeat: recordingStartBeatRef.current,
+      recordingStartBeat: startBeat,
+      recordingViewTrackId: trackId,
+      selectedRegionId: null,
     }))
-    window.dispatchEvent(new CustomEvent(WAVEFORM_RECORD_TOGGLE, { detail: { trackId } }))
-  }, [finishRecording, startTransport])
+    const recorder = getRecorder()
+    void (async () => {
+      try {
+        await recorder.start(getAudio().ensureContext())
+      } catch (error) {
+        if (!pendingRecordRef.current) return
+        pendingRecordRef.current = false
+        recordingRef.current = false
+        setUiState((prev) => ({
+          ...prev,
+          recording: false,
+          recordingTrackId: null,
+          recordingStartBeat: null,
+          recordingViewTrackId: null,
+        }))
+        showNotice(error instanceof Error ? error.message : "Microphone access was denied.")
+        return
+      }
+      if (!pendingRecordRef.current) {
+        recorder.cancel()
+        return
+      }
+      pendingRecordRef.current = false
+      recordingRef.current = true
+      recordingStartBeatRef.current = playheadRef.current
+      setUiState((prev) => ({ ...prev, recordingStartBeat: recordingStartBeatRef.current }))
+      startTransport(playheadRef.current)
+    })()
+  }, [getAudio, getRecorder, showNotice, startTransport, stopRecording])
 
   const undo = useCallback(() => {
     dispatch({ type: "UNDO" })
@@ -396,59 +569,158 @@ export function Studio({
     dispatch({ type: "REDO" })
   }, [])
 
-  const save = useCallback(
-    (publish?: boolean) => {
-      if (uiRef.current.saving) return
-      updateUi({ saving: true })
-      void (async () => {
-        try {
-          const currentDoc = docRef.current
-          if (publish) {
-            const rendered = await renderMixdown(currentDoc, getAudio().assets)
-            if (!rendered) {
-              showNotice("Import audio onto the timeline before publishing.")
-              return
-            }
-            const audioPath = `${userId}/tracks/${crypto.randomUUID()}.wav`
-            const supabase = createClient()
-            const { error: uploadError } = await supabase.storage
-              .from("media")
-              .upload(audioPath, rendered.blob, { contentType: "audio/wav", upsert: false })
-            if (uploadError) {
-              console.log("[v0] studio mixdown upload failed:", uploadError.message)
-              showNotice("Could not upload the mixdown. Try again.")
-              return
-            }
-            const result = await publishStudioTrack({
-              title: currentDoc.name,
-              audioPath,
-              durationSeconds: rendered.duration,
-            })
-            if (!result.ok) {
-              showNotice(result.error ?? "Could not publish your track.")
-              return
-            }
-            showNotice(`Published "${currentDoc.name}" to your Library.`)
-            setCelebration((count) => count + 1)
-            router.refresh()
-          }
-
-          const result = await saveStudioProject({ name: currentDoc.name, doc: currentDoc })
-          if (result.ok) {
-            setSavedJson(JSON.stringify(currentDoc))
-            setSavedLabel("just now")
-          } else {
-            showNotice(result.error ?? "Could not save your project.")
-          }
-        } catch (error) {
-          console.error("[v0] studio save failed:", error)
-          showNotice("Something went wrong while saving. Try again.")
-        } finally {
-          updateUi({ saving: false })
+  const save = useCallback(() => {
+    if (savingRef.current) return
+    savingRef.current = true
+    updateUi({ saving: true })
+    void (async () => {
+      try {
+        const currentDoc = docRef.current
+        const result = await saveStudioProject({ name: currentDoc.name, doc: currentDoc })
+        if (!result.ok) {
+          showNotice(result.error ?? "Could not save your project.")
+          return
         }
-      })()
+        setSavedJson(JSON.stringify(currentDoc))
+        setSavedLabel("just now")
+        if (result.revision) rememberRevision(result.revision)
+        showNotice(
+          result.created === false
+            ? "No changes since the last saved version."
+            : "Saved a new version. Earlier versions are kept.",
+        )
+      } catch (error) {
+        console.error("[v0] studio save failed:", error)
+        showNotice("Something went wrong while saving. Try again.")
+      } finally {
+        savingRef.current = false
+        updateUi({ saving: false })
+      }
+    })()
+  }, [rememberRevision, showNotice, updateUi])
+
+  const publish = useCallback(
+    async (draft: PublicationDraft): Promise<StudioResult> => {
+      if (savingRef.current) {
+        return { ok: false, error: "A save is already in progress. Try again in a moment." }
+      }
+      const title = draft.title.trim().slice(0, 100)
+      if (!title) {
+        const error = "Add a name before publishing."
+        showNotice(error)
+        return { ok: false, error }
+      }
+
+      savingRef.current = true
+      updateUi({ saving: true })
+      try {
+        const currentDoc = docRef.current
+        await loadSavedAssets(currentDoc)
+        const rendered = await renderMixdown(currentDoc, getAudio().assets, {
+          onEffectError: (message) => showNotice(message),
+        })
+        if (!rendered) {
+          const error = "Import or record audio before publishing."
+          showNotice(error)
+          return { ok: false, error }
+        }
+
+        let audioPathname: string
+        try {
+          const uploaded = await uploadStudioBlob({
+            ownerId: userId,
+            folder: "tracks",
+            data: rendered.blob,
+            filename: `${title}.wav`,
+            contentType: "audio/wav",
+          })
+          audioPathname = uploaded.pathname
+        } catch (uploadError) {
+          console.log("[v0] studio mixdown upload failed:", uploadError instanceof Error ? uploadError.message : uploadError)
+          const error = "Could not upload the mixdown. Try again."
+          showNotice(error)
+          return { ok: false, error }
+        }
+
+        const result = await publishStudioTrack({
+          title,
+          description: draft.description,
+          genre: draft.genre,
+          mastering: draft.mastering,
+          coverKey: draft.coverKey,
+          coverDataUrl: draft.coverKey ? null : (draft.coverDataUrl ?? null),
+          allowForks: draft.allowForks,
+          bandName: draft.bandName,
+          audioPathname,
+          durationSeconds: rendered.duration,
+        })
+        if (!result.ok) {
+          const error = result.error ?? "Could not publish your track."
+          showNotice(error)
+          return { ok: false, error }
+        }
+
+        const publishedDoc: StudioDoc = { ...currentDoc, name: title }
+        dispatch({ type: "SET_PROJECT_NAME", name: title })
+        const publication: PublicationMetadata = {
+          title,
+          description: draft.description.trim().slice(0, 250),
+          genre: draft.genre,
+          mastering: draft.mastering,
+          coverKey: draft.coverKey,
+          allowForks: draft.allowForks,
+          bandName: draft.bandName?.trim() || null,
+        }
+        const saved = await saveStudioProject({
+          name: title,
+          doc: publishedDoc,
+          kind: "publish",
+          publication,
+        })
+        if (saved.ok) {
+          setSavedJson(JSON.stringify(publishedDoc))
+          setSavedLabel("just now")
+          if (saved.revision) rememberRevision(saved.revision)
+          showNotice(`Published "${title}" to your Library.`)
+        } else {
+          showNotice("Published, but the project save failed. Use Save to keep this version.")
+        }
+        setCelebration((count) => count + 1)
+        router.refresh()
+        return { ok: true }
+      } catch (error) {
+        console.error("[v0] studio publish failed:", error)
+        const message = "Something went wrong while publishing. Try again."
+        showNotice(message)
+        return { ok: false, error: message }
+      } finally {
+        savingRef.current = false
+        updateUi({ saving: false })
+      }
     },
-    [getAudio, router, showNotice, updateUi, userId],
+    [getAudio, loadSavedAssets, rememberRevision, router, showNotice, updateUi, userId],
+  )
+
+  const restoreRevision = useCallback(
+    async (id: string): Promise<StudioResult> => {
+      if (recordingRef.current || pendingRecordRef.current) {
+        return { ok: false, error: "Finish recording before restoring a version." }
+      }
+      const result = await loadStudioRevision({ id })
+      if (!result.ok || !result.revision) {
+        const error = result.error ?? "Could not open that version."
+        showNotice(error)
+        return { ok: false, error }
+      }
+      if (playingRef.current) pauseTransport()
+      const nextDoc = normalizeStudioDoc(result.revision.doc)
+      playheadRef.current = nextDoc.playhead
+      dispatch({ type: "REPLACE_DOC", doc: nextDoc })
+      setUiState((prev) => ({ ...prev, selectedRegionId: null, recordingViewTrackId: null }))
+      showNotice(`Restored "${result.revision.name}" as your working copy. Save to keep it as a new version.`)
+      return { ok: true }
+    },
+    [pauseTransport, showNotice],
   )
 
   const openFilePicker = useCallback(() => {
@@ -457,10 +729,16 @@ export function Studio({
 
   const importFiles = useCallback(
     async (files: File[], beat?: number) => {
+      if (files.length === 0) return
       const audioFiles = files.filter(
-        (file) => file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name),
+        (file) =>
+          file.type.startsWith("audio/") ||
+          /\.(mp3|m4a|mp4|wav|wave|aac|ogg|oga|opus|flac|aif|aiff|caf|webm)$/i.test(file.name),
       )
-      if (audioFiles.length === 0) return
+      if (audioFiles.length === 0) {
+        showNotice("That file isn't an audio clip. Choose an MP3, M4A, WAV or AAC file.")
+        return
+      }
       const audio = getAudio()
       const initial = docRef.current
       const virtualTracks: Track[] = initial.tracks.map((track) => ({
@@ -468,14 +746,29 @@ export function Studio({
         regions: track.regions.map((region) => ({ ...region })),
       }))
       let selectedId = initial.selectedTrackId
-      const start = Math.max(0, beat ?? 0)
+      const start = Math.max(0, beat ?? playheadRef.current)
 
       for (const file of audioFiles) {
         const bufferId = nextId("buf")
         try {
+          // decodeAudioData rejects unsupported or corrupt files; surface that to the user.
           const asset = await audio.decodeFile(bufferId, file)
+          let bufferPathname: string | undefined
+          try {
+            const uploaded = await uploadStudioBlob({
+              ownerId: userId,
+              folder: "assets",
+              data: file,
+              filename: file.name,
+              contentType: file.type,
+            })
+            bufferPathname = uploaded.pathname
+          } catch (uploadError) {
+            console.log("[v0] audio asset upload failed:", file.name, uploadError instanceof Error ? uploadError.message : uploadError)
+            showNotice(`Couldn't upload "${file.name}" to storage. Re-import it before reopening this project.`)
+          }
           const bpm = docRef.current.bpm
-          const lengthBeats = Math.max(1, asset.duration * (bpm / 60))
+          const lengthBeats = Math.max(BEATS_PER_BAR / 16, asset.duration * (bpm / 60))
           let target = virtualTracks.find((track) => track.id === selectedId)
           const overlaps =
             target?.regions.some(
@@ -501,8 +794,10 @@ export function Studio({
             start,
             length: lengthBeats,
             bufferId,
+            bufferPathname,
           }
           target.regions.push(region)
+          dispatch({ type: "SELECT_TRACK", id: target.id })
           dispatch({ type: "ADD_REGION", trackId: target.id, region })
           setUiState((prev) => ({
             ...prev,
@@ -510,18 +805,21 @@ export function Studio({
             selectedRegionId: region.id,
             regionNameActive: false,
             panelOpen: true,
+            recordingViewTrackId: null,
           }))
         } catch (error) {
-          console.error("[v0] Could not decode audio file:", file.name, error)
+          console.log("[v0] Could not decode audio file:", file.name, error)
+          showNotice(`Couldn't decode "${file.name}". Try a different audio file.`)
         }
       }
     },
-    [getAudio],
+    [getAudio, showNotice, userId],
   )
 
   const addTrack = useCallback((options?: { name?: string; kind?: Track["kind"] }) => {
     const id = nextId("track")
     dispatch({ type: "ADD_TRACK", id, ...options })
+    return id
   }, [])
 
   const duplicateTrack = useCallback((id: string) => {
@@ -596,6 +894,8 @@ export function Studio({
       jumpToStart,
       toggleRecord,
       save,
+      publish,
+      restoreRevision,
       openFilePicker,
       importFiles,
       addTrack,
@@ -622,6 +922,8 @@ export function Studio({
       jumpToStart,
       toggleRecord,
       save,
+      publish,
+      restoreRevision,
       openFilePicker,
       importFiles,
       addTrack,
@@ -674,6 +976,22 @@ export function Studio({
     [doc.tracks, doc.selectedTrackId],
   )
 
+  // Turning AutoPitch on/off or changing key/scale while playing rebuilds the insert chain so the
+  // change is audible immediately. Parameter tweaks reuse the live insert and do not restart audio.
+  const autopitchChainRef = useRef("")
+  useEffect(() => {
+    const signature =
+      `${doc.keyRoot}:${doc.scale}|` +
+      doc.tracks
+        .map((track) => `${track.id}:${track.autopitch.enabled && !track.autopitch.bypass && track.autopitch.amount > 0 ? 1 : 0}`)
+        .join(",")
+    const previous = autopitchChainRef.current
+    autopitchChainRef.current = signature
+    if (previous && previous !== signature && playingRef.current) {
+      anchorAudio(playheadRef.current)
+    }
+  }, [doc.tracks, doc.keyRoot, doc.scale, anchorAudio])
+
   // Keep AutoPitch settings, project key and the selected track in sync with the engine.
   useEffect(() => {
     const engine = engineRef.current
@@ -701,14 +1019,30 @@ export function Studio({
     document.title = `${doc.name} - Studio`
   }, [doc.name])
 
+  // Saved regions carry private Blob pathnames; fetch and decode them after reopening or restoring a project.
+  useEffect(() => {
+    let active = true
+    void loadSavedAssets(doc).then((loaded) => {
+      if (active && loaded > 0) {
+        setUiState((prev) => ({ ...prev, assetsVersion: prev.assetsVersion + 1 }))
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [doc, loadSavedAssets])
+
   useEffect(() => {
     const input = fileInputRef.current
     void input
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-      if (noticeTimerRef.current !== null) window.clearTimeout(noticeTimerRef.current)
+      // The notice timer is left running: StrictMode's simulated unmount would otherwise cancel the
+      // auto-dismiss of a notice raised while mounting (e.g. an imported FX preset) and pin it on screen.
       audioRef.current?.dispose()
       audioRef.current = null
+      recorderRef.current?.dispose()
+      recorderRef.current = null
     }
   }, [])
 
@@ -905,12 +1239,13 @@ export function Studio({
   const serialized = useMemo(() => JSON.stringify(doc), [doc])
   const dirty = serialized !== savedJson
   const engine = useMemo(() => getEngine(), [getEngine])
+  const recorder = getRecorder()
 
   const handleFileChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
       const files = Array.from(event.target.files ?? [])
       event.target.value = ""
-      if (files.length) void importFiles(files, 0)
+      if (files.length) void importFiles(files)
     },
     [importFiles],
   )
@@ -925,14 +1260,18 @@ export function Studio({
       actions,
       dirty,
       savedLabel,
+      revisions,
       notice,
       showNotice,
       playheadElRef,
       mobilePlayheadElRef,
+      playheadBeatsRef: playheadRef,
+      mobilePlayheadSyncRef,
       timeDisplayElRef,
       mobileTimeDisplayElRef,
       mobileTimeTenthsElRef,
       getAudio,
+      recorder,
       engine,
     }),
     [
@@ -944,14 +1283,18 @@ export function Studio({
       actions,
       dirty,
       savedLabel,
+      revisions,
       notice,
       showNotice,
       playheadElRef,
       mobilePlayheadElRef,
+      playheadRef,
+      mobilePlayheadSyncRef,
       timeDisplayElRef,
       mobileTimeDisplayElRef,
       mobileTimeTenthsElRef,
       getAudio,
+      recorder,
       engine,
     ],
   )
@@ -1006,18 +1349,34 @@ export function Studio({
               {notice}
             </div>
           ) : null}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="audio/*"
-            multiple
-            className="hidden"
-            onChange={handleFileChange}
-          />
         </div>
         <div className={cn("relative z-10 h-full w-full", phoneLayout ? "block" : desktopLayout ? "hidden" : "md:hidden")}>
-          <MobileStudio />
+          <MobileStudio entryReady={!bootVisible} />
         </div>
+        {/* Kept out of the `hidden` desktop tree and off `display:none` so iOS Safari opens the picker. */}
+        <input
+          ref={fileInputRef}
+          id="studio-file-input"
+          type="file"
+          accept="audio/*,.mp3,.m4a,.mp4,.wav,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.caf,.webm"
+          multiple
+          tabIndex={-1}
+          aria-hidden="true"
+          onChange={handleFileChange}
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: 1,
+            height: 1,
+            opacity: 0,
+            pointerEvents: "none",
+          }}
+        />
+        {ui.publishOpen ? <PublishFlow /> : null}
+        {bootVisible ? (
+          <StudioBootScreen ready={boot.ready} progress={boot.progress} label={boot.label} onHidden={hideBoot} />
+        ) : null}
         {celebration > 0 ? (
           <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[80]">
             <LottiePlayer

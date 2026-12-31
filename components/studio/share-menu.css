@@ -1,0 +1,81 @@
+/* BandLab studio dropdown: same surface, border and type as the rest of the dark studio. */
+.share-menu {
+  position: absolute;
+  top: 110px;
+  right: 8px;
+  z-index: 90;
+  display: flex;
+  width: 196px;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid rgba(194, 215, 242, 0.16);
+  border-radius: 16px;
+  background: #101214;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+  font-family: "Bunnify Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  transform-origin: top right;
+  animation: share-menu-in 0.14s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.share-menu-item {
+  display: flex;
+  width: 100%;
+  height: 44px;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #fff;
+  padding: 0 12px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 20px;
+  text-align: left;
+}
+
+.share-menu-item:active {
+  background: rgba(194, 215, 242, 0.16);
+}
+
+.share-menu-item:focus-visible {
+  background: rgba(194, 215, 242, 0.16);
+  outline: 2px solid #c2d7f2;
+  outline-offset: -2px;
+}
+
+.share-menu-icon {
+  display: flex;
+  width: 20px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  color: rgba(194, 215, 242, 0.64);
+}
+
+.share-menu-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes share-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-menu {
+    animation: none;
+  }
+}

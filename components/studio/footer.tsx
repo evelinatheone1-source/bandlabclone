@@ -38,10 +38,10 @@ export function StudioFooter() {
             className="block"
           />
         ),
-        ariaLabel: "BandLab Sounds",
-        title: "Toggle BandLab Sounds Browser (L)",
+        ariaLabel: "Bunnify Sounds",
+        title: "Toggle Bunnify Sounds Browser (L)",
       },
-      { id: "beats", label: "Beats", icon: <IconBeats size={12} />, title: "Toggle BandLab Beats Browser" },
+      { id: "beats", label: "Beats", icon: <IconBeats size={12} />, title: "Toggle Bunnify Beats Browser" },
     ],
     [],
   )

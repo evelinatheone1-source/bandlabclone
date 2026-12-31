@@ -3,6 +3,8 @@
 import Link from "next/link"
 import { useActionState, useState, type SVGProps } from "react"
 import { signUp, type SignUpState } from "@/lib/auth-actions"
+import { startOAuth } from "@/lib/oauth"
+import { GoogleGlyph } from "../login/login-form"
 
 const INITIAL: SignUpState = {}
 
@@ -37,11 +39,50 @@ export function SignUpForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(signUp, INITIAL)
   const [showPassword, setShowPassword] = useState(false)
   const [username, setUsername] = useState("")
+  const [oauthPending, setOauthPending] = useState(false)
+  const [oauthError, setOauthError] = useState<string | null>(null)
 
   const usernameValid = username === "" || /^[a-z0-9_]{3,24}$/.test(username)
 
+  const handleGoogle = async () => {
+    if (oauthPending) return
+    setOauthError(null)
+    setOauthPending(true)
+    const error = await startOAuth("google", next)
+    if (error) {
+      setOauthError(error)
+      setOauthPending(false)
+    }
+  }
+
   return (
     <section className="auth-form">
+      <div className="form-field-default">
+        <button
+          type="button"
+          onClick={() => void handleGoogle()}
+          disabled={oauthPending}
+          aria-busy={oauthPending}
+          className="ds-button ds-button-color-secondary ds-button-size-large ds-button-full-width disabled:opacity-60"
+          aria-label={oauthPending ? "Connecting to Google" : "Continue with Google"}
+        >
+          <GoogleGlyph />
+          <span className="ds-button-text">{oauthPending ? "Connecting…" : "Continue with Google"}</span>
+        </button>
+      </div>
+
+      {oauthError ? (
+        <div className="form-field-default">
+          <p role="alert" className="bandlab-auth-error">
+            {oauthError}
+          </p>
+        </div>
+      ) : null}
+
+      <div className="auth-or">
+        <span>or sign up with email</span>
+      </div>
+
       <form name="signupForm" action={formAction} className={pending ? "loading" : undefined}>
         <div className="ds-form-element ds-form-element-with-bottom-padding">
           <div className="ds-form-element-title">

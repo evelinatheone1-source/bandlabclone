@@ -1,6 +1,6 @@
 @font-face {
   font-display: swap;
-  font-family: "BandLab Sans";
+  font-family: "Bunnify Sans";
   font-style: italic;
   font-weight: 400;
   src: url("/fonts/bandlab-sans/BandLabSans-BookItalic.woff2") format("woff2");
@@ -8,7 +8,7 @@
 
 @font-face {
   font-display: swap;
-  font-family: "BandLab Sans";
+  font-family: "Bunnify Sans";
   font-style: normal;
   font-weight: 400;
   src: url("/fonts/bandlab-sans/BandLabSans-Book.woff2") format("woff2");
@@ -16,7 +16,7 @@
 
 @font-face {
   font-display: swap;
-  font-family: "BandLab Sans";
+  font-family: "Bunnify Sans";
   font-style: normal;
   font-weight: 500;
   src: url("/fonts/bandlab-sans/BandLabSans-Medium.woff2") format("woff2");
@@ -31,7 +31,7 @@
   height: auto;
   background: #fff;
   color: var(--ds-color-glyphs-primary);
-  font-family: "BandLab Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Bunnify Sans", ui-sans-serif, system-ui, sans-serif;
   line-height: 1;
   text-underline-position: from-font;
   -webkit-font-smoothing: antialiased;

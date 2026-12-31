@@ -6,6 +6,7 @@ import {
 } from "@/src/audio/autopitch/types"
 import { isAutoPitchScale, pitchClassesFor } from "@/src/audio/autopitch/scaleUtils"
 import { isMetronomeSound, type MetronomeSoundId } from "@/lib/bandlab-official"
+import { DEFAULT_FX_LIBRARY, normalizeFxLibrary, type FxLibrary } from "./mobile/fx-presets"
 
 export type ScaleName = AutoPitchScaleName
 
@@ -18,6 +19,25 @@ export interface Region {
   length: number
   /** key into the audio buffer store for imported audio */
   bufferId?: string
+  /** Private Vercel Blob pathname for the source clip, used to reload the project later. */
+  bufferPathname?: string
+  /** Id of the region this one is linked to; linked clips highlight together. */
+  linkedTo?: string
+  /** Clip gain in dB from the phone clip menu's Gain / Normalize tools. */
+  gainDb?: number
+  /** Fade lengths in milliseconds, ramped at the clip edges during playback. */
+  fadeInMs?: number
+  fadeOutMs?: number
+  /** Plays the clip's audio backwards. */
+  reversed?: boolean
+  /** Repeats the clip's audio for the whole region length. */
+  loop?: boolean
+  /** Pitch offset in semitones from the Transpose tool. */
+  transposeSemitones?: number
+  /** Playback speed multiplier from the Timestretch tool (1 = original speed). */
+  stretch?: number
+  /** Runs the clip through the noise gate before playback. */
+  denoise?: boolean
 }
 
 export const TRACK_COLORS = ["#f12c18", "#b400ff", "#ffaf13", "#ff8c2a", "#00c8d8", "#00c37d", "#2f93f6"] as const
@@ -36,6 +56,10 @@ export interface Track {
   regions: Region[]
   /** Per-track AutoPitch insert settings (saved with the project). */
   autopitch: AutoPitchSettings
+  /** BandLab AutoPitch preset picked on the phone screen (e.g. "modern-rap"), saved with the project. */
+  autopitchPresetId?: string | null
+  /** FX preset this track processes its clips with; clips moved here take this sound. */
+  fxPresetId?: string | null
 }
 
 export interface StudioDoc {
@@ -55,6 +79,8 @@ export interface StudioDoc {
   selectedTrackId: string
   projectBars: number
   tracks: Track[]
+  /** Voice/FX presets and the active preset for the phone Effects panel. */
+  fx?: FxLibrary
 }
 
 export interface StudioState {
@@ -67,8 +93,8 @@ export interface StudioState {
 export const BEATS_PER_BAR = 4
 export const BASE_PX_PER_BAR = 76.780861
 export const BASE_PX_PER_BEAT = BASE_PX_PER_BAR / BEATS_PER_BAR
-/** The iPhone studio screenshot spaces its ruler at 19.95px per beat; the desktop capture uses 19.2px. */
-export const MOBILE_PX_PER_BEAT = 19.95
+/** The iPhone studio capture spaces its ruler at 22.59px per beat (90.35px per bar); the desktop uses 19.2px. */
+export const MOBILE_PX_PER_BEAT = 22.59
 export const MIN_PX_PER_BEAT = 4.8
 
 /** Keeps the phone ruler's spacing while still following the project's zoom. */
@@ -213,8 +239,12 @@ export function createInitialDoc(): StudioDoc {
         autopitch: { ...DEFAULT_AUTOPITCH_SETTINGS },
       },
     ],
+    fx: DEFAULT_FX_LIBRARY,
   }
 }
+
+/** Clips from the retired sample song; saved copies of it must not linger as silent regions. */
+const LEGACY_DEMO_BUFFER_PREFIX = "demo-"
 
 /** Fills in AutoPitch defaults for projects saved before the effect existed. */
 export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
@@ -224,14 +254,19 @@ export function normalizeStudioDoc(doc: StudioDoc): StudioDoc {
       ? "Minor"
       : "Major"
   const storedMetronomeSound: unknown = (doc as { metronomeSound?: unknown }).metronomeSound
+  const storedFx = (doc as { fx?: unknown }).fx
+  // Tracks resolve their FX preset from the library, so every project carries one.
+  const fx = normalizeFxLibrary(storedFx) ?? DEFAULT_FX_LIBRARY
   return {
     ...doc,
     scale,
     metronomeSound: isMetronomeSound(storedMetronomeSound) ? storedMetronomeSound : "sineburst",
+    fx,
     tracks: doc.tracks.map((track, index) => ({
       ...track,
       color: track.color ?? (index === 0 ? TRACK_COLORS[1] : TRACK_COLORS[(index - 1) % TRACK_COLORS.length]),
       autopitch: normalizeAutoPitchSettings((track as { autopitch?: unknown }).autopitch),
+      regions: track.regions.filter((region) => !region.bufferId?.startsWith(LEGACY_DEMO_BUFFER_PREFIX)),
     })),
   }
 }
@@ -246,6 +281,7 @@ export function createInitialState(doc?: StudioDoc): StudioState {
 }
 
 export type StudioAction =
+  | { type: "REPLACE_DOC"; doc: StudioDoc }
   | { type: "SELECT_TRACK"; id: string }
   | { type: "SET_PLAYHEAD"; beats: number }
   | { type: "END_MERGE" }
@@ -264,9 +300,19 @@ export type StudioAction =
       patch: Partial<AutoPitchSettings>
       mergeKey?: string
     }
+  | { type: "SET_TRACK_AUTOPITCH_PRESET"; id: string; presetId: string | null }
   | { type: "TOGGLE_COLLAPSE"; id: string }
   | { type: "ADD_REGION"; trackId: string; region: Region }
   | { type: "MOVE_REGION"; trackId: string; regionId: string; start: number; mergeKey?: string }
+  | {
+      type: "MOVE_REGION_TO_TRACK"
+      fromTrackId: string
+      toTrackId: string
+      regionId: string
+      start: number
+    }
+  | { type: "SET_TRACK_FX_PRESET"; id: string; presetId: string | null }
+  | { type: "CLEAR_TRACK_FX_PRESETS"; presetIds: string[] }
   | {
       type: "RESIZE_REGION"
       trackId: string
@@ -276,10 +322,19 @@ export type StudioAction =
       mergeKey?: string
     }
   | { type: "RENAME_REGION"; trackId: string; regionId: string; name: string; mergeKey?: string }
+  | { type: "DELETE_REGION"; trackId: string; regionId: string }
+  | {
+      type: "UPDATE_REGION"
+      trackId: string
+      regionId: string
+      patch: Partial<Omit<Region, "id">>
+      mergeKey?: string
+    }
   | { type: "SET_BPM"; bpm: number }
   | { type: "SET_KEY"; root: number }
   | { type: "SET_SCALE"; scale: ScaleName }
   | { type: "SET_MASTER_VOLUME"; db: number; mergeKey?: string }
+  | { type: "SET_FX_LIBRARY"; library: FxLibrary; mergeKey?: string }
   | { type: "SET_PROJECT_NAME"; name: string }
   | { type: "ZOOM"; dir: 1 | -1 | 0 }
   | { type: "TOGGLE_SNAP" }
@@ -321,9 +376,12 @@ function updateRegion(
 
 function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
   switch (action.type) {
+    case "SET_FX_LIBRARY":
+      return doc.fx === action.library ? doc : { ...doc, fx: action.library }
     case "SELECT_TRACK":
       return doc.selectedTrackId === action.id ? doc : { ...doc, selectedTrackId: action.id }
     case "SET_PLAYHEAD":
+      if (Math.max(0, action.beats) === doc.playhead) return doc
       return { ...doc, playhead: Math.max(0, action.beats) }
     case "ADD_TRACK": {
       const track: Track = {
@@ -394,6 +452,12 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
           ? track
           : { ...track, autopitch: next }
       })
+    case "SET_TRACK_AUTOPITCH_PRESET":
+      return updateTrack(doc, action.id, (track) =>
+        (track.autopitchPresetId ?? null) === action.presetId
+          ? track
+          : { ...track, autopitchPresetId: action.presetId },
+      )
     case "TOGGLE_COLLAPSE":
       return updateTrack(doc, action.id, (track) => ({ ...track, collapsed: !track.collapsed }))
     case "ADD_REGION":
@@ -405,6 +469,46 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return updateRegion(doc, action.trackId, action.regionId, (region) =>
         region.start === action.start ? region : { ...region, start: Math.max(0, action.start) },
       )
+    case "MOVE_REGION_TO_TRACK": {
+      const start = Math.max(0, action.start)
+      const toTrack = doc.tracks.find((track) => track.id === action.toTrackId)
+      if (!toTrack) return doc
+      if (action.fromTrackId === action.toTrackId) {
+        return updateRegion(doc, action.fromTrackId, action.regionId, (region) =>
+          region.start === start ? region : { ...region, start },
+        )
+      }
+      const source = doc.tracks.find((track) => track.id === action.fromTrackId)
+      const region = source?.regions.find((candidate) => candidate.id === action.regionId)
+      if (!region) return doc
+      const moved: Region = { ...region, start }
+      return {
+        ...doc,
+        selectedTrackId: action.toTrackId,
+        tracks: doc.tracks.map((track) => {
+          if (track.id === action.fromTrackId) {
+            return { ...track, regions: track.regions.filter((candidate) => candidate.id !== region.id) }
+          }
+          if (track.id === action.toTrackId) return { ...track, regions: [...track.regions, moved] }
+          return track
+        }),
+      }
+    }
+    case "SET_TRACK_FX_PRESET":
+      return updateTrack(doc, action.id, (track) =>
+        (track.fxPresetId ?? null) === action.presetId ? track : { ...track, fxPresetId: action.presetId },
+      )
+    case "CLEAR_TRACK_FX_PRESETS": {
+      let changed = false
+      const tracks = doc.tracks.map((track) => {
+        if (track.fxPresetId && action.presetIds.includes(track.fxPresetId)) {
+          changed = true
+          return { ...track, fxPresetId: null }
+        }
+        return track
+      })
+      return changed ? { ...doc, tracks } : doc
+    }
     case "RESIZE_REGION":
       return updateRegion(doc, action.trackId, action.regionId, (region) => ({
         ...region,
@@ -415,6 +519,21 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
       return updateRegion(doc, action.trackId, action.regionId, (region) =>
         region.name === action.name ? region : { ...region, name: action.name },
       )
+    case "DELETE_REGION":
+      return updateTrack(doc, action.trackId, (track) => {
+        if (!track.regions.some((region) => region.id === action.regionId)) return track
+        return {
+          ...track,
+          regions: track.regions
+            .filter((region) => region.id !== action.regionId)
+            .map((region) => (region.linkedTo === action.regionId ? { ...region, linkedTo: undefined } : region)),
+        }
+      })
+    case "UPDATE_REGION":
+      return updateRegion(doc, action.trackId, action.regionId, (region) => {
+        const next = { ...region, ...action.patch, id: region.id }
+        return JSON.stringify(next) === JSON.stringify(region) ? region : next
+      })
     case "SET_BPM":
       return { ...doc, bpm: clamp(Math.round(action.bpm), 40, 240) }
     case "SET_KEY":
@@ -450,6 +569,14 @@ function reduceDoc(doc: StudioDoc, action: StudioAction): StudioDoc {
 }
 
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
+  if (action.type === "REPLACE_DOC") {
+    return {
+      doc: action.doc,
+      past: [...state.past.slice(-99), state.doc],
+      future: [],
+      lastMergeKey: null,
+    }
+  }
   if (action.type === "UNDO") {
     if (state.past.length === 0) return state
     const previous = state.past[state.past.length - 1]
@@ -481,7 +608,12 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
   }
 
   const mergeKey = "mergeKey" in action ? (action.mergeKey ?? null) : null
-  const noHistory = action.type === "SELECT_TRACK" || action.type === "SET_PLAYHEAD"
+  const noHistory =
+    action.type === "SELECT_TRACK" ||
+    action.type === "SET_PLAYHEAD" ||
+    action.type === "SET_TRACK_AUTOPITCH_PRESET" ||
+    action.type === "SET_TRACK_FX_PRESET" ||
+    action.type === "CLEAR_TRACK_FX_PRESETS"
 
   if (noHistory) {
     return { ...state, doc: nextDoc }

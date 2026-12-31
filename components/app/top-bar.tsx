@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent, type SVGProps } from "reac
 import { cn } from "@/lib/utils"
 import { signOut } from "@/lib/auth-actions"
 import type { Profile } from "@/lib/types"
-import { BandLabWordmark } from "@/components/brand/bandlab-wordmark"
+import { BunnifyWordmark } from "@/components/brand/bunnify-wordmark"
 import {
   IconBell,
   IconEdit,
@@ -50,7 +50,7 @@ function SearchForm({ autoFocus, onSubmitted }: { autoFocus?: boolean; onSubmitt
   return (
     <form role="search" onSubmit={submit} className="relative w-full">
       <label htmlFor={id} className="sr-only">
-        Search BandLab
+        Search Bunnify
       </label>
       <input
         id={id}
@@ -158,8 +158,8 @@ export function TopBar({ profile, unread }: { profile: Profile; unread: number }
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-ink/80 backdrop-blur-xl supports-[backdrop-filter]:bg-ink/70">
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-1.5 px-3 sm:gap-2 sm:px-5">
-        <Link href="/" aria-label="BandLab home" className="mr-1 flex shrink-0 items-center text-fg">
-          <BandLabWordmark />
+        <Link href="/" aria-label="Bunnify home" className="mr-1 flex shrink-0 items-center text-fg">
+          <BunnifyWordmark />
         </Link>
 
         <div className="hidden w-[260px] shrink-0 xl:block">
