@@ -60,11 +60,12 @@ interface ClipGeometry {
   assetDuration?: number
 }
 
-export function MobileRecordingView({ onClose }: { onClose: () => void }) {
+export function MobileRecordingView({ onClose, trackId }: { onClose: () => void; trackId?: string }) {
   const { doc, ui, dispatch, actions, recorder, getAudio, playheadBeatsRef, showNotice, updateUi } = useStudio()
 
   const track =
-    doc.tracks.find((candidate) => candidate.id === (ui.recordingViewTrackId ?? doc.selectedTrackId)) ?? doc.tracks[0]
+    doc.tracks.find((candidate) => candidate.id === (trackId ?? ui.recordingViewTrackId ?? doc.selectedTrackId)) ??
+    doc.tracks[0]
   const color = track?.color ?? TRACK_COLORS[1]
 
   const laneRef = useRef<HTMLDivElement | null>(null)
@@ -354,7 +355,7 @@ export function MobileRecordingView({ onClose }: { onClose: () => void }) {
   const disabled = recording ? "opacity-40" : "active:bg-white/10"
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-ink text-fg">
+    <div className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-ink text-fg">
       {/* Ruler band, identical chrome to the timeline so the screen reads as the same editor. */}
       <div className="relative h-6 shrink-0 overflow-hidden">
         <div ref={rulerTrackRef} className="absolute top-0 left-0 h-full" style={{ willChange: "transform" }}>

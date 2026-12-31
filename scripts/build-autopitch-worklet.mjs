@@ -1,5 +1,5 @@
-// Bundles the AutoPitch AudioWorklet (TypeScript + Pitchy + Rubber Band WASM glue)
-// into a single self-contained module that audioWorklet.addModule() can load.
+// Bundles the AutoPitch AudioWorklet (YIN pitch detector + overlap-add pitch shifter)
+// into a single self-contained module that audioWorklet.addModule() can load. No WASM is fetched.
 import { build } from "esbuild"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -16,7 +16,7 @@ await build({
   minify: true,
   legalComments: "inline",
   banner: {
-    js: "/*! Souflee Studio AutoPitch worklet. Rubber Band Library 4.0.0 (c) 2007-2024 Particular Programs Ltd., GPL v2 / commercial licence - see /wasm/RUBBERBAND-LICENSE.txt. Pitchy 4.1.0 (MIT). */",
+    js: "/*! Bunnify AutoPitch worklet: YIN pitch detection + Hann overlap-add pitch shifting. */",
   },
   logLevel: "info",
 })

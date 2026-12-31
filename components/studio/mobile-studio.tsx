@@ -1,24 +1,11 @@
 "use client"
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useStudio } from "./studio-context"
 import { SidePanel } from "./side-panel"
-import type { Track } from "./studio-state"
-import { DsButton } from "./official"
 import { ShareMenu } from "./share-menu"
-import {
-  IconAutoPitch,
-  IconBeats,
-  IconCrown,
-  IconMastering,
-  IconMic,
-  IconMetronome,
-  IconNotePlus,
-  IconPlay,
-  IconRepeat,
-} from "./icons"
 import {
   MobileIconAutoPitch,
   MobileIconBack,
@@ -39,6 +26,7 @@ import {
 import { MobileSheet, type MobileSheetTab } from "./mobile/mobile-sheet"
 import { MobileTimeline } from "./mobile/mobile-timeline"
 import { MobileRecordingView } from "./mobile/mobile-recording-view"
+import { MobileNewTrackSheet } from "./mobile/mobile-new-track-sheet"
 import { MobileAutoPitch } from "./mobile/mobile-autopitch"
 import { AutoPitchGlyphIcon } from "./mobile/autopitch-icons"
 import { autoPitchPreset } from "./mobile/autopitch-presets"
@@ -52,166 +40,12 @@ import { TRANSPORT_CENTERS } from "./mobile/geometry"
 // The phone studio is a 1:1 copy of the BandLab iOS studio screen: every spacing,
 // colour and icon below is measured from that capture (px values are CSS px there).
 
-type TrackChoice = {
-  title: string
-  description: string
-  kind: Track["kind"]
-  glyph: ReactNode
-  tone: string
-}
-
-const TRACK_CHOICES: TrackChoice[] = [
-  { title: "Voice/Audio", description: "Record with AutoPitch + FX", kind: "voice", glyph: <IconMic size={24} />, tone: "bg-brand" },
-  { title: "Guitar", description: "Jam with Amps + FX", kind: "audio", glyph: <IconNotePlus size={24} />, tone: "bg-cyan" },
-  { title: "Bass", description: "Find your signature tone", kind: "audio", glyph: <IconMastering size={24} />, tone: "bg-blue" },
-  { title: "Looper", description: "Easily make complete tracks", kind: "audio", glyph: <IconRepeat size={24} />, tone: "bg-amber" },
-  { title: "Virtual Instruments", description: "Record kits, keys and more", kind: "audio", glyph: <IconMetronome size={24} />, tone: "bg-green" },
-  { title: "Sampler", description: "Turn any sound into an instrument", kind: "audio", glyph: <IconAutoPitch size={24} />, tone: "bg-accent" },
-  { title: "Drum Machine", description: "Make beats in seconds", kind: "audio", glyph: <IconBeats size={24} />, tone: "bg-orange" },
-]
-
-const DISCOVER_CHOICES = [
-  { title: "Palette", description: "Find matching loops", glyph: <IconBeats size={24} />, tone: "bg-accent", tab: "loops" as const },
-  { title: "SongStarter", description: "Generate musical ideas", glyph: <IconPlay size={24} />, tone: "bg-blue", tab: "beats" as const },
-]
-
 function PauseGlyph() {
   return (
     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <rect x="6" y="4" width="4" height="16" rx="1.2" fill="currentColor" />
       <rect x="14" y="4" width="4" height="16" rx="1.2" fill="currentColor" />
     </svg>
-  )
-}
-
-function NewTrackSheet({ onClose }: { onClose: () => void }) {
-  const { actions } = useStudio()
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [onClose])
-
-  const addTrack = (choice: TrackChoice) => {
-    actions.addTrack({ name: choice.title === "Voice/Audio" ? "" : choice.title, kind: choice.kind })
-    onClose()
-  }
-
-  const openDiscovery = (tab: "loops" | "beats") => {
-    onClose()
-    actions.setSideTab(tab)
-  }
-
-  return (
-    <div className="fixed inset-0 z-[100] flex items-end bg-black/70" role="presentation" onClick={onClose}>
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="mobile-new-track-title"
-        onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[calc(100dvh-20px)] w-full flex-col rounded-t-[26px] bg-panel px-6 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] shadow-[0_-16px_50px_rgba(0,0,0,0.5)]"
-      >
-        <div aria-hidden="true" className="mx-auto mb-4 h-1 w-12 shrink-0 rounded-full bg-fg-3" />
-        <div className="mb-3 flex shrink-0 items-center justify-between gap-4">
-          <h2 id="mobile-new-track-title" className="text-[26px] leading-tight font-semibold text-fg">
-            New Track
-          </h2>
-          <DsButton
-            color="monetization"
-            size="medium"
-            aria-label="Get Bunnify Membership"
-            onClick={() => onClose()}
-            iconAfter={<IconCrown size={16} />}
-          >
-            Get
-          </DsButton>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="flex flex-col">
-            {TRACK_CHOICES.map((choice) => (
-              <button
-                key={choice.title}
-                type="button"
-                onClick={() => addTrack(choice)}
-                className="flex min-h-[64px] items-center gap-4 rounded-xl px-0.5 py-2 text-left active:bg-elev"
-              >
-                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-onnight", choice.tone)}>
-                  {choice.glyph}
-                </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[16px] leading-5 font-semibold text-fg">{choice.title}</span>
-                  <span className="text-[14px] leading-5 text-fg-2">{choice.description}</span>
-                </span>
-                {choice.title === "Virtual Instruments" || choice.title === "Sampler" || choice.title === "Drum Machine" ? (
-                  <span className="ml-auto rounded bg-panel-2 px-1.5 py-0.5 text-[11px] leading-4 font-bold text-fg">MIDI</span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-
-          <h3 className="mt-2 mb-1 text-[19px] leading-6 font-semibold text-fg">Discover</h3>
-          <div className="flex flex-col">
-            {DISCOVER_CHOICES.map((choice) => (
-              <button
-                key={choice.title}
-                type="button"
-                onClick={() => openDiscovery(choice.tab)}
-                className="flex min-h-[62px] items-center gap-4 rounded-xl px-0.5 py-2 text-left active:bg-elev"
-              >
-                <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full text-onnight", choice.tone)}>
-                  {choice.glyph}
-                </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[16px] leading-5 font-semibold text-fg">{choice.title}</span>
-                  <span className="text-[14px] leading-5 text-fg-2">{choice.description}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid shrink-0 grid-cols-3 gap-2 pt-3">
-          {/* A real file input laid over the tile: iOS Safari only opens the picker from a direct tap. */}
-          <label className="relative flex min-h-[72px] cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-2xl bg-panel-2 text-fg active:bg-elev-3">
-            <IconNotePlus size={24} />
-            <span className="text-[14px] font-semibold">Import</span>
-            <input
-              type="file"
-              accept="audio/*,.mp3,.m4a,.mp4,.wav,.aac,.ogg,.oga,.opus,.flac,.aif,.aiff,.caf,.webm"
-              multiple
-              aria-label="Import audio files"
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? [])
-                event.target.value = ""
-                onClose()
-                if (files.length) void actions.importFiles(files)
-              }}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
-            />
-          </label>
-          <button
-            type="button"
-            onClick={() => openDiscovery("loops")}
-            className="flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl bg-panel-2 text-fg active:bg-elev-3"
-          >
-            <IconBeats size={24} />
-            <span className="text-[14px] font-semibold">Sounds</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openDiscovery("beats")}
-            className="flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl bg-panel-2 text-fg active:bg-elev-3"
-          >
-            <IconBeats size={24} />
-            <span className="text-[14px] font-semibold">Beats</span>
-          </button>
-        </div>
-      </section>
-    </div>
   )
 }
 
@@ -236,7 +70,7 @@ interface TransportItem {
   pressed?: boolean
 }
 
-export function MobileStudio() {
+export function MobileStudio({ entryReady = true }: { entryReady?: boolean }) {
   const { doc, state, ui, dispatch, actions, notice, engine, showNotice, updateUi } = useStudio()
   const router = useRouter()
   const fx = useFxLibrary()
@@ -247,11 +81,19 @@ export function MobileStudio() {
   const [chainPresetId, setChainPresetId] = useState<string | null>(null)
   const [libraryDialog, setLibraryDialog] = useState<"refine" | null>(null)
   const [libraryTab, setLibraryTab] = useState<FxTabId>("new")
+  // The recording sheet stays mounted while its exit transform plays, then unmounts.
+  const [recSheet, setRecSheet] = useState<{ trackId: string; open: boolean } | null>(null)
+  const recExitTimerRef = useRef(0)
 
   const track = doc.tracks.find((candidate) => candidate.id === doc.selectedTrackId) ?? doc.tracks[0]
   const autoPitchOn = Boolean(track?.autopitch.enabled && track.autopitch.amount > 0)
   const autoPitch = autoPitchPreset(track?.autopitchPresetId)
   const recordingView = ui.recording || ui.recordingViewTrackId !== null
+
+  // The New Track sheet slides up once the boot screen has handed the studio over.
+  useEffect(() => {
+    if (entryReady) setNewTrackOpen(true)
+  }, [entryReady])
 
   // Recording takes over the whole middle of the studio: panels and pickers step aside.
   useEffect(() => {
@@ -263,6 +105,52 @@ export function MobileStudio() {
     actions.closePanel()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui.recording])
+
+  // Slide the recording sheet up when requested and back down once recording stops or it is closed.
+  useEffect(() => {
+    window.clearTimeout(recExitTimerRef.current)
+    if (recordingView) {
+      const targetId = ui.recordingViewTrackId ?? doc.selectedTrackId
+      let frame = 0
+      setRecSheet((previous) => {
+        if (previous && previous.trackId === targetId) return previous.open ? previous : { ...previous, open: true }
+        return { trackId: targetId, open: false }
+      })
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          setRecSheet((previous) => (previous && previous.trackId === targetId ? { ...previous, open: true } : previous))
+        })
+      })
+      return () => cancelAnimationFrame(frame)
+    }
+    setRecSheet((previous) => (previous ? { ...previous, open: false } : previous))
+    recExitTimerRef.current = window.setTimeout(() => setRecSheet(null), 380)
+    return () => window.clearTimeout(recExitTimerRef.current)
+  }, [recordingView, ui.recordingViewTrackId, doc.selectedTrackId])
+
+  useEffect(() => () => window.clearTimeout(recExitTimerRef.current), [])
+
+  const openRecordingSheet = (trackId = track?.id ?? doc.selectedTrackId) => {
+    if (ui.recording || !trackId) return
+    if (ui.playing) actions.stop()
+    setSheet(null)
+    setFxOpen(false)
+    setChainPresetId(null)
+    actions.closePanel()
+    updateUi({ recordingViewTrackId: trackId, selectedRegionId: null, regionNameActive: false })
+    void engine.refreshDevices()
+  }
+
+  const recordOnNewTrack = () => {
+    if (ui.playing) actions.stop()
+    const id = actions.addTrack({ name: "", kind: "voice" })
+    setSheet(null)
+    setFxOpen(false)
+    setChainPresetId(null)
+    actions.closePanel()
+    updateUi({ recordingViewTrackId: id, selectedRegionId: null, regionNameActive: false })
+    void engine.refreshDevices()
+  }
 
   const openSheet = (tab: MobileSheetTab) => {
     if (ui.recording) return
@@ -409,13 +297,26 @@ export function MobileStudio() {
       </header>
 
       <div className="relative flex min-h-0 flex-1 flex-col">
-        {recordingView ? (
-          <MobileRecordingView onClose={() => updateUi({ recordingViewTrackId: null })} />
-        ) : sheet === "autopitch" ? (
-          <MobileAutoPitch onClose={closeSheet} />
-        ) : (
-          <MobileTimeline onAddTrack={() => setNewTrackOpen(true)} onOpenSheet={openSheet} onOpenFx={openFx} />
-        )}
+        <MobileTimeline onAddTrack={() => setNewTrackOpen(true)} onOpenSheet={openSheet} onOpenFx={openFx} />
+        {sheet === "autopitch" && !recordingView ? (
+          <div className="absolute inset-0 z-40 bg-ink">
+            <MobileAutoPitch onClose={closeSheet} />
+          </div>
+        ) : null}
+        {recSheet ? (
+          <div
+            aria-hidden={!recSheet.open}
+            className={cn(
+              "absolute inset-0 z-50 flex flex-col bg-ink transition-[transform,opacity] duration-[340ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform",
+              recSheet.open ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-full opacity-0",
+            )}
+          >
+            <MobileRecordingView
+              trackId={recSheet.trackId}
+              onClose={() => updateUi({ recordingViewTrackId: null })}
+            />
+          </div>
+        ) : null}
         {fxOpen ? (
           <MobilePresetLibrary
             fx={fx}
@@ -444,10 +345,7 @@ export function MobileStudio() {
               aria-label="Microphone input"
               title="Microphone input"
               disabled={recording}
-              onClick={() => {
-                void engine.acquireMic()
-                void engine.refreshDevices()
-              }}
+              onClick={() => openRecordingSheet()}
               className={cn(
                 "absolute top-0 left-0 flex h-full w-[44px] items-center justify-center rounded-full",
                 autoPitchOn ? "bg-white text-[#0f1113]" : "text-fg active:bg-white/10",
@@ -586,7 +484,18 @@ export function MobileStudio() {
           }}
         />
       ) : null}
-      {newTrackOpen ? <NewTrackSheet onClose={() => setNewTrackOpen(false)} /> : null}
+      {newTrackOpen ? (
+        <MobileNewTrackSheet
+          onClose={() => setNewTrackOpen(false)}
+          onRecordVoice={recordOnNewTrack}
+          onOpenLibrary={(tab) => {
+            if (ui.sideTab !== tab) actions.setSideTab(tab)
+          }}
+          onImport={(files) => {
+            void actions.importFiles(files)
+          }}
+        />
+      ) : null}
     </main>
   )
 }

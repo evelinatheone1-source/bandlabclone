@@ -461,7 +461,8 @@ export function Studio({
     const startBeat = recordingStartBeatRef.current
     // `recorder.stop()` stops the MediaRecorder and every mic track before its first await.
     const take = recorder.stop()
-    setUiState((prev) => ({ ...prev, recordingTrackId: null, recordingStartBeat: null }))
+    // Dropping recordingViewTrackId now lets the recording sheet slide down over the timeline.
+    setUiState((prev) => ({ ...prev, recordingTrackId: null, recordingStartBeat: null, recordingViewTrackId: null }))
     void (async () => {
       try {
         const blob = await take
@@ -470,25 +471,13 @@ export function Studio({
         const asset = { buffer, peaks: computePeaks(buffer), duration: buffer.duration }
         const bufferId = nextId("buf")
         getAudio().assets.set(bufferId, asset)
-        let bufferPathname: string | undefined
-        try {
-          const uploaded = await uploadStudioBlob({
-            ownerId: userId,
-            folder: "assets",
-            data: blob,
-            filename: "take",
-            contentType: blob.type,
-          })
-          bufferPathname = uploaded.pathname
-        } catch (uploadError) {
-          console.log("[v0] recorded take upload failed:", uploadError instanceof Error ? uploadError.message : uploadError)
-        }
         const current = docRef.current
         const track = current.tracks.find((candidate) => candidate.id === trackId)
         if (!track) throw new Error("The recorded track is no longer available.")
         const start = Math.max(0, Math.min(current.projectBars * BEATS_PER_BAR, startBeat))
         const length = Math.max(BEATS_PER_BAR / 16, asset.duration * (current.bpm / 60))
-        const region = { id: nextId("region"), name: "", start, length, bufferId, bufferPathname }
+        const region = { id: nextId("region"), name: "", start, length, bufferId }
+        // Show the clip on its track immediately; the Blob upload finishes in the background.
         dispatch({ type: "ADD_REGION", trackId: track.id, region })
         if (!track.name) dispatch({ type: "SET_TRACK_NAME", id: track.id, name: "Vocal take" })
         setUiState((previous) => ({
@@ -496,8 +485,25 @@ export function Studio({
           assetsVersion: previous.assetsVersion + 1,
           selectedRegionId: region.id,
           regionNameActive: false,
-          recordingViewTrackId: track.id,
         }))
+        void uploadStudioBlob({
+          ownerId: userId,
+          folder: "assets",
+          data: blob,
+          filename: "take",
+          contentType: blob.type,
+        })
+          .then((uploaded) => {
+            dispatch({
+              type: "UPDATE_REGION",
+              trackId: track.id,
+              regionId: region.id,
+              patch: { bufferPathname: uploaded.pathname },
+            })
+          })
+          .catch((uploadError) => {
+            console.log("[v0] recorded take upload failed:", uploadError instanceof Error ? uploadError.message : uploadError)
+          })
       } catch (error) {
         showNotice(error instanceof Error ? error.message : "Could not store the recorded take.")
         setUiState((prev) => (prev.recordingViewTrackId ? { ...prev, recordingViewTrackId: null } : prev))
@@ -610,7 +616,9 @@ export function Studio({
       try {
         const currentDoc = docRef.current
         await loadSavedAssets(currentDoc)
-        const rendered = await renderMixdown(currentDoc, getAudio().assets)
+        const rendered = await renderMixdown(currentDoc, getAudio().assets, {
+          onEffectError: (message) => showNotice(message),
+        })
         if (!rendered) {
           const error = "Import or record audio before publishing."
           showNotice(error)
@@ -811,6 +819,7 @@ export function Studio({
   const addTrack = useCallback((options?: { name?: string; kind?: Track["kind"] }) => {
     const id = nextId("track")
     dispatch({ type: "ADD_TRACK", id, ...options })
+    return id
   }, [])
 
   const duplicateTrack = useCallback((id: string) => {
@@ -966,6 +975,22 @@ export function Studio({
     () => doc.tracks.find((track) => track.id === doc.selectedTrackId) ?? doc.tracks[0],
     [doc.tracks, doc.selectedTrackId],
   )
+
+  // Turning AutoPitch on/off or changing key/scale while playing rebuilds the insert chain so the
+  // change is audible immediately. Parameter tweaks reuse the live insert and do not restart audio.
+  const autopitchChainRef = useRef("")
+  useEffect(() => {
+    const signature =
+      `${doc.keyRoot}:${doc.scale}|` +
+      doc.tracks
+        .map((track) => `${track.id}:${track.autopitch.enabled && !track.autopitch.bypass && track.autopitch.amount > 0 ? 1 : 0}`)
+        .join(",")
+    const previous = autopitchChainRef.current
+    autopitchChainRef.current = signature
+    if (previous && previous !== signature && playingRef.current) {
+      anchorAudio(playheadRef.current)
+    }
+  }, [doc.tracks, doc.keyRoot, doc.scale, anchorAudio])
 
   // Keep AutoPitch settings, project key and the selected track in sync with the engine.
   useEffect(() => {
@@ -1326,7 +1351,7 @@ export function Studio({
           ) : null}
         </div>
         <div className={cn("relative z-10 h-full w-full", phoneLayout ? "block" : desktopLayout ? "hidden" : "md:hidden")}>
-          <MobileStudio />
+          <MobileStudio entryReady={!bootVisible} />
         </div>
         {/* Kept out of the `hidden` desktop tree and off `display:none` so iOS Safari opens the picker. */}
         <input

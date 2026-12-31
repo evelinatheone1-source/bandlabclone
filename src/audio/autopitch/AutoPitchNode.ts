@@ -1,9 +1,8 @@
 /**
  * Web Audio wrapper around the AutoPitch AudioWorklet.
  *
- * Owns the processor handshake (worklet module + Rubber Band WASM bytes),
- * forwards live parameters, exposes real-time status callbacks and collects
- * recorded PCM chunks produced on the audio thread.
+ * Loads the self-contained YIN + overlap-add worklet, forwards live parameters, exposes real-time
+ * status callbacks and surfaces processor errors so playback can fall back to the dry track.
  */
 
 import type {
@@ -14,14 +13,12 @@ import type {
 } from "./types"
 
 export const AUTOPITCH_PROCESSOR_NAME = "souflee-auto-pitch"
-export const AUTOPITCH_WORKLET_URL = "/wasm/auto-pitch.worklet.js"
-export const AUTOPITCH_WASM_URL = "/wasm/rubberband.wasm"
+export const AUTOPITCH_WORKLET_URL = "/wasm/auto-pitch.worklet.js?v=5"
 
-const READY_TIMEOUT_MS = 10000
+const READY_TIMEOUT_MS = 4000
 const RECORD_FLUSH_TIMEOUT_MS = 1500
 
 const workletModulePromises = new WeakMap<BaseAudioContext, Promise<void>>()
-let wasmBinaryPromise: Promise<ArrayBuffer> | null = null
 
 function describeError(error: unknown): string {
   if (error instanceof Error) return error.message
@@ -41,27 +38,6 @@ export function loadAutoPitchWorklet(context: AudioContext): Promise<void> {
     workletModulePromises.set(context, pending)
   }
   return pending
-}
-
-export function loadRubberBandWasm(): Promise<ArrayBuffer> {
-  if (!wasmBinaryPromise) {
-    wasmBinaryPromise = fetch(AUTOPITCH_WASM_URL)
-      .then(async (response) => {
-        if (!response.ok) {
-          throw new Error(`Rubber Band WASM failed to load (HTTP ${response.status})`)
-        }
-        const buffer = await response.arrayBuffer()
-        if (buffer.byteLength < 1024) {
-          throw new Error("Rubber Band WASM file was empty or invalid")
-        }
-        return buffer
-      })
-      .catch((error: unknown) => {
-        wasmBinaryPromise = null
-        throw new Error(describeError(error))
-      })
-  }
-  return wasmBinaryPromise
 }
 
 export interface CreateAutoPitchNodeOptions {
@@ -110,47 +86,41 @@ export class AutoPitchNode {
   }
 
   /**
-   * Loads the worklet bundle and Rubber Band WASM, then resolves once the
-   * processor is ready. If the WASM cannot be initialised the node is still
-   * returned in bypass mode with `error` set, so microphone monitoring and
-   * dry recording keep working.
+   * Loads the worklet bundle, builds the processor and resolves once it has reported ready.
+   * A failed module load or handshake leaves `error` set and `ready` false; callers must then
+   * bypass AutoPitch and schedule the dry track instead of muting it.
    */
   static async create(options: CreateAutoPitchNodeOptions): Promise<AutoPitchNode> {
     const { context, channels, mode, settings } = options
     await loadAutoPitchWorklet(context)
 
-    const worklet = new AudioWorkletNode(context, AUTOPITCH_PROCESSOR_NAME, {
-      numberOfInputs: 1,
-      numberOfOutputs: 1,
-      outputChannelCount: [channels],
-      channelCount: channels,
-      channelCountMode: "explicit",
-      channelInterpretation: "speakers",
-      processorOptions: { channels, mode },
-    })
+    let worklet: AudioWorkletNode
+    try {
+      worklet = new AudioWorkletNode(context, AUTOPITCH_PROCESSOR_NAME, {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [channels],
+        channelCount: channels,
+        channelCountMode: "explicit",
+        channelInterpretation: "speakers",
+        processorOptions: { channels, mode },
+      })
+    } catch (error) {
+      throw new Error(`AutoPitch processor could not be created (${describeError(error)})`)
+    }
     const node = new AutoPitchNode(context, worklet, channels, mode)
     node.post({ type: "settings", settings })
-
-    let wasmBinary: ArrayBuffer | null = null
-    try {
-      wasmBinary = await loadRubberBandWasm()
-    } catch (error) {
-      node.errorState = describeError(error)
-      return node
-    }
 
     const ready = new Promise<void>((resolve) => {
       node.readyResolvers.push(resolve)
     })
-    node.post({ type: "init", wasmBinary })
-
     let timer = 0
     await Promise.race([
       ready,
       new Promise<void>((resolve) => {
         timer = window.setTimeout(() => {
           if (!node.readyState && !node.errorState) {
-            node.errorState = "Rubber Band processor did not initialize in time"
+            node.errorState = "AutoPitch processor did not respond in time."
           }
           resolve()
         }, READY_TIMEOUT_MS)

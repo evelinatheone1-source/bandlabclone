@@ -1,6 +1,8 @@
 import type { StudioDoc, Track } from "./studio-state"
 import type { FxPreset } from "./mobile/fx-presets"
-import { loadAutoPitchWorklet, loadRubberBandWasm } from "@/src/audio/autopitch/AutoPitchNode"
+import { loadAutoPitchWorklet } from "@/src/audio/autopitch/AutoPitchNode"
+import { buildProcessorSettings } from "@/src/audio/autopitch/AutoPitchEngine"
+import { renderPitchCorrectedBuffer } from "@/src/audio/autopitch/offlinePitch"
 import { loadGateWorklet } from "./track-fx"
 import { metronomeSampleUrl, type MetronomeSoundId } from "@/lib/bandlab-official"
 
@@ -184,14 +186,13 @@ export class StudioAudio {
   }
 
   /**
-   * Loads what the first play press needs: the AutoPitch worklet and Rubber Band WASM, the noise-gate worklet,
-   * and each FX chain used in the project. Failures are swallowed here — playback retries lazily and reports then.
+   * Loads what the first play press needs: the AutoPitch worklet, the noise-gate worklet and each
+   * FX chain used in the project. Failures are swallowed here — playback retries lazily and reports then.
    */
   async warmUp(doc: StudioDoc): Promise<void> {
     const ctx = this.ensureContext()
     await Promise.allSettled([
       loadAutoPitchWorklet(ctx),
-      loadRubberBandWasm(),
       loadGateWorklet(ctx),
     ])
 
@@ -405,6 +406,9 @@ export class StudioAudio {
       const insert = inserts.get(track.id)
       if (insert) {
         insert.output.connect(gain)
+        // The insert output must still reach the master bus; previously this branch stopped at the
+        // panner, so enabling AutoPitch left the track connected to nothing and muted it.
+        panner.connect(master)
       } else if (latencySec > 0.0001) {
         // Keep unprocessed tracks aligned with the AutoPitch insert's latency.
         const delay = ctx.createDelay(Math.max(1, latencySec + 0.05))
@@ -630,26 +634,70 @@ function encodeWav(buffer: AudioBuffer): Blob {
   return new Blob([output], { type: "audio/wav" })
 }
 
-/** Renders the audible timeline to a stereo 16-bit WAV. Returns null when there is no audio to mix. */
+export interface RenderMixdownOptions {
+  onEffectError?: (message: string) => void
+}
+
+/**
+ * Renders the audible timeline to a stereo 16-bit WAV. AutoPitch-enabled tracks are corrected
+ * offline through the same YIN + phase-vocoder core as the live AudioWorklet; if a correction
+ * throws, that track is rendered dry and the failure is reported instead of muting the mix.
+ */
 export async function renderMixdown(
   doc: StudioDoc,
   assets: Map<string, AudioAsset>,
+  options: RenderMixdownOptions = {},
 ): Promise<{ blob: Blob; duration: number } | null> {
   const beatsPerSecond = doc.bpm / 60
   const anySolo = doc.tracks.some((track) => track.solo)
+
+  const sampleRate = 44100
+  const OfflineCtor: typeof OfflineAudioContext =
+    window.OfflineAudioContext ??
+    (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext
+
+  // The offline context is created up front so corrected buffers share its sample rate.
+  const probe = new OfflineCtor(2, 1, sampleRate)
+  const corrected = new Map<string, AudioBuffer>()
   const entries: { buffer: AudioBuffer; when: number; duration: number; gain: number; pan: number }[] = []
   let endSec = 0
+  const reported = new Set<string>()
 
   for (const track of doc.tracks) {
     if (track.muted || (anySolo && !track.solo)) continue
+    const pitchActive = track.autopitch.enabled && !track.autopitch.bypass && track.autopitch.amount > 0
+    const settings = pitchActive ? buildProcessorSettings(track.autopitch, doc.keyRoot, doc.scale) : null
     for (const region of track.regions) {
       const asset = region.bufferId ? assets.get(region.bufferId) : undefined
       if (!asset) continue
       const startSec = Math.max(0, region.start / beatsPerSecond)
       const duration = Math.min(region.length / beatsPerSecond, asset.duration)
       if (duration <= 0.01) continue
+
+      let buffer = asset.buffer
+      if (settings) {
+        const cacheKey = `${track.id}:${region.bufferId}:${JSON.stringify(settings)}`
+        const cached = corrected.get(cacheKey)
+        if (cached) {
+          buffer = cached
+        } else {
+          try {
+            buffer = renderPitchCorrectedBuffer(probe, asset.buffer, settings)
+          } catch (error) {
+            const message = `AutoPitch could not process "${track.name || "a track"}" during export. It was exported without correction.`
+            if (!reported.has(message)) {
+              reported.add(message)
+              options.onEffectError?.(message)
+            }
+            console.log("[v0] offline AutoPitch failed, exporting dry:", error)
+            buffer = asset.buffer
+          }
+          corrected.set(cacheKey, buffer)
+        }
+      }
+
       entries.push({
-        buffer: asset.buffer,
+        buffer,
         when: startSec,
         duration,
         gain: dbToGain(track.volumeDb) * dbToGain(region.gainDb ?? 0),
@@ -661,11 +709,7 @@ export async function renderMixdown(
 
   if (!entries.length || endSec <= 0) return null
 
-  const sampleRate = 44100
   const frames = Math.ceil(Math.min(endSec, 3600) * sampleRate)
-  const OfflineCtor: typeof OfflineAudioContext =
-    window.OfflineAudioContext ??
-    (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext
   const ctx = new OfflineCtor(2, frames, sampleRate)
   const master = ctx.createGain()
   master.gain.value = dbToGain(doc.masterVolumeDb)

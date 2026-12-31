@@ -50,7 +50,7 @@ export interface StudioActions {
   restoreRevision: (id: string) => Promise<StudioResult>
   openFilePicker: () => void
   importFiles: (files: File[], beat?: number) => Promise<void>
-  addTrack: (options?: { name?: string; kind?: Track["kind"] }) => void
+  addTrack: (options?: { name?: string; kind?: Track["kind"] }) => string
   duplicateTrack: (id: string) => void
   deleteTrack: (id: string) => void
   selectTrack: (id: string) => void
