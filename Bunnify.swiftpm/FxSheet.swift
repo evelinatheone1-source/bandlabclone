@@ -1,13 +1,23 @@
 import SwiftUI
 import UIKit
 
+/// Finds a bundled picture, whether it sits in the app itself or in the package's resource bundle.
+enum AppImages {
+    static func find(_ name: String, _ type: String = "jpg") -> URL? {
+        if let url = Bundle.main.url(forResource: name, withExtension: type) { return url }
+        for inner in Bundle.main.urls(forResourcesWithExtension: "bundle", subdirectory: nil) ?? [] {
+            if let url = Bundle(url: inner)?.url(forResource: name, withExtension: type) { return url }
+        }
+        return nil
+    }
+}
+
 struct PresetCover: View {
     let path: String
 
     var body: some View {
         let name = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
-        let image = Bundle.module.url(forResource: name, withExtension: "jpg")
-            .flatMap { UIImage(contentsOfFile: $0.path) }
+        let image = AppImages.find(name).flatMap { UIImage(contentsOfFile: $0.path) }
         return Group {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
