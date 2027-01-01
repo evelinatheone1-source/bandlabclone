@@ -33,6 +33,7 @@ extension StudioView {
         func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
         await wait(2)
         if store.doc.tracks.isEmpty { store.addTrack(name: "Test", kind: "voice") }
+        store.choosePreset("looks-can-kill")
         store.togglePlay(); await wait(3)
         print("SMOKE playing=\(store.isPlaying) playhead=\(store.doc.playhead) notice=\(store.notice ?? "-")")
         store.togglePlay(); await wait(1)
@@ -40,14 +41,26 @@ extension StudioView {
         print("SMOKE recording=\(store.isRecording) notice=\(store.notice ?? "-")")
         store.toggleRecord(); await wait(2)
         print("SMOKE regions=\(store.doc.tracks.reduce(0) { $0 + $1.regions.count }) notice=\(store.notice ?? "-")")
-        await store.export(); await wait(1)
+        await store.export(); await wait(8)
+        store.choosePreset("my-soul")
+        if let loop = LoopSynth.kinds.first { await store.addLoop(loop) }
+        store.choosePreset("ditto-fx")
+        await store.export(); await wait(8)
+        print("SMOKE fx export=\(store.exportedFile?.lastPathComponent ?? "-") tracks=\(store.doc.tracks.count) notice=\(store.notice ?? "-")")
+        for item in [StudioSheet.loops, .lyrics, .mastering, .history, .autoPitch, .fx] {
+            sheet = item
+            await wait(1.5)
+            sheet = nil
+            await wait(1)
+        }
+        showAutomation = true
+        sheet = .fx
         print("SMOKE exported=\(store.exportedFile?.lastPathComponent ?? "-") notice=\(store.notice ?? "-")")
         fflush(stdout)
     }
 }
 SWIFT
 grep -q "StudioView(userID: nil)" BunnifyApp.swift && grep -q "await smoke()" StudioView.swift
-sed -i '' 's/@State private var store/@State var store/; s/@StateObject private var store/@StateObject var store/' StudioView.swift
 xcodebuild -scheme Bunnify -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/dd2 CODE_SIGNING_ALLOWED=NO build > /tmp/smoke-build.log 2>&1 || { grep error: /tmp/smoke-build.log | sort -u; exit 1; }
-run studio "$(find /tmp/dd2/Build/Products -maxdepth 2 -name '*.app' | head -1)" 35
+run studio "$(find /tmp/dd2/Build/Products -maxdepth 2 -name '*.app' | head -1)" 80
 exit $FAILED

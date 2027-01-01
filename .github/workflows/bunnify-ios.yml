@@ -31,7 +31,7 @@ jobs:
           done
       - name: Autotune self-test
         run: |
-          swiftc -O Bunnify.swiftpm/AutoPitch.swift ci/main.swift -o /tmp/autotune
+          cd Bunnify.swiftpm && swiftc -O AutoPitch.swift FxData.swift FxModel.swift FxDSP.swift ../ci/main.swift -o /tmp/autotune
           /tmp/autotune
       - name: Launch in iPad simulator
         run: bash ci/smoke.sh

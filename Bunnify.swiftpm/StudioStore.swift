@@ -26,6 +26,7 @@ final class StudioStore: ObservableObject {
     private var preview: AVAudioPlayer?
     private var buffers: [String: AVAudioPCMBuffer] = [:]
     private var tuned: [String: AVAudioPCMBuffer] = [:]
+    private var effected: [String: AVAudioPCMBuffer] = [:]
     private var ticker: Task<Void, Never>?
     private var clockStart: Double = 0
     private var startBeat: Double = 0
@@ -395,7 +396,14 @@ final class StudioStore: ObservableObject {
                     source = await tunedBuffer(id, original, track.autopitch, snapshot)
                 }
                 let offset = max(0, startSecond - begin)
-                if let slice = AudioFiles.slice(source, from: offset, length: end - begin - offset) {
+                var length = end - begin - offset
+                if let preset = presetFor(track, snapshot), !FxDSP.activeChain(preset).isEmpty,
+                   let clip = AudioFiles.slice(source, from: 0, length: end - begin) {
+                    let key = "\(id)|\(clip.frameLength)|\(track.autopitch.isActive ? track.autopitch.hashValue : 0)|\(snapshot.keyRoot)\(snapshot.scale)|\(preset.hashValue)"
+                    source = await effectedBuffer(key, clip, preset)
+                    length = Double(source.frameLength) / AudioFiles.sampleRate - offset
+                }
+                if let slice = AudioFiles.slice(source, from: offset, length: length) {
                     result.append(ScheduledClip(trackID: track.id, buffer: slice, delay: max(0, begin - startSecond)))
                 }
             }
@@ -412,14 +420,78 @@ final class StudioStore: ObservableObject {
         let root = snapshot.keyRoot
         let scale = snapshot.pitchScale
         let output = await Task.detached(priority: .userInitiated) {
-            AutoPitch.process(input, sampleRate: AudioFiles.sampleRate, settings: settings,
-                              keyRoot: root, scale: scale)
+            AutoPitch.render(input, sampleRate: AudioFiles.sampleRate, settings: settings,
+                             keyRoot: root, scale: scale)
         }.value
         busy = nil
         guard let result = AudioFiles.buffer(output) else { return buffer }
         if tuned.count > 12 { tuned = [:] }
         tuned[key] = result
         return result
+    }
+
+    // MARK: Effects
+
+    var fxLibrary: FxLibrary { doc.fx ?? FxCatalog.initialLibrary }
+
+    private func presetFor(_ track: StudioTrack, _ snapshot: StudioDoc) -> FxPreset? {
+        guard let id = track.fxPresetId else { return nil }
+        return (snapshot.fx ?? FxCatalog.initialLibrary).presets.first { $0.id == id }
+    }
+
+    private func effectedBuffer(_ key: String, _ clip: AVAudioPCMBuffer, _ preset: FxPreset) async -> AVAudioPCMBuffer {
+        if let cached = effected[key] { return cached }
+        busy = "Applying effects…"
+        let (left, right) = AudioFiles.stereo(clip)
+        let output = await Task.detached(priority: .userInitiated) {
+            FxDSP.process(FxDSP.Stereo(left: left, right: right), preset: preset)
+        }.value
+        busy = nil
+        guard let result = AudioFiles.buffer(output.left, output.right) else { return clip }
+        if effected.count > 8 { effected = [:] }
+        effected[key] = result
+        return result
+    }
+
+    func editLibrary(undoable: Bool = true, _ change: (inout FxLibrary) -> Void) {
+        if undoable { checkpoint() }
+        mutate { doc in
+            var library = doc.fx ?? FxCatalog.initialLibrary
+            change(&library)
+            doc.fx = library
+        }
+    }
+
+    func choosePreset(_ id: String?) {
+        if selectedTrack == nil { return }
+        edit { doc in
+            if let i = doc.tracks.firstIndex(where: { $0.id == doc.selectedTrackId }) {
+                doc.tracks[i].fxPresetId = id
+            }
+        }
+    }
+
+    func changePreset(_ id: String, undoable: Bool = true, _ change: (inout FxPreset) -> Void) {
+        editLibrary(undoable: undoable) { library in
+            if let i = library.presets.firstIndex(where: { $0.id == id }) { change(&library.presets[i]) }
+        }
+    }
+
+    func addPreset(_ preset: FxPreset) {
+        editLibrary { $0.presets.insert(preset, at: 0); $0.activePresetId = preset.id }
+        choosePreset(preset.id)
+    }
+
+    func duplicatePreset(_ id: String) {
+        guard var copy = fxLibrary.presets.first(where: { $0.id == id }) else { return }
+        copy.id = "fx-\(UUID().uuidString)"
+        copy.name += " copy"
+        copy.mine = true
+        addPreset(copy)
+    }
+
+    func deletePreset(_ id: String) {
+        editLibrary { $0.presets.removeAll { $0.id == id } }
     }
 
     // MARK: Recording

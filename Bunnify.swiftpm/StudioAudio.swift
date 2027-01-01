@@ -75,6 +75,26 @@ enum AudioFiles {
         return buffer
     }
 
+    static func stereo(_ buffer: AVAudioPCMBuffer) -> ([Float], [Float]) {
+        guard let data = buffer.floatChannelData else { return ([], []) }
+        let count = Int(buffer.frameLength)
+        let left = Array(UnsafeBufferPointer(start: data[0], count: count))
+        if buffer.format.channelCount < 2 { return (left, left) }
+        return (left, Array(UnsafeBufferPointer(start: data[1], count: count)))
+    }
+
+    static func buffer(_ left: [Float], _ right: [Float]) -> AVAudioPCMBuffer? {
+        guard !left.isEmpty, left.count == right.count,
+              let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(left.count)),
+              let data = buffer.floatChannelData
+        else { return nil }
+        buffer.frameLength = AVAudioFrameCount(left.count)
+        left.withUnsafeBufferPointer { data[0].update(from: $0.baseAddress!, count: left.count) }
+        right.withUnsafeBufferPointer { data[1].update(from: $0.baseAddress!, count: right.count) }
+        return buffer
+    }
+
     static func slice(_ buffer: AVAudioPCMBuffer, from: Double, length: Double) -> AVAudioPCMBuffer? {
         let total = Int(buffer.frameLength)
         let first = max(0, Int(from * buffer.format.sampleRate))

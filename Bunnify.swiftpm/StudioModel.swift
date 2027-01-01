@@ -34,6 +34,7 @@ struct StudioTrack: Codable, Identifiable, Equatable {
     var regions: [StudioRegion] = []
     var autopitch = AutoPitchSettings()
     var automation: [AutomationPoint] = []
+    var fxPresetId: String? = nil
 
     /// Volume set by the automation line at this beat, or nil when there is none.
     func automationValue(at beat: Double) -> Double? {
@@ -79,6 +80,7 @@ struct StudioTrack: Codable, Identifiable, Equatable {
         regions = value(.regions, [])
         autopitch = value(.autopitch, AutoPitchSettings())
         automation = value(.automation, [])
+        fxPresetId = try? c.decodeIfPresent(String.self, forKey: .fxPresetId)
     }
 }
 
@@ -101,6 +103,7 @@ struct StudioDoc: Codable, Equatable {
     var lyrics = ""
     var mastering = "none"
     var masteringAmount: Double = 70
+    var fx: FxLibrary? = nil
     var tracks = [StudioTrack(id: "track-1", color: StudioTrack.colors[1], kind: "voice")]
 
     var pitchScale: PitchScale { PitchScale(rawValue: scale) ?? .major }
@@ -130,6 +133,7 @@ struct StudioDoc: Codable, Equatable {
         lyrics = value(.lyrics, "")
         mastering = value(.mastering, "none")
         masteringAmount = value(.masteringAmount, 70)
+        fx = try? c.decodeIfPresent(FxLibrary.self, forKey: .fx)
         tracks = try c.decode([StudioTrack].self, forKey: .tracks)
     }
 }

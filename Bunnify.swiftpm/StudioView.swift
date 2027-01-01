@@ -4,7 +4,7 @@ import AVFoundation
 import UniformTypeIdentifiers
 
 private enum StudioSheet: Identifiable {
-    case newTrack, autoPitch, project, publish, loops, lyrics, mastering, history
+    case newTrack, autoPitch, project, publish, loops, lyrics, mastering, history, fx
     case track(String)
     case region(String, String)
 
@@ -18,6 +18,7 @@ private enum StudioSheet: Identifiable {
         case .lyrics: return "lyrics"
         case .mastering: return "mastering"
         case .history: return "history"
+        case .fx: return "fx"
         case .track(let id): return "track-" + id
         case .region(_, let id): return "region-" + id
         }
@@ -229,7 +230,7 @@ struct StudioView: View {
                     .lineLimit(1)
                 Button {
                     store.mutate { $0.selectedTrackId = track.id }
-                    sheet = .track(track.id)
+                    sheet = .fx
                 } label: {
                     Text(track.muted ? "Muted" : (track.solo ? "Solo" : "FX"))
                         .font(.system(size: 11, weight: .bold))
@@ -474,6 +475,8 @@ struct StudioView: View {
             LyricsSheet(store: store).presentationDetents([.medium, .large])
         case .mastering:
             MasteringSheet(store: store).presentationDetents([.medium, .large])
+        case .fx:
+            FxSheet(store: store).presentationDetents([.large])
         case .history:
             HistorySheet(store: store, close: { sheet = nil }).presentationDetents([.medium, .large])
         case .track(let id):

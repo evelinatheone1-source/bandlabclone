@@ -36,6 +36,8 @@ struct AutoPitchSettings: Codable, Equatable, Hashable {
     var dryWet: Double = 100
     var preset = "classic"
     var vocalRange = "mid"
+    /// Which of the 24 voice styles was picked.
+    var style: String? = nil
 
     var isActive: Bool { enabled && !bypass }
 
@@ -66,6 +68,7 @@ struct AutoPitchSettings: Codable, Equatable, Hashable {
         dryWet = value(.dryWet, 100)
         preset = value(.preset, "classic")
         vocalRange = value(.vocalRange, "mid")
+        style = try? c.decodeIfPresent(String.self, forKey: .style)
     }
 
     struct Preset {
@@ -82,6 +85,18 @@ struct AutoPitchSettings: Codable, Equatable, Hashable {
         Preset(id: "third", label: "Third", amount: 100, speed: 55, humanize: 20, formant: true),
         Preset(id: "chip", label: "Chip", amount: 100, speed: 95, humanize: 0, formant: false),
     ]
+
+    mutating func apply(_ s: VoiceStyle) {
+        style = s.id
+        preset = s.base
+        amount = s.amount
+        speed = s.speed
+        humanize = s.humanize
+        formantPreserved = s.formant
+        dryWet = s.dryWet
+        enabled = true
+        bypass = false
+    }
 
     mutating func apply(_ p: Preset) {
         preset = p.id
@@ -166,29 +181,150 @@ enum AutoPitch {
         return min(1200, max(-1200, sign * outside * amount * (1 - humanize * 0.12)))
     }
 
-    static func process(_ input: [Float], sampleRate: Double, settings: AutoPitchSettings,
-                        keyRoot: Int, scale: PitchScale) -> [Float] {
-        let count = input.count
-        if count == 0 { return input }
-        let inputGain = Float(pow(10, settings.inputGainDb / 20))
-        let dry = input.map { $0 * inputGain }
-        let pitches = detect(dry, sampleRate: sampleRate, range: settings.frequencyRange)
-        let classes = scale.pitchClasses(root: keyRoot)
+    struct Voice {
+        var transpose: Double = 0
+        var gain: Float = 1
+        var delayMs: Double = 0
+        var settings: AutoPitchSettings
+    }
 
-        // Correction ratio for every frame, glided according to "speed".
+    /// Duet, Big Harmony, Third and Chip are built from several corrected voices.
+    static func voices(_ settings: AutoPitchSettings, keyRoot: Int, scale: PitchScale) -> [Voice] {
+        let classes = scale.pitchClasses(root: keyRoot)
+        let minor = classes.contains((keyRoot + 3) % 12) && !classes.contains((keyRoot + 4) % 12)
+        let third: Double = minor ? 3 : 4
+        func voice(_ transpose: Double, _ gain: Float, _ delay: Double,
+                   humanize: Double = 0, speed: Double? = nil) -> Voice {
+            var s = settings
+            s.humanize = min(100, s.humanize + humanize)
+            s.speed = speed ?? s.speed
+            return Voice(transpose: transpose, gain: gain, delayMs: delay, settings: s)
+        }
+        switch settings.preset {
+        case "duet":
+            return [voice(0, 0.8, 0), voice(0, 0.62, 19, humanize: 35, speed: max(15, settings.speed - 25))]
+        case "big-harmony":
+            return [voice(0, 0.68, 0), voice(third, 0.3, 14, humanize: 8, speed: max(35, settings.speed)),
+                    voice(7, 0.28, 27, humanize: 12, speed: max(40, settings.speed - 5)),
+                    voice(12, 0.18, 9, humanize: 20, speed: max(35, settings.speed - 10))]
+        case "third":
+            return [voice(0, 0.84, 0), voice(third, 0.56, 12, humanize: 10, speed: max(30, settings.speed - 12))]
+        case "chip":
+            var s = settings
+            s.formantPreserved = false
+            return [Voice(transpose: 12, settings: s)]
+        default:
+            return [Voice(settings: settings)]
+        }
+    }
+
+    static func render(_ input: [Float], sampleRate: Double, settings: AutoPitchSettings,
+                       keyRoot: Int, scale: PitchScale) -> [Float] {
+        let list = voices(settings, keyRoot: keyRoot, scale: scale)
+        var mix = [Float](repeating: 0, count: input.count)
+        let pitches = detect(input, sampleRate: sampleRate, range: settings.frequencyRange)
+        for voice in list {
+            let part = process(input, sampleRate: sampleRate, settings: voice.settings,
+                               keyRoot: keyRoot, scale: scale, transpose: voice.transpose, detected: pitches)
+            let delay = Int(voice.delayMs / 1000 * sampleRate)
+            if delay >= input.count { continue }
+            for i in delay..<input.count { mix[i] += part[i - delay] * voice.gain }
+        }
+        for i in mix.indices { mix[i] = max(-1, min(1, mix[i])) }
+        return mix
+    }
+
+    /// Correction ratio for every frame: median filter, note-change confirmation and hysteresis,
+    /// so the tuner does not jump between notes on every wobble of the voice.
+    static func ratios(_ pitches: [Float], sampleRate: Double, settings: AutoPitchSettings,
+                       classes: [Int], transpose: Double) -> [Double] {
         let tau = 0.25 * pow(0.08, settings.speed / 100)
         let alpha = 1 - exp(-(Double(hop) / sampleRate) / tau)
         var ratios = [Double](repeating: 1, count: pitches.count)
         var smoothed = 0.0
+        var wanted = 0.0
+        var history: [Double] = []
+        var stable: Double? = nil
+        var pending: Double? = nil
+        var pendingCount = 0
+        var note: Double? = nil
+        var target: Double? = nil
+        var silent = 0
+
         for (i, f) in pitches.enumerated() {
-            guard f > 0 else { smoothed = 0; continue }
-            let midi = 69 + 12 * log2(Double(f) / settings.tuningHz)
-            let target = nearestScaleNote(midi, classes)
-            let cents = correctionCents(midi: midi, target: target,
-                                        amount: settings.amount / 100, humanize: settings.humanize / 100)
-            smoothed += (cents - smoothed) * alpha
+            var accepted: Double? = nil
+            if f > 0 {
+                var midi = 69 + 12 * log2(Double(f) / settings.tuningHz)
+                history.append(midi)
+                if history.count > 3 { history.removeFirst() }
+                if history.count == 3 { midi = history.sorted()[1] }
+                if let current = stable, abs(midi - current) > 0.8 {
+                    if let waiting = pending, abs(midi - waiting) <= 0.6 {
+                        pendingCount += 1
+                    } else {
+                        pending = midi
+                        pendingCount = 1
+                    }
+                    if pendingCount >= 3 {
+                        stable = midi
+                        pending = nil
+                        pendingCount = 0
+                        note = nil
+                        target = nil
+                        accepted = midi
+                    }
+                } else {
+                    if stable == nil { stable = midi }
+                    accepted = midi
+                }
+            } else {
+                pending = nil
+                pendingCount = 0
+            }
+
+            if let value = accepted, let center = stable {
+                silent = 0
+                let limited = min(center + 1.5, max(center - 1.5, value))
+                let next: Double = note.map { $0 + (limited - $0) * 0.4 } ?? limited
+                note = next
+                let candidate = nearestScaleNote(next, classes)
+                if let old = target {
+                    if candidate != old && abs(next - candidate) + 0.06 < abs(next - old) { target = candidate }
+                } else {
+                    target = candidate
+                }
+                let goal: Double = (target ?? candidate) + transpose
+                let cents = correctionCents(midi: next, target: goal,
+                                            amount: settings.amount / 100, humanize: settings.humanize / 100)
+                let limit: Double = transpose != 0 ? 1200 : 165
+                wanted = min(limit, max(-limit, cents))
+            } else {
+                silent += 1
+                if silent > 8 {
+                    stable = nil
+                    note = nil
+                    target = nil
+                    history = []
+                    wanted = 0
+                }
+            }
+            // A new phrase starts from the uncorrected pitch and glides to the note.
+            smoothed += (wanted - smoothed) * alpha
             ratios[i] = pow(2, smoothed / 1200)
         }
+        return ratios
+    }
+
+    static func process(_ input: [Float], sampleRate: Double, settings: AutoPitchSettings,
+                        keyRoot: Int, scale: PitchScale, transpose: Double = 0,
+                        detected: [Float]? = nil) -> [Float] {
+        let count = input.count
+        if count == 0 { return input }
+        let inputGain = Float(pow(10, settings.inputGainDb / 20))
+        let dry = input.map { $0 * inputGain }
+        let pitches = detected ?? detect(dry, sampleRate: sampleRate, range: settings.frequencyRange)
+        let ratios = AutoPitch.ratios(pitches, sampleRate: sampleRate, settings: settings,
+                            classes: scale.pitchClasses(root: keyRoot), transpose: transpose)
 
         func frame(_ position: Int) -> Int { min(pitches.count - 1, position / hop) }
 

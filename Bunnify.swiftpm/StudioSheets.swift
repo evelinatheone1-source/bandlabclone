@@ -12,7 +12,7 @@ private func volumeText(_ value: Double) -> String {
 }
 
 /// A labelled slider that creates one undo step per drag.
-private struct ValueSlider: View {
+struct ValueSlider: View {
     @ObservedObject var store: StudioStore
     let label: String
     let value: Binding<Double>
@@ -121,26 +121,37 @@ struct TrackSheet: View {
 
 struct AutoPitchSheet: View {
     @ObservedObject var store: StudioStore
+    @State var family = "essentials"
     let keys = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
 
     private var settings: AutoPitchSettings { store.selectedTrack?.autopitch ?? AutoPitchSettings() }
+
+    private func styleButton(_ style: VoiceStyle) -> some View {
+        let chosen: Bool = settings.enabled && settings.style == style.id
+        return Button {
+            store.checkpoint()
+            change { $0.apply(style) }
+        } label: {
+            Text(style.label)
+                .font(.footnote.bold())
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(chosen ? Theme.brand : Theme.panel2)
+    }
 
     var body: some View {
         Form {
             Toggle("AutoPitch", isOn: binding(\.enabled))
             Toggle("Bypass", isOn: binding(\.bypass))
-            Section("Preset") {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack {
-                        ForEach(AutoPitchSettings.presets, id: \.id) { preset in
-                            Button(preset.label) {
-                                store.checkpoint()
-                                change { $0.apply(preset) }
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .tint(settings.preset == preset.id ? Theme.brand : Theme.panel2)
-                        }
-                    }
+            Section("Voice style") {
+                Picker("Family", selection: $family) {
+                    ForEach(VoiceStyle.categories, id: \.id) { Text($0.label).tag($0.id) }
+                }
+                .pickerStyle(.segmented)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 8) {
+                    ForEach(VoiceStyle.all.filter { $0.category == family }) { style in styleButton(style) }
                 }
             }
             Section("Key") {
