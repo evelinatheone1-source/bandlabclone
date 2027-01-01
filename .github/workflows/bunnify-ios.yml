@@ -29,3 +29,9 @@ jobs:
           grep -E "error:" /tmp/build.log | sort -u | head -40 | while IFS= read -r line; do
             echo "::error::$line"
           done
+      - name: Autotune self-test
+        run: |
+          swiftc -O Bunnify.swiftpm/AutoPitch.swift ci/main.swift -o /tmp/autotune
+          /tmp/autotune
+      - name: Launch in iPad simulator
+        run: bash ci/smoke.sh
