@@ -1,0 +1,31 @@
+name: Bunnify iOS build
+
+on:
+  push:
+    branches: [bunnify-swift]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Build for iPad simulator
+        shell: bash
+        working-directory: Bunnify.swiftpm
+        run: |
+          set -o pipefail
+          xcodebuild -scheme Bunnify -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath /tmp/dd CODE_SIGNING_ALLOWED=NO build 2>&1 | tee /tmp/build.log
+      - name: Show errors
+        if: failure()
+        run: |
+          grep -E "error:" /tmp/build.log | sort -u | head -40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
