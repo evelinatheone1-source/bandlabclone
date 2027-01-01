@@ -4,7 +4,7 @@ import AVFoundation
 import UniformTypeIdentifiers
 
 private enum StudioSheet: Identifiable {
-    case newTrack, autoPitch, project, publish
+    case newTrack, autoPitch, project, publish, loops, lyrics, mastering, history
     case track(String)
     case region(String, String)
 
@@ -14,6 +14,10 @@ private enum StudioSheet: Identifiable {
         case .autoPitch: return "autopitch"
         case .project: return "project"
         case .publish: return "publish"
+        case .loops: return "loops"
+        case .lyrics: return "lyrics"
+        case .mastering: return "mastering"
+        case .history: return "history"
         case .track(let id): return "track-" + id
         case .region(_, let id): return "region-" + id
         }
@@ -30,6 +34,7 @@ struct StudioView: View {
     @State private var mode: StudioMode = .audio
     @State private var importing = false
     @State private var showBars = false
+    @State private var showAutomation = false
     @State private var dragStart: Double? = nil
 
     private let rowHeight: CGFloat = 72
@@ -49,13 +54,15 @@ struct StudioView: View {
         .background(Theme.ink.ignoresSafeArea())
         .overlay(alignment: .bottom) { toast }
         .task { await store.load() }
-        .onDisappear { store.stop(); store.persist() }
+        .onDisappear { store.stop(); store.stopMonitoring(); store.persist() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { store.stop(); store.persist() }
+            if phase == .background { store.stop(); store.stopMonitoring(); store.persist() }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
             .receive(on: DispatchQueue.main)) { _ in store.stop() }
-        .sheet(item: $sheet, onDismiss: { store.refreshPlayback() }) { item in
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
+            .receive(on: DispatchQueue.main)) { _ in store.routeChanged() }
+        .sheet(item: $sheet, onDismiss: { mode = mode == .master ? .audio : mode; store.refreshPlayback() }) { item in
             sheetView(item).preferredColorScheme(.dark)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
@@ -74,7 +81,7 @@ struct StudioView: View {
             }
             .pickerStyle(.segmented)
             .frame(width: 200)
-            .onChange(of: mode) { _, new in if new == .master { sheet = .project } }
+            .onChange(of: mode) { _, new in if new == .master { sheet = .mastering } }
             Spacer()
             Button { Task { await store.save() } } label: { icon("icloud.and.arrow.up") }
         }
@@ -247,6 +254,9 @@ struct StudioView: View {
             ForEach(track.regions) { region in
                 regionView(track, region, width: width, px: px, offset: offset)
             }
+            if showAutomation {
+                AutomationLane(store: store, track: track, px: px, offset: offset)
+            }
             if store.isRecording && store.recordTrackID == track.id {
                 liveWave(width: width, px: px, offset: offset, color: color(track))
             }
@@ -349,7 +359,15 @@ struct StudioView: View {
                 }
                 .disabled(store.selectedTrack == nil)
                 Spacer()
-                Button { importing = true } label: { icon("square.and.arrow.down") }
+                Button { sheet = .loops } label: { icon("repeat") }
+                Button { Task { await store.toggleMonitoring() } } label: {
+                    icon("headphones", color: store.monitoring ? Theme.brand : .white)
+                }
+                Button { showAutomation.toggle() } label: {
+                    icon("point.topleft.down.curvedto.point.bottomright.up",
+                         color: showAutomation ? Theme.amber : .white)
+                }
+                moreMenu
                 Button { sheet = .publish } label: { icon("square.and.arrow.up") }
             }
             .padding(.horizontal, 10)
@@ -358,6 +376,18 @@ struct StudioView: View {
         }
         .padding(.vertical, 8)
         .disabled(store.busy == "Opening project…")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button { sheet = .lyrics } label: { Label("Lyrics / Notes", systemImage: "text.alignleft") }
+            Button { sheet = .mastering } label: { Label("Mastering", systemImage: "dial.medium") }
+            Button { sheet = .history } label: { Label("Version History", systemImage: "clock.arrow.circlepath") }
+            Button { sheet = .project } label: { Label("Project settings", systemImage: "gearshape") }
+            Button { importing = true } label: { Label("Import audio", systemImage: "square.and.arrow.down") }
+        } label: {
+            icon("ellipsis.circle")
+        }
     }
 
     private var transport: some View {
@@ -438,6 +468,14 @@ struct StudioView: View {
             ProjectSheet(store: store).presentationDetents([.medium, .large])
         case .publish:
             PublishSheet(store: store).presentationDetents([.medium])
+        case .loops:
+            LoopsSheet(store: store, close: { sheet = nil }).presentationDetents([.medium, .large])
+        case .lyrics:
+            LyricsSheet(store: store).presentationDetents([.medium, .large])
+        case .mastering:
+            MasteringSheet(store: store).presentationDetents([.medium, .large])
+        case .history:
+            HistorySheet(store: store, close: { sheet = nil }).presentationDetents([.medium, .large])
         case .track(let id):
             TrackSheet(store: store, trackID: id, close: { sheet = nil }).presentationDetents([.medium, .large])
         case .region(let trackID, let regionID):

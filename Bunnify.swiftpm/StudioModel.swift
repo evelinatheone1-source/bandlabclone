@@ -8,6 +8,18 @@ struct StudioRegion: Codable, Identifiable, Equatable {
     var bufferId: String?
 }
 
+struct AutomationPoint: Codable, Identifiable, Equatable {
+    var id = UUID().uuidString
+    var beat: Double
+    var db: Double
+}
+
+struct ProjectVersion: Codable, Identifiable {
+    var id = UUID().uuidString
+    var date = Date()
+    var doc: StudioDoc
+}
+
 struct StudioTrack: Codable, Identifiable, Equatable {
     var id: String
     var name = ""
@@ -21,6 +33,24 @@ struct StudioTrack: Codable, Identifiable, Equatable {
     var collapsed = false
     var regions: [StudioRegion] = []
     var autopitch = AutoPitchSettings()
+    var automation: [AutomationPoint] = []
+
+    /// Volume set by the automation line at this beat, or nil when there is none.
+    func automationValue(at beat: Double) -> Double? {
+        if automation.isEmpty { return nil }
+        let points = automation.sorted { $0.beat < $1.beat }
+        var previous = points[0]
+        if beat <= previous.beat { return previous.db }
+        for point in points.dropFirst() {
+            if beat <= point.beat {
+                let span = point.beat - previous.beat
+                if span <= 0 { return point.db }
+                return previous.db + (point.db - previous.db) * (beat - previous.beat) / span
+            }
+            previous = point
+        }
+        return previous.db
+    }
 
     static let colors = ["#f12c18", "#b400ff", "#ffaf13", "#ff8c2a", "#00c8d8", "#00c37d", "#2f93f6"]
 
@@ -48,6 +78,7 @@ struct StudioTrack: Codable, Identifiable, Equatable {
         collapsed = value(.collapsed, false)
         regions = value(.regions, [])
         autopitch = value(.autopitch, AutoPitchSettings())
+        automation = value(.automation, [])
     }
 }
 
@@ -67,6 +98,9 @@ struct StudioDoc: Codable, Equatable {
     var playhead: Double = 0
     var selectedTrackId = "track-1"
     var projectBars = 64
+    var lyrics = ""
+    var mastering = "none"
+    var masteringAmount: Double = 70
     var tracks = [StudioTrack(id: "track-1", color: StudioTrack.colors[1], kind: "voice")]
 
     var pitchScale: PitchScale { PitchScale(rawValue: scale) ?? .major }
@@ -93,6 +127,9 @@ struct StudioDoc: Codable, Equatable {
         playhead = value(.playhead, 0)
         selectedTrackId = value(.selectedTrackId, "")
         projectBars = value(.projectBars, 64)
+        lyrics = value(.lyrics, "")
+        mastering = value(.mastering, "none")
+        masteringAmount = value(.masteringAmount, 70)
         tracks = try c.decode([StudioTrack].self, forKey: .tracks)
     }
 }

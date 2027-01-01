@@ -6,14 +6,22 @@ import AVFoundation
 struct BunnifyApp: App {
     @StateObject private var app = AppState()
     @StateObject private var player = PlayerController()
+    @State private var splash = true
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environmentObject(app)
-                .environmentObject(player)
-                .preferredColorScheme(.dark)
-                .tint(Theme.brand)
+            ZStack {
+                RootView()
+                    .environmentObject(app)
+                    .environmentObject(player)
+                if splash {
+                    SplashView { withAnimation(.easeOut(duration: 0.35)) { splash = false } }
+                        .transition(.opacity)
+                        .zIndex(1)
+                }
+            }
+            .preferredColorScheme(.dark)
+            .tint(Theme.brand)
         }
     }
 }

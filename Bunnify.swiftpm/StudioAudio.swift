@@ -110,7 +110,8 @@ enum AudioFiles {
 private final class MixGraph {
     let engine = AVAudioEngine()
     let master = AVAudioMixerNode()
-    let masterGain = AVAudioUnitEQ(numberOfBands: 1)
+    let masterGain = AVAudioUnitEQ(numberOfBands: 3)
+    let compressor = MasteringPreset.makeCompressor()
     var players: [String: [AVAudioPlayerNode]] = [:]
     var gains: [String: AVAudioUnitEQ] = [:]
     var reverbs: [String: AVAudioUnitReverb] = [:]
@@ -119,8 +120,10 @@ private final class MixGraph {
     func build(doc: StudioDoc) {
         engine.attach(master)
         engine.attach(masterGain)
+        engine.attach(compressor)
         engine.connect(master, to: masterGain, format: format)
-        engine.connect(masterGain, to: engine.mainMixerNode, format: format)
+        engine.connect(masterGain, to: compressor, format: format)
+        engine.connect(compressor, to: engine.mainMixerNode, format: format)
         for track in doc.tracks {
             let mixer = AVAudioMixerNode()
             let gain = AVAudioUnitEQ(numberOfBands: 1)
@@ -151,12 +154,14 @@ private final class MixGraph {
         return player
     }
 
-    func apply(doc: StudioDoc) {
+    func apply(doc: StudioDoc, beat: Double? = nil) {
+        MasteringPreset.configure(masterGain, compressor, id: doc.mastering, amount: doc.masteringAmount)
         masterGain.globalGain = Float(max(-96, min(24, doc.masterVolumeDb <= -60 ? -96 : doc.masterVolumeDb)))
         let anySolo = doc.tracks.contains { $0.solo }
         for track in doc.tracks {
-            let audible = !track.muted && (!anySolo || track.solo) && track.volumeDb > -60
-            gains[track.id]?.globalGain = audible ? Float(min(24, track.volumeDb)) : -96
+            let volume: Double = beat.flatMap { track.automationValue(at: $0) } ?? track.volumeDb
+            let audible = !track.muted && (!anySolo || track.solo) && volume > -60
+            gains[track.id]?.globalGain = audible ? Float(min(24, volume)) : -96
             reverbs[track.id]?.wetDryMix = Float(track.reverb * 0.6)
             for player in players[track.id] ?? [] { player.pan = Float(track.pan / 100) }
         }
@@ -166,6 +171,7 @@ private final class MixGraph {
 final class StudioAudio {
     private var graph: MixGraph?
     private var recorder: AVAudioRecorder?
+    private var monitor: AVAudioEngine?
 
     static func activateSession() throws {
         let session = AVAudioSession.sharedInstance()
@@ -202,7 +208,7 @@ final class StudioAudio {
             click = player
         }
 
-        graph.apply(doc: doc)
+        graph.apply(doc: doc, beat: startBeat)
         graph.engine.prepare()
         try graph.engine.start()
 
@@ -214,7 +220,40 @@ final class StudioAudio {
         self.graph = graph
     }
 
-    func updateMix(_ doc: StudioDoc) { graph?.apply(doc: doc) }
+    func updateMix(_ doc: StudioDoc, beat: Double) { graph?.apply(doc: doc, beat: beat) }
+
+    // MARK: Monitoring (hear yourself in headphones)
+
+    static var headphonesConnected: Bool {
+        let private_: [AVAudioSession.Port] = [.headphones, .bluetoothA2DP, .bluetoothLE, .usbAudio]
+        return AVAudioSession.sharedInstance().currentRoute.outputs.contains { private_.contains($0.portType) }
+    }
+
+    func startMonitoring() throws {
+        stopMonitoring()
+        try Self.activateSession()
+        guard Self.headphonesConnected else {
+            throw AppError("Connect headphones first, otherwise the sound will howl.")
+        }
+        let engine = AVAudioEngine()
+        let input = engine.inputNode
+        let format = input.inputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw AppError("No microphone found.") }
+        engine.connect(input, to: engine.mainMixerNode, format: format)
+        engine.prepare()
+        try engine.start()
+        monitor = engine
+    }
+
+    /// Starts the monitor again if changing the audio session stopped it.
+    func resumeMonitoring() {
+        if let monitor, !monitor.isRunning { try? monitor.start() }
+    }
+
+    func stopMonitoring() {
+        monitor?.stop()
+        monitor = nil
+    }
 
     func stopPlayback() {
         graph?.players.values.flatMap { $0 }.forEach { $0.stop() }
@@ -295,7 +334,7 @@ final class StudioAudio {
             player.scheduleBuffer(clip.buffer, at: at, options: [], completionHandler: nil)
             players.append(player)
         }
-        graph.apply(doc: doc)
+        graph.apply(doc: doc, beat: 0)
         try graph.engine.start()
         players.forEach { $0.play() }
 
@@ -312,7 +351,9 @@ final class StudioAudio {
                                            frameCapacity: 4096) else { throw AppError("Not enough memory.") }
         let total = AVAudioFramePosition(duration * AudioFiles.sampleRate)
         while graph.engine.manualRenderingSampleTime < total {
-            let frames = AVAudioFrameCount(min(4096, total - graph.engine.manualRenderingSampleTime))
+            let seconds = Double(graph.engine.manualRenderingSampleTime) / AudioFiles.sampleRate
+            graph.apply(doc: doc, beat: seconds * doc.bpm / 60)
+            let frames = AVAudioFrameCount(min(1024, total - graph.engine.manualRenderingSampleTime))
             let status = try graph.engine.renderOffline(frames, to: block)
             guard status == .success else { throw AppError("Mixdown failed.") }
             try file.write(from: block)

@@ -340,3 +340,45 @@ struct PublishSheet: View {
         .onAppear { title = store.doc.name }
     }
 }
+
+struct MasteringSheet: View {
+    @ObservedObject var store: StudioStore
+
+    private var amount: Binding<Double> {
+        Binding(get: { store.doc.masteringAmount }, set: { new in store.mutate { $0.masteringAmount = new } })
+    }
+    private var volume: Binding<Double> {
+        Binding(get: { store.doc.masterVolumeDb }, set: { new in store.mutate { $0.masterVolumeDb = new } })
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Preset") {
+                    ForEach(MasteringPreset.all) { preset in row(preset) }
+                }
+                Section {
+                    ValueSlider(store: store, label: "Intensity", value: amount, range: 0...100) { "\(Int($0))%" }
+                    ValueSlider(store: store, label: "Master volume", value: volume, range: -60...6, text: volumeText)
+                } footer: {
+                    Text("Press play after closing to hear it. It is also applied when you export or publish.")
+                }
+            }
+            .navigationTitle("Mastering")
+        }
+    }
+
+    private func row(_ preset: MasteringPreset) -> some View {
+        Button {
+            store.edit { $0.mastering = preset.id }
+        } label: {
+            HStack {
+                Text(preset.name).foregroundStyle(.white)
+                Spacer()
+                if store.doc.mastering == preset.id {
+                    Image(systemName: "checkmark").foregroundStyle(Theme.brand)
+                }
+            }
+        }
+    }
+}

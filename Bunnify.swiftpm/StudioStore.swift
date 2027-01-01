@@ -17,9 +17,13 @@ final class StudioStore: ObservableObject {
     @Published private(set) var exportedFile: URL? = nil
     @Published var busy: String? = nil
     @Published var notice: String? = nil
+    @Published private(set) var versions: [ProjectVersion] = []
+    @Published private(set) var monitoring = false
+    @Published private(set) var previewing: String? = nil
 
     let userID: String?
     private let audio = StudioAudio()
+    private var preview: AVAudioPlayer?
     private var buffers: [String: AVAudioPCMBuffer] = [:]
     private var tuned: [String: AVAudioPCMBuffer] = [:]
     private var ticker: Task<Void, Never>?
@@ -58,12 +62,9 @@ final class StudioStore: ObservableObject {
                 notice = "Could not load the cloud project: \(error.localizedDescription)"
             }
         }
-        for region in doc.tracks.flatMap(\.regions) {
-            if let id = region.bufferId, let buffer = try? AudioFiles.load(AudioFiles.url(id)) {
-                buffers[id] = buffer
-                peaks[id] = AudioFiles.peaks(buffer)
-            }
-        }
+        loadMissingBuffers()
+        versions = (try? Data(contentsOf: versionsFile))
+            .flatMap { try? JSONDecoder().decode([ProjectVersion].self, from: $0) } ?? []
         loaded = true
         busy = nil
     }
@@ -77,7 +78,7 @@ final class StudioStore: ObservableObject {
         UserDefaults.standard.set(true, forKey: dirtyKey)
         exportedFile = nil
         persist()
-        audio.updateMix(doc)
+        audio.updateMix(doc, beat: doc.playhead)
     }
 
     func save() async {
@@ -85,11 +86,136 @@ final class StudioStore: ObservableObject {
         guard userID != nil else { notice = "Saved on this phone."; return }
         do {
             try await API.saveProject(doc)
+            saveVersion(quiet: true)
             UserDefaults.standard.set(false, forKey: dirtyKey)
             notice = "Project saved."
         } catch {
             notice = error.localizedDescription
         }
+    }
+
+    // MARK: Version history
+
+    private var versionsFile: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("versions-\(userID ?? "guest").json")
+    }
+
+    private func writeVersions() {
+        guard let data = try? JSONEncoder().encode(versions) else { return }
+        try? data.write(to: versionsFile, options: .atomic)
+    }
+
+    func saveVersion(quiet: Bool = false) {
+        guard loaded else { return }
+        versions.insert(ProjectVersion(doc: doc), at: 0)
+        if versions.count > 20 { versions.removeLast() }
+        writeVersions()
+        if !quiet { notice = "Version saved." }
+    }
+
+    func restore(_ version: ProjectVersion) {
+        if isRecording { return }
+        stop()
+        edit { $0 = version.doc }
+        loadMissingBuffers()
+        notice = "Version restored. Undo brings the previous one back."
+    }
+
+    func deleteVersions(_ offsets: IndexSet) {
+        for index in offsets.sorted(by: >) { versions.remove(at: index) }
+        writeVersions()
+    }
+
+    private func loadMissingBuffers() {
+        for region in doc.tracks.flatMap(\.regions) {
+            if let id = region.bufferId, buffers[id] == nil,
+               let buffer = try? AudioFiles.load(AudioFiles.url(id)) {
+                buffers[id] = buffer
+                peaks[id] = AudioFiles.peaks(buffer)
+            }
+        }
+    }
+
+    // MARK: Loops
+
+    private func renderLoop(_ id: String) async -> AVAudioPCMBuffer? {
+        let bpm = doc.bpm
+        let root = doc.keyRoot
+        let minor = doc.scale.contains("Minor") || doc.scale == "minor"
+        let samples = await Task.detached(priority: .userInitiated) {
+            LoopSynth.render(id, bpm: bpm, root: root, minor: minor, sampleRate: AudioFiles.sampleRate)
+        }.value
+        return AudioFiles.buffer(samples)
+    }
+
+    func stopPreview() {
+        preview?.stop()
+        preview = nil
+        previewing = nil
+    }
+
+    func togglePreview(_ kind: LoopKind) async {
+        if previewing == kind.id { stopPreview(); return }
+        stop()
+        previewing = kind.id
+        guard let buffer = await renderLoop(kind.id), previewing == kind.id else { return }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("preview-\(kind.id).caf")
+        do {
+            try StudioAudio.activateSession()
+            try? FileManager.default.removeItem(at: url)
+            try AudioFiles.save(buffer, to: url)
+            let player = try AVAudioPlayer(contentsOf: url)
+            player.numberOfLoops = -1
+            player.play()
+            preview = player
+        } catch {
+            previewing = nil
+            notice = error.localizedDescription
+        }
+    }
+
+    func addLoop(_ kind: LoopKind) async {
+        stop()
+        guard let buffer = await renderLoop(kind.id) else { return }
+        let id = UUID().uuidString
+        do { try AudioFiles.save(buffer, to: AudioFiles.url(id)) }
+        catch { notice = error.localizedDescription; return }
+        buffers[id] = buffer
+        peaks[id] = AudioFiles.peaks(buffer)
+        let start = (doc.playhead / 4).rounded(.down) * 4
+        let length = Double(buffer.frameLength) / AudioFiles.sampleRate * beatsPerSecond
+        var track = StudioTrack(name: kind.name, color: nextColor(), kind: "audio")
+        track.regions = [StudioRegion(id: UUID().uuidString, name: kind.name, start: start,
+                                      length: length, bufferId: id)]
+        let added = track
+        edit { $0.tracks.append(added); $0.selectedTrackId = added.id }
+    }
+
+    // MARK: Monitoring
+
+    func toggleMonitoring() async {
+        if monitoring { stopMonitoring(); return }
+        guard await AVAudioApplication.requestRecordPermission() else {
+            notice = "Allow microphone access in Settings."
+            return
+        }
+        do {
+            try audio.startMonitoring()
+            monitoring = true
+        } catch {
+            notice = error.localizedDescription
+        }
+    }
+
+    func stopMonitoring() {
+        audio.stopMonitoring()
+        monitoring = false
+    }
+
+    /// Unplugging headphones must not send the microphone to the speaker.
+    func routeChanged() {
+        if monitoring && !StudioAudio.headphonesConnected { stopMonitoring() }
     }
 
     // MARK: Editing and undo
@@ -118,6 +244,7 @@ final class StudioStore: ObservableObject {
         future.insert(doc, at: 0)
         previous.playhead = doc.playhead
         doc = previous
+        loadMissingBuffers()
         markChanged()
     }
 
@@ -128,6 +255,7 @@ final class StudioStore: ObservableObject {
         var next = future.removeFirst()
         next.playhead = doc.playhead
         doc = next
+        loadMissingBuffers()
         markChanged()
     }
 
@@ -198,6 +326,7 @@ final class StudioStore: ObservableObject {
             try audio.play(doc: doc, clips: list, startBeat: snapshot.playhead, lead: 0.1)
             startClock(from: snapshot.playhead, lead: 0.1)
             isPlaying = true
+            audio.resumeMonitoring()
         } catch {
             notice = error.localizedDescription
         }
@@ -212,6 +341,7 @@ final class StudioStore: ObservableObject {
 
     func stop() {
         if isRecording { stopRecording(); return }
+        stopPreview()
         token += 1
         ticker?.cancel()
         ticker = nil
@@ -237,6 +367,7 @@ final class StudioStore: ObservableObject {
         let elapsed = max(0, CACurrentMediaTime() - clockStart)
         let beat = startBeat + elapsed * beatsPerSecond
         doc.playhead = beat
+        if doc.tracks.contains(where: { !$0.automation.isEmpty }) { audio.updateMix(doc, beat: beat) }
         if isRecording {
             levels.append(audio.inputLevel())
             if elapsed > 600 { stopRecording() }
@@ -325,6 +456,7 @@ final class StudioStore: ObservableObject {
             latency = backing.isEmpty && !snapshot.metronome ? 0 : session.inputLatency + session.outputLatency
             startClock(from: snapshot.playhead, lead: lead)
             isRecording = true
+            audio.resumeMonitoring()
             UIApplication.shared.isIdleTimerDisabled = true
         } catch {
             audio.stopRecording()
