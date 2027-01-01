@@ -114,7 +114,7 @@ enum API {
 
     static func isFollowing(_ userID: String) async throws -> Bool {
         let mine = try me()
-        try await db.count("follows", [("select", "follower_id"), ("follower_id", "eq.\(mine)"),
+        return try await db.count("follows", [("select", "follower_id"), ("follower_id", "eq.\(mine)"),
                                        ("following_id", "eq.\(userID)")]) > 0
     }
 
