@@ -79,7 +79,6 @@ struct StudioView: View {
                     .transition(.opacity)
             }
         }
-        .task { await store.load() }
         .task { await boot() }
         .onDisappear { store.stop(); store.stopMonitoring(); store.persist() }
         .onChange(of: scenePhase) { _, phase in
@@ -100,6 +99,7 @@ struct StudioView: View {
 
     /// Shows the running bunny while the project opens, then the New Track sheet on an empty project.
     private func boot() async {
+        await store.load()
         if booted { return }
         for step in [0.35, 0.7, 1.0] {
             try? await Task.sleep(nanoseconds: 550_000_000)

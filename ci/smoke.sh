@@ -29,7 +29,7 @@ run start "$(find /tmp/dd/Build/Products -maxdepth 2 -name '*.app' | head -1)" 2
 mkdir -p /tmp/smoke && cp -R Bunnify.swiftpm /tmp/smoke/
 cd /tmp/smoke/Bunnify.swiftpm
 sed -i '' 's/\.task(id: app\.userID) { await app\.loadProfile() }/.task { await smokeTour() }/' BunnifyApp.swift
-sed -i '' 's/\.task { await store\.load() }/.task { await store.load(); await smoke() }/' StudioView.swift
+sed -i '' 's/\.task { await boot() }/.task { await boot(); await smoke() }/' StudioView.swift
 cat >> BunnifyApp.swift <<'SWIFT'
 
 @MainActor func smokeShot(_ name: String) async {
@@ -56,6 +56,9 @@ extension StudioView {
     @MainActor func smoke() async {
         func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
         await wait(1)
+        print("SMOKE newTrackSheetOnEntry=\(sheet?.id == "new")")
+        await smokeShot("new-track-entry")
+        sheet = nil
         if store.doc.tracks.isEmpty { store.addTrack(name: "Test", kind: "voice") }
         store.choosePreset("looks-can-kill")
         store.togglePlay(); await wait(3)
@@ -78,8 +81,10 @@ extension StudioView {
         if let track = store.doc.tracks.first(where: { !$0.regions.isEmpty }), let clip = track.regions.first {
             store.changeClip(track.id, clip.id) { $0.transpose = 3; $0.reverse = true; $0.fadeIn = 1 }
             selectedClip = (track.id, clip.id)
-            store.togglePlay(); await wait(6)
-            print("SMOKE clip playing=\(store.isPlaying) notice=\(store.notice ?? "-")")
+            store.togglePlay()
+            var waited = 0
+            while !store.isPlaying && waited < 60 { await wait(1); waited += 1 }
+            print("SMOKE clip playing=\(store.isPlaying) after=\(waited)s notice=\(store.notice ?? "-")")
             store.togglePlay()
             await smokeShot("clip")
             selectedClip = nil

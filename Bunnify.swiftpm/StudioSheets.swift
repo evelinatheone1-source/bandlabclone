@@ -180,72 +180,239 @@ struct TrackSheet: View {
     }
 }
 
+/// The AutoPitch screen: a strength dial, sound families and voice styles.
 struct AutoPitchSheet: View {
+    enum Panel { case none, key, options }
+
     @ObservedObject var store: StudioStore
     @State var family = "essentials"
+    @State var panel: Panel = .none
+    @State var dragging = false
     let keys = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
 
     private var settings: AutoPitchSettings { store.selectedTrack?.autopitch ?? AutoPitchSettings() }
-
-    private func styleButton(_ style: VoiceStyle) -> some View {
-        let chosen: Bool = settings.enabled && settings.style == style.id
-        return Button {
-            store.checkpoint()
-            change { $0.apply(style) }
-        } label: {
-            Text(style.label)
-                .font(.footnote.bold())
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, minHeight: 36)
-        }
-        .buttonStyle(.borderedProminent)
-        .tint(chosen ? Theme.brand : Theme.panel2)
-    }
+    private var amount: Double { settings.enabled && !settings.bypass ? settings.amount : 0 }
 
     var body: some View {
-        Form {
-            Toggle("AutoPitch", isOn: binding(\.enabled))
+        VStack(spacing: 12) {
+            HStack {
+                Button { panel = panel == .key ? .none : .key } label: {
+                    Text("\(keys[store.doc.keyRoot % 12]) \(store.doc.scale)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 14)
+                        .frame(height: 34)
+                        .background(panel == .key ? Color.white : Theme.panel2, in: Capsule())
+                        .foregroundStyle(panel == .key ? Color.black : Color.white)
+                }
+                Spacer()
+                Text("AutoPitch").font(.system(size: 16, weight: .semibold))
+                Spacer()
+                Button { panel = panel == .options ? .none : .options } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .frame(width: 34, height: 34)
+                        .background(panel == .options ? Color.white : Theme.panel2, in: Circle())
+                        .foregroundStyle(panel == .options ? Color.black : Color.white)
+                }
+                .accessibilityLabel("AutoPitch options")
+            }
+            .padding(.horizontal, 16)
+
+            ScrollView {
+                VStack(spacing: 18) {
+                    switch panel {
+                    case .none: dial
+                    case .key: keyPanel
+                    case .options: optionsPanel
+                    }
+                    families
+                    presets
+                    if let notice = store.notice {
+                        Text(notice).font(.footnote).foregroundStyle(Theme.amber)
+                    }
+                    Text("AutoPitch is applied when you press Play, Export or Publish. The original take is never changed.")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.fg3)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                }
+                .padding(.bottom, 20)
+            }
+        }
+    }
+
+    // MARK: Strength dial
+
+    private var dial: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                Circle()
+                    .trim(from: 0, to: 0.75)
+                    .stroke(Theme.panel2, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .rotationEffect(.degrees(135))
+                Circle()
+                    .trim(from: 0, to: 0.75 * amount / 100)
+                    .stroke(Theme.brand, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .rotationEffect(.degrees(135))
+                Button {
+                    store.checkpoint()
+                    change {
+                        if amount > 0 { $0.enabled = false } else {
+                            $0.enabled = true
+                            $0.bypass = false
+                            if $0.amount <= 0 { $0.amount = 60 }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "tuningfork")
+                        .font(.system(size: 38))
+                        .foregroundStyle(amount > 0 ? Color.black : Theme.fg2)
+                        .frame(width: 92, height: 92)
+                        .background(amount > 0 ? Color.white : Theme.panel2, in: Circle())
+                }
+                .accessibilityLabel("AutoPitch on or off")
+            }
+            .frame(width: 160, height: 160)
+            .padding(8)
+            .contentShape(Circle())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 6)
+                    .onChanged { value in
+                        if !dragging {
+                            dragging = true
+                            store.checkpoint()
+                        }
+                        // The arc starts bottom left and goes clockwise for three quarters of a turn.
+                        var angle = atan2(value.location.y - 88, value.location.x - 88) * 180 / .pi - 135
+                        if angle < 0 { angle += 360 }
+                        if angle > 315 { angle = 0 }
+                        let new = (min(270, angle) / 270 * 100).rounded()
+                        change {
+                            $0.enabled = new > 0
+                            $0.bypass = false
+                            $0.amount = Double(new)
+                        }
+                    }
+                    .onEnded { _ in dragging = false }
+            )
+            Text(dragging ? "\(Int(amount))%" : strength)
+                .font(.system(size: 17))
+                .foregroundStyle(Theme.fg2)
+        }
+    }
+
+    private var strength: String {
+        if amount <= 0 { return "Off" }
+        if amount < 25 { return "Lightest" }
+        if amount < 50 { return "Light" }
+        if amount < 70 { return "Medium" }
+        if amount < 90 { return "Heavy" }
+        return "Heaviest"
+    }
+
+    // MARK: Families and styles
+
+    private var families: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 6) {
+                ForEach(VoiceStyle.categories, id: \.id) { item in
+                    Button { family = item.id } label: {
+                        Text(item.label)
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(family == item.id ? Color.white : Theme.fg2)
+                            .padding(.horizontal, 12)
+                            .frame(height: 40)
+                            .background(family == item.id ? Theme.panel2 : Color.clear,
+                                        in: RoundedRectangle(cornerRadius: 7))
+                    }
+                }
+            }
+            .padding(.horizontal, 24)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private var presets: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(VoiceStyle.all.filter { $0.category == family }) { style in
+                    let chosen = settings.enabled && settings.style == style.id
+                    Button {
+                        store.checkpoint()
+                        change { $0.apply(style) }
+                    } label: {
+                        VStack(spacing: 8) {
+                            Image(systemName: "waveform")
+                                .font(.system(size: 22))
+                                .foregroundStyle(chosen ? Color.black : Theme.fg2)
+                                .frame(width: 52, height: 52)
+                                .background(chosen ? Color.white : Theme.panel2, in: Circle())
+                            Text(style.label)
+                                .font(.system(size: 12))
+                                .foregroundStyle(chosen ? Color.white : Theme.fg2)
+                                .multilineTextAlignment(.center)
+                                .lineLimit(2)
+                        }
+                        .frame(width: 66)
+                    }
+                }
+            }
+            .padding(.horizontal, 24)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    // MARK: Key and options
+
+    private var keyPanel: some View {
+        VStack(spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 8) {
+                ForEach(0..<12, id: \.self) { i in
+                    Button { store.edit { $0.keyRoot = i } } label: {
+                        Text(keys[i])
+                            .font(.system(size: 15, weight: .semibold))
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .foregroundStyle(store.doc.keyRoot == i ? Color.black : Color.white)
+                            .background(store.doc.keyRoot == i ? Color.white : Theme.panel2,
+                                        in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+            }
+            Picker("Scale", selection: Binding(get: { store.doc.pitchScale },
+                                               set: { new in store.edit { $0.scale = new.rawValue } })) {
+                ForEach(PitchScale.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Button("Detect key from my recording") { Task { await store.detectKey() } }
+                .disabled(store.busy != nil)
+        }
+        .padding(14)
+        .background(Theme.panel2.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 12)
+    }
+
+    private var optionsPanel: some View {
+        VStack(spacing: 10) {
+            slider("Speed", \.speed, 0...100) { "\(Int($0))" }
+            slider("Humanize", \.humanize, 0...100) { "\(Int($0))" }
+            slider("Tuning", \.tuningHz, 415...466) { "\(Int($0)) Hz" }
+            slider("Input", \.inputGainDb, -24...24) { String(format: "%+.0f dB", $0) }
+            slider("Output", \.outputGainDb, -24...24) { String(format: "%+.0f dB", $0) }
+            slider("Dry / Wet", \.dryWet, 0...100) { "\(Int($0))%" }
+            Toggle("Keep formants", isOn: binding(\.formantPreserved))
             Toggle("Bypass", isOn: binding(\.bypass))
-            Section("Voice style") {
-                Picker("Family", selection: $family) {
-                    ForEach(VoiceStyle.categories, id: \.id) { Text($0.label).tag($0.id) }
-                }
-                .pickerStyle(.segmented)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 100))], spacing: 8) {
-                    ForEach(VoiceStyle.all.filter { $0.category == family }) { style in styleButton(style) }
-                }
-            }
-            Section("Key") {
-                Picker("Key", selection: Binding(get: { store.doc.keyRoot },
-                                                 set: { new in store.edit { $0.keyRoot = new } })) {
-                    ForEach(0..<12, id: \.self) { Text(keys[$0]).tag($0) }
-                }
-                Picker("Scale", selection: Binding(get: { store.doc.pitchScale },
-                                                   set: { new in store.edit { $0.scale = new.rawValue } })) {
-                    ForEach(PitchScale.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
-                Button("Detect key from my recording") { Task { await store.detectKey() } }
-                    .disabled(store.busy != nil)
-                if let notice = store.notice { Text(notice).font(.footnote).foregroundStyle(Theme.amber) }
-            }
-            Section("Sound") {
-                slider("Amount", \.amount, 0...100) { "\(Int($0))" }
-                slider("Speed", \.speed, 0...100) { "\(Int($0))" }
-                slider("Humanize", \.humanize, 0...100) { "\(Int($0))" }
-                slider("Tuning", \.tuningHz, 415...466) { "\(Int($0)) Hz" }
-                slider("Input", \.inputGainDb, -24...24) { String(format: "%+.0f dB", $0) }
-                slider("Output", \.outputGainDb, -24...24) { String(format: "%+.0f dB", $0) }
-                slider("Dry / Wet", \.dryWet, 0...100) { "\(Int($0))%" }
-                Toggle("Keep voice character (formants)", isOn: binding(\.formantPreserved))
+            HStack {
+                Text("Voice range")
                 Picker("Voice range", selection: binding(\.vocalRange)) {
                     Text("Low").tag("low")
                     Text("Mid").tag("mid")
                     Text("High").tag("high")
                 }
+                .pickerStyle(.segmented)
             }
-            Text("AutoPitch is applied when you press Play, Export or Publish. The original take is never changed.")
-                .font(.footnote).foregroundStyle(Theme.fg2)
         }
+        .padding(14)
+        .background(Theme.panel2.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 12)
     }
 
     private func change(_ update: (inout AutoPitchSettings) -> Void) {
