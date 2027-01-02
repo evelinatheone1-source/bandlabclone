@@ -63,7 +63,9 @@ extension StudioView {
         store.togglePlay(); await wait(1)
         store.toggleRecord(); await wait(4)
         print("SMOKE recording=\(store.isRecording) notice=\(store.notice ?? "-")")
+        recordingView = true
         await smokeShot("studio-recording")
+        recordingView = false
         store.toggleRecord(); await wait(2)
         print("SMOKE regions=\(store.doc.tracks.reduce(0) { $0 + $1.regions.count }) notice=\(store.notice ?? "-")")
         if let loop = LoopSynth.kinds.first { await store.addLoop(loop) }
@@ -71,7 +73,17 @@ extension StudioView {
         await store.export(); await wait(8)
         print("SMOKE fx export=\(store.exportedFile?.lastPathComponent ?? "-") tracks=\(store.doc.tracks.count) notice=\(store.notice ?? "-")")
         store.notice = nil
+        store.seek(to: 0)
         await smokeShot("studio")
+        if let track = store.doc.tracks.first(where: { !$0.regions.isEmpty }), let clip = track.regions.first {
+            store.changeClip(track.id, clip.id) { $0.transpose = 3; $0.reverse = true; $0.fadeIn = 1 }
+            selectedClip = (track.id, clip.id)
+            store.togglePlay(); await wait(6)
+            print("SMOKE clip playing=\(store.isPlaying) notice=\(store.notice ?? "-")")
+            store.togglePlay()
+            await smokeShot("clip")
+            selectedClip = nil
+        }
         for (name, item) in [("new-track", StudioSheet.newTrack), ("autopitch", .autoPitch), ("fx", .fx),
                              ("share", .share), ("publish", .publish)] {
             sheet = item

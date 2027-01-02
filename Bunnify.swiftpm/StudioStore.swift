@@ -27,6 +27,7 @@ final class StudioStore: ObservableObject {
     private var buffers: [String: AVAudioPCMBuffer] = [:]
     private var tuned: [String: AVAudioPCMBuffer] = [:]
     private var effected: [String: AVAudioPCMBuffer] = [:]
+    private var clipped: [String: AVAudioPCMBuffer] = [:]
     private var ticker: Task<Void, Never>?
     private var clockStart: Double = 0
     private var startBeat: Double = 0
@@ -387,19 +388,24 @@ final class StudioStore: ObservableObject {
         var result: [ScheduledClip] = []
         for track in snapshot.tracks {
             for region in track.regions {
-                guard let id = region.bufferId, let original = buffers[id] else { continue }
+                guard let id = region.bufferId, var original = buffers[id] else { continue }
                 let begin = region.start / bps
                 let end = (region.start + region.length) / bps
                 if end <= startSecond + 0.01 { continue }
+                var sourceID = id
+                if let settings = region.clip, settings != ClipSettings() {
+                    sourceID = "\(id)|\(settings.hashValue)"
+                    original = await clipBuffer(sourceID, original, settings)
+                }
                 var source = original
                 if track.autopitch.isActive {
-                    source = await tunedBuffer(id, original, track.autopitch, snapshot)
+                    source = await tunedBuffer(sourceID, original, track.autopitch, snapshot)
                 }
                 let offset = max(0, startSecond - begin)
                 var length = end - begin - offset
                 if let preset = presetFor(track, snapshot), !FxDSP.activeChain(preset).isEmpty,
                    let clip = AudioFiles.slice(source, from: 0, length: end - begin) {
-                    let key = "\(id)|\(clip.frameLength)|\(track.autopitch.isActive ? track.autopitch.hashValue : 0)|\(snapshot.keyRoot)\(snapshot.scale)|\(preset.hashValue)"
+                    let key = "\(sourceID)|\(clip.frameLength)|\(track.autopitch.isActive ? track.autopitch.hashValue : 0)|\(snapshot.keyRoot)\(snapshot.scale)|\(preset.hashValue)"
                     source = await effectedBuffer(key, clip, preset)
                     length = Double(source.frameLength) / AudioFiles.sampleRate - offset
                 }
@@ -428,6 +434,95 @@ final class StudioStore: ObservableObject {
         if tuned.count > 12 { tuned = [:] }
         tuned[key] = result
         return result
+    }
+
+    // MARK: Clip tools
+
+    private func clipBuffer(_ key: String, _ buffer: AVAudioPCMBuffer, _ settings: ClipSettings) async -> AVAudioPCMBuffer {
+        if let cached = clipped[key] { return cached }
+        busy = "Preparing clip…"
+        let (left, right) = AudioFiles.stereo(buffer)
+        let output = await Task.detached(priority: .userInitiated) {
+            ClipDSP.process(left, right, settings: settings, sampleRate: AudioFiles.sampleRate)
+        }.value
+        busy = nil
+        guard let result = AudioFiles.buffer(output.left, output.right) else { return buffer }
+        if clipped.count > 12 { clipped = [:] }
+        clipped[key] = result
+        return result
+    }
+
+    private func regionIndex(_ doc: StudioDoc, _ trackID: String, _ regionID: String) -> (Int, Int)? {
+        guard let t = doc.tracks.firstIndex(where: { $0.id == trackID }),
+              let r = doc.tracks[t].regions.firstIndex(where: { $0.id == regionID }) else { return nil }
+        return (t, r)
+    }
+
+    func region(_ trackID: String, _ regionID: String) -> StudioRegion? {
+        guard let (t, r) = regionIndex(doc, trackID, regionID) else { return nil }
+        return doc.tracks[t].regions[r]
+    }
+
+    func changeRegion(_ trackID: String, _ regionID: String, undoable: Bool = true,
+                      _ change: (inout StudioRegion) -> Void) {
+        guard let (t, r) = regionIndex(doc, trackID, regionID) else { return }
+        stop()
+        if undoable { checkpoint() }
+        mutate { change(&$0.tracks[t].regions[r]) }
+    }
+
+    func changeClip(_ trackID: String, _ regionID: String, undoable: Bool = true,
+                    _ change: (inout ClipSettings) -> Void) {
+        changeRegion(trackID, regionID, undoable: undoable) { region in
+            var settings = region.clip ?? ClipSettings()
+            let speed = settings.speed
+            change(&settings)
+            // A slower clip is longer on the timeline.
+            if settings.speed != speed { region.length *= speed / settings.speed }
+            region.clip = settings
+        }
+    }
+
+    func deleteRegion(_ trackID: String, _ regionID: String) {
+        guard let (t, r) = regionIndex(doc, trackID, regionID) else { return }
+        stop()
+        edit { $0.tracks[t].regions.remove(at: r) }
+    }
+
+    @Published private(set) var clipboard: StudioRegion? = nil
+
+    func copyRegion(_ trackID: String, _ regionID: String) {
+        clipboard = region(trackID, regionID)
+        notice = "Clip copied."
+    }
+
+    /// Pastes the copied clip on the selected track at the playhead.
+    func paste() {
+        guard var copy = clipboard, let t = doc.tracks.firstIndex(where: { $0.id == doc.selectedTrackId }) else { return }
+        copy.id = UUID().uuidString
+        copy.start = doc.playhead
+        stop()
+        edit { $0.tracks[t].regions.append(copy) }
+    }
+
+    /// Repeats the clip right after itself.
+    func loopRegion(_ trackID: String, _ regionID: String) {
+        guard let (t, r) = regionIndex(doc, trackID, regionID) else { return }
+        var copy = doc.tracks[t].regions[r]
+        copy.id = UUID().uuidString
+        copy.start += copy.length
+        stop()
+        edit { $0.tracks[t].regions.append(copy) }
+    }
+
+    /// Cuts the clip at the playhead and keeps the left part.
+    func trimRegion(_ trackID: String, _ regionID: String) {
+        guard let region = region(trackID, regionID),
+              doc.playhead > region.start + 0.25, doc.playhead < region.start + region.length else {
+            notice = "Move the playhead inside the clip, then press Trim."
+            return
+        }
+        changeRegion(trackID, regionID) { $0.length = doc.playhead - $0.start }
     }
 
     // MARK: Effects

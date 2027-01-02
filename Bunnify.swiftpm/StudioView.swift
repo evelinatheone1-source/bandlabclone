@@ -3,7 +3,7 @@ import Combine
 import AVFoundation
 import UniformTypeIdentifiers
 
-private enum StudioSheet: Identifiable {
+enum StudioSheet: Identifiable {
     case newTrack, autoPitch, project, share, publish, loops, lyrics, mastering, history, fx
     case track(String)
     case region(String, String)
@@ -38,6 +38,11 @@ struct StudioView: View {
     @State private var showBars = false
     @State private var showAutomation = false
     @State private var dragStart: Double? = nil
+    @State private var recordingView = false
+    @State private var selectedClip: (track: String, region: String)? = nil
+    @State private var booted = false
+    @State private var bootProgress = 0.1
+    @State private var scrubStart: Double? = nil
 
     private let rowHeight: CGFloat = 72
 
@@ -48,14 +53,34 @@ struct StudioView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            GeometryReader { geo in
-                timelineArea(width: geo.size.width)
+            ZStack {
+                GeometryReader { geo in
+                    timelineArea(width: geo.size.width)
+                }
+                if recordingView {
+                    RecordingView(store: store, close: { recordingView = false })
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.easeOut(duration: 0.3), value: recordingView)
+            if let clip = selectedClip, store.region(clip.track, clip.region) != nil, !recordingView {
+                ClipActionBar(store: store, trackID: clip.track, regionID: clip.region,
+                              details: { sheet = .region(clip.track, clip.region) },
+                              close: { selectedClip = nil })
+                    .id(clip.region)
             }
             footer
         }
         .background(Theme.ink.ignoresSafeArea())
         .overlay(alignment: .bottom) { toast }
+        .overlay {
+            if !booted {
+                StudioBootScreen(label: bootProgress < 1 ? "Loading studio…" : "Ready", progress: bootProgress)
+                    .transition(.opacity)
+            }
+        }
         .task { await store.load() }
+        .task { await boot() }
         .onDisappear { store.stop(); store.stopMonitoring(); store.persist() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { store.stop(); store.stopMonitoring(); store.persist() }
@@ -65,7 +90,7 @@ struct StudioView: View {
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
             .receive(on: DispatchQueue.main)) { _ in store.routeChanged() }
         .phoneSheet(item: $sheet, fraction: { fraction($0) },
-                    onDismiss: { mode = mode == .master ? .audio : mode; store.refreshPlayback() }) { item in
+                    onDismiss: { mode = .audio; store.refreshPlayback() }) { item in
             sheetView(item)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
@@ -73,22 +98,65 @@ struct StudioView: View {
         }
     }
 
+    /// Shows the running bunny while the project opens, then the New Track sheet on an empty project.
+    private func boot() async {
+        if booted { return }
+        for step in [0.35, 0.7, 1.0] {
+            try? await Task.sleep(nanoseconds: 550_000_000)
+            bootProgress = step
+        }
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        withAnimation(.easeOut(duration: 0.4)) { booted = true }
+        if store.doc.tracks.allSatisfy({ $0.regions.isEmpty }) && sheet == nil { sheet = .newTrack }
+    }
+
     // MARK: Header
 
     private var header: some View {
-        HStack {
-            Button { store.stop(); dismiss() } label: { icon("chevron.left") }
-            Spacer()
-            Picker("Mode", selection: $mode) {
-                ForEach(StudioMode.allCases, id: \.self) { Text($0.rawValue) }
+        VStack(spacing: 6) {
+            Circle()
+                .fill(Color(hex: "#ff8d28"))
+                .frame(width: 7, height: 7)
+                .opacity(store.isRecording || store.monitoring ? 1 : 0)
+                .offset(x: 21)
+            ZStack {
+                HStack {
+                    Button { store.stop(); dismiss() } label: { icon("chevron.left") }
+                        .accessibilityLabel("Close studio")
+                    Spacer()
+                    Button { sheet = .share } label: { icon("icloud.and.arrow.up") }
+                        .accessibilityLabel("Save or publish")
+                        .disabled(store.isRecording)
+                }
+                HStack(spacing: 4) {
+                    modeButton(.audio, "waveform")
+                    modeButton(.edit, "slider.horizontal.below.rectangle")
+                    modeButton(.master, "dial.medium")
+                }
+                .padding(2)
+                .background(Theme.panel2, in: Capsule())
             }
-            .pickerStyle(.segmented)
-            .frame(width: 200)
-            .onChange(of: mode) { _, new in if new == .master { sheet = .mastering } }
-            Spacer()
-            Button { Task { await store.save() } } label: { icon("icloud.and.arrow.up") }
+            .padding(.horizontal, 6)
         }
-        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+    }
+
+    private func modeButton(_ item: StudioMode, _ symbol: String) -> some View {
+        Button {
+            mode = item
+            switch item {
+            case .audio: sheet = nil
+            case .edit: if let id = store.selectedTrack?.id { sheet = .track(id) }
+            case .master: sheet = .mastering
+            }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(mode == item ? Theme.panel2 : Color.white)
+                .frame(width: 53, height: 32)
+                .background(mode == item ? Color.white : Color.clear, in: Capsule())
+        }
+        .accessibilityLabel(item.rawValue)
     }
 
     private func icon(_ name: String, color: Color = .white) -> some View {
@@ -101,42 +169,63 @@ struct StudioView: View {
 
     // MARK: Timeline
 
+    /// The playhead stays in place and the song scrolls under it.
     private func timelineArea(width: CGFloat) -> some View {
-        let headerWidth = width * 0.42
-        let laneWidth = width - headerWidth
+        let anchor = (width / 2).rounded()
         let px = CGFloat(19.95 * store.doc.pxPerBeat / 19.195)
         let playX = CGFloat(store.doc.playhead) * px
-        // The view follows the playhead once it gets near the right edge.
-        let offset = max(0, playX - laneWidth * 0.75)
+        let offset = playX - anchor
+        // Track headers fill the space left of the song start and shrink to the mic column.
+        let rail = max(56, anchor - playX)
 
         return VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Button { showBars.toggle() } label: {
-                    Text(timeText).font(.caption.monospacedDigit()).foregroundStyle(.white)
-                }
-                .frame(width: headerWidth * 0.6)
-                Button { store.mutate { $0.snap.toggle() } } label: {
-                    Image(systemName: "dot.squareshape.split.2x2")
-                        .foregroundStyle(store.doc.snap ? Color.white : Theme.fg3)
-                }
-                .frame(width: headerWidth * 0.4)
+            ZStack(alignment: .leading) {
                 ruler(px: px, offset: offset)
-                    .frame(width: laneWidth)
+                HStack(spacing: 0) {
+                    Button { showBars.toggle() } label: {
+                        Text(timeText)
+                            .font(.system(size: 12, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .frame(width: 60, height: 24)
+                    }
+                    Button { showAutomation.toggle() } label: {
+                        Image(systemName: "point.topleft.down.curvedto.point.bottomright.up")
+                            .font(.system(size: 12))
+                            .foregroundStyle(showAutomation ? Theme.amber : Theme.fg2)
+                            .frame(width: 28, height: 24)
+                    }
+                    .accessibilityLabel("Show or hide automation")
+                    Button { store.mutate { $0.snap.toggle() } } label: {
+                        Image(systemName: "dot.squareshape.split.2x2")
+                            .font(.system(size: 12))
+                            .foregroundStyle(store.doc.snap ? Color.white : Theme.fg3)
+                            .frame(width: 28, height: 24)
+                    }
+                    .accessibilityLabel("Snap to grid")
+                }
+                .background(Theme.ink)
             }
-            .frame(height: 28)
+            .frame(height: 24)
 
             ScrollView {
                 VStack(spacing: 1) {
                     ForEach(store.doc.tracks) { track in
-                        trackRow(track, headerWidth: headerWidth, laneWidth: laneWidth, px: px, offset: offset)
+                        ZStack(alignment: .leading) {
+                            (track.id == store.doc.selectedTrackId ? Theme.brand.opacity(0.12) : Theme.panel)
+                            lane(track, width: width, px: px, offset: offset)
+                            trackHeader(track, width: rail)
+                        }
+                        .frame(width: width, height: rowHeight)
                     }
                     HStack {
                         Button { sheet = .newTrack } label: {
-                            Image(systemName: "plus")
-                                .frame(width: headerWidth - 8, height: 46)
+                            Label(rail > 120 ? "Add Track" : "", systemImage: "plus")
+                                .font(.system(size: 14, weight: .semibold))
+                                .frame(width: rail - 8, height: 44)
                                 .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 9))
                         }
                         .foregroundStyle(.white)
+                        .accessibilityLabel("Add track")
                         Spacer()
                     }
                     .padding(4)
@@ -147,23 +236,23 @@ struct StudioView: View {
             Rectangle()
                 .fill(.white)
                 .frame(width: 1)
-                .padding(.top, 18)
-                .offset(x: headerWidth + playX - offset)
+                .padding(.top, 14)
+                .offset(x: anchor)
                 .allowsHitTesting(false)
         }
-    }
-
-    private func trackRow(_ track: StudioTrack, headerWidth: CGFloat, laneWidth: CGFloat,
-                          px: CGFloat, offset: CGFloat) -> some View {
-        let selected: Bool = track.id == store.doc.selectedTrackId
-        let fill: Color = selected ? Theme.brand.opacity(0.2) : Theme.panel
-        return HStack(spacing: 0) {
-            trackHeader(track).frame(width: headerWidth)
-            lane(track, width: laneWidth, px: px, offset: offset)
-                .frame(width: laneWidth)
-        }
-        .frame(height: rowHeight)
-        .background(fill)
+        // Drag sideways anywhere to move through the song.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 14)
+                .onChanged { value in
+                    if store.isRecording || dragStart != nil { return }
+                    if scrubStart == nil {
+                        if abs(value.translation.width) < abs(value.translation.height) { return }
+                        scrubStart = store.doc.playhead
+                    }
+                    store.seek(to: (scrubStart ?? 0) - Double(value.translation.width / px))
+                }
+                .onEnded { _ in scrubStart = nil }
+        )
     }
 
     private var timeText: String {
@@ -189,7 +278,7 @@ struct StudioView: View {
                                   width: CGFloat(doc.cycleEnd - doc.cycleStart) * px, height: size.height)
                 context.fill(Path(rect), with: .color(Theme.brand.opacity(0.3)))
             }
-            var beat = Int(offset / px)
+            var beat = max(0, Int(offset / px))
             while CGFloat(beat) * px - offset < size.width {
                 let x = CGFloat(beat) * px - offset
                 let isBar = beat % 4 == 0
@@ -203,9 +292,7 @@ struct StudioView: View {
             }
         }
         .contentShape(Rectangle())
-        .gesture(DragGesture(minimumDistance: 0).onEnded { value in
-            store.seek(to: Double((value.location.x + offset) / px))
-        })
+        .onTapGesture { location in store.seek(to: Double((location.x + offset) / px)) }
     }
 
     private func title(_ track: StudioTrack) -> String {
@@ -219,34 +306,53 @@ struct StudioView: View {
         Color(hex: track.color ?? StudioTrack.colors[1])
     }
 
-    private func trackHeader(_ track: StudioTrack) -> some View {
+    private func trackHeader(_ track: StudioTrack, width: CGFloat) -> some View {
         let selected = track.id == store.doc.selectedTrackId
+        let expanded = width > 130
         return HStack(spacing: 8) {
-            Image(systemName: track.kind == "voice" ? "mic.fill" : "waveform")
-                .foregroundStyle(selected ? Theme.brand : Theme.fg2)
-                .frame(width: 30)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(title(track))
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(selected ? Theme.brand : .white)
-                    .lineLimit(1)
-                Button {
-                    store.mutate { $0.selectedTrackId = track.id }
-                    sheet = .fx
-                } label: {
-                    Text(track.muted ? "Muted" : (track.solo ? "Solo" : "FX"))
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3)
-                        .background(Color.white.opacity(0.15), in: Capsule())
-                }
+            Button { tapTrack(track) } label: {
+                Image(systemName: track.kind == "voice" ? "mic.fill" : "waveform")
+                    .foregroundStyle(selected ? color(track) : Theme.fg2)
+                    .frame(width: 40, height: rowHeight - 12)
+                    .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 9))
             }
-            Spacer(minLength: 0)
+            .accessibilityLabel("Select \(title(track))")
+            if expanded {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title(track))
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                    Button {
+                        store.mutate { $0.selectedTrackId = track.id }
+                        sheet = .fx
+                    } label: {
+                        Text(track.muted ? "Muted" : (track.solo ? "Solo" : presetName(track)))
+                            .font(.system(size: 11, weight: .bold))
+                            .lineLimit(1)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 3)
+                            .background(Color.white.opacity(0.15), in: Capsule())
+                    }
+                }
+                Spacer(minLength: 0)
+            }
         }
-        .padding(.leading, 8)
-        .contentShape(Rectangle())
-        .onTapGesture { if !store.isRecording { store.mutate { $0.selectedTrackId = track.id } } }
+        .padding(.leading, 6)
+        .frame(width: width, height: rowHeight, alignment: .leading)
+        .background(expanded ? Theme.panel.opacity(0.96) : Color.clear)
+        .clipped()
+    }
+
+    private func presetName(_ track: StudioTrack) -> String {
+        store.fxLibrary.presets.first { $0.id == track.fxPresetId }?.name ?? "+FX"
+    }
+
+    private func tapTrack(_ track: StudioTrack) {
+        if store.isRecording { return }
+        if store.doc.selectedTrackId == track.id { sheet = .track(track.id) }
+        else { store.mutate { $0.selectedTrackId = track.id } }
     }
 
     private func lane(_ track: StudioTrack, width: CGFloat, px: CGFloat, offset: CGFloat) -> some View {
@@ -293,7 +399,7 @@ struct StudioView: View {
                     x += 3
                 }
             }
-            .frame(width: right - left, height: rowHeight - 16)
+            .frame(width: right - left, height: rowHeight - 4)
             .background(tint.opacity(peaks.isEmpty ? 0.2 : 0.4))
             .overlay(alignment: .top) { tint.frame(height: 2) }
             .overlay(alignment: .topLeading) {
@@ -301,10 +407,18 @@ struct StudioView: View {
                     .font(.system(size: 10)).padding(4).lineLimit(1)
             }
             .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay {
+                if selectedClip?.region == region.id {
+                    RoundedRectangle(cornerRadius: 6).stroke(Color.white, lineWidth: 2)
+                }
+            }
             .contentShape(Rectangle())
-            .offset(x: left, y: 8)
-            .onTapGesture { sheet = .region(track.id, region.id) }
-            .gesture(moveGesture(track.id, region, px: px), including: mode == .edit ? .all : .subviews)
+            .offset(x: left, y: 2)
+            .onTapGesture {
+                store.mutate { $0.selectedTrackId = track.id }
+                selectedClip = (track.id, region.id)
+            }
+            .gesture(moveGesture(track.id, region, px: px), including: selectedClip?.region == region.id ? .all : .subviews)
         }
     }
 
@@ -350,47 +464,70 @@ struct StudioView: View {
     // MARK: Footer
 
     private var footer: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Button { sheet = .autoPitch } label: {
-                    Label("AutoPitch", systemImage: "tuningfork")
-                        .font(.caption.bold())
-                        .foregroundStyle(store.selectedTrack?.autopitch.isActive == true ? Theme.brand : .white)
-                        .padding(.horizontal, 14)
+        let pitchOn = store.selectedTrack?.autopitch.isActive == true
+        return VStack(spacing: 14) {
+            HStack(spacing: 0) {
+                HStack(spacing: 2) {
+                    Button { openRecording() } label: {
+                        Image(systemName: "mic")
+                            .frame(width: 44, height: 36)
+                            .foregroundStyle(recordingView ? Theme.panel2 : Color.white)
+                            .background(recordingView ? Color.white : Color.clear, in: Capsule())
+                    }
+                    .accessibilityLabel("Microphone input")
+                    Button { sheet = .fx } label: {
+                        Text("+FX")
+                            .font(.system(size: 15, weight: .bold))
+                            .italic()
+                            .frame(width: 48, height: 36)
+                            .foregroundStyle(.white)
+                    }
+                    .accessibilityLabel("Effects presets")
+                    Button { sheet = .autoPitch } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "tuningfork")
+                                .overlay(alignment: .topLeading) {
+                                    if pitchOn {
+                                        Text("On")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(.black)
+                                            .padding(.horizontal, 3)
+                                            .background(.white, in: Capsule())
+                                            .offset(x: -7, y: -9)
+                                    }
+                                }
+                            Text("AutoPitch").font(.system(size: 12.5, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
                         .frame(height: 36)
-                        .background(Theme.panel2, in: Capsule())
+                    }
                 }
-                .disabled(store.selectedTrack == nil)
+                .background(Theme.panel2, in: Capsule())
+                .disabled(store.isRecording)
                 Spacer()
-                Button { sheet = .loops } label: { icon("repeat") }
+                Button { sheet = .fx } label: { icon("wand.and.stars") }
+                    .accessibilityLabel("Effects")
                 Button { Task { await store.toggleMonitoring() } } label: {
-                    icon("headphones", color: store.monitoring ? Theme.brand : .white)
+                    icon("headphones", color: store.monitoring ? Theme.green : .white)
                 }
-                Button { showAutomation.toggle() } label: {
-                    icon("point.topleft.down.curvedto.point.bottomright.up",
-                         color: showAutomation ? Theme.amber : .white)
-                }
-                moreMenu
-                Button { sheet = .share } label: { icon("square.and.arrow.up") }
+                .accessibilityLabel("Monitoring headphones")
             }
-            .padding(.horizontal, 10)
+            .padding(.leading, 9)
+            .padding(.trailing, 2)
 
             transport
         }
-        .padding(.vertical, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 14)
         .disabled(store.busy == "Opening project…")
     }
 
-    private var moreMenu: some View {
-        Menu {
-            Button { sheet = .lyrics } label: { Label("Lyrics / Notes", systemImage: "text.alignleft") }
-            Button { sheet = .mastering } label: { Label("Mastering", systemImage: "dial.medium") }
-            Button { sheet = .history } label: { Label("Version History", systemImage: "clock.arrow.circlepath") }
-            Button { sheet = .project } label: { Label("Project settings", systemImage: "gearshape") }
-            Button { importing = true } label: { Label("Import audio", systemImage: "square.and.arrow.down") }
-        } label: {
-            icon("ellipsis.circle")
-        }
+    private func openRecording() {
+        if store.isRecording { return }
+        selectedClip = nil
+        if store.selectedTrack == nil { store.addTrack(name: "", kind: "voice") }
+        recordingView.toggle()
     }
 
     private var transport: some View {
@@ -460,7 +597,8 @@ struct StudioView: View {
     private func fraction(_ item: StudioSheet) -> CGFloat {
         switch item {
         case .publish: return 1
-        case .fx, .newTrack: return 0.92
+        case .fx: return 0.92
+        case .newTrack: return 1
         case .share, .region: return 0.55
         default: return 0.75
         }
@@ -470,7 +608,12 @@ struct StudioView: View {
     private func sheetView(_ item: StudioSheet) -> some View {
         switch item {
         case .newTrack:
-            NewTrackSheet(store: store, close: { sheet = nil }, importFile: {
+            NewTrackSheet(store: store, close: { sheet = nil }, recordVoice: {
+                sheet = nil
+                recordingView = true
+            }, openSounds: {
+                sheet = .loops
+            }, importFile: {
                 sheet = nil
                 // Wait for the sheet to close before opening the file picker.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { importing = true }
@@ -494,7 +637,14 @@ struct StudioView: View {
         case .history:
             HistorySheet(store: store, close: { sheet = nil })
         case .track(let id):
-            TrackSheet(store: store, trackID: id, close: { sheet = nil })
+            TrackSheet(store: store, trackID: id, close: { sheet = nil }, project: [
+                ("Loops and sounds", "repeat", { sheet = .loops }),
+                ("Lyrics / Notes", "text.alignleft", { sheet = .lyrics }),
+                ("Mastering", "dial.medium", { sheet = .mastering }),
+                ("Version History", "clock.arrow.circlepath", { sheet = .history }),
+                ("Project settings", "gearshape", { sheet = .project }),
+                ("Import audio", "square.and.arrow.down", { sheet = nil; importing = true }),
+            ])
         case .region(let trackID, let regionID):
             RegionSheet(store: store, trackID: trackID, regionID: regionID, close: { sheet = nil })
                 

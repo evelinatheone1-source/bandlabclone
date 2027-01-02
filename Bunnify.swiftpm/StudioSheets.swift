@@ -34,45 +34,100 @@ struct ValueSlider: View {
 }
 
 struct NewTrackSheet: View {
+    struct Choice: Identifiable {
+        let title: String
+        let about: String
+        let symbol: String
+        let color: Color
+        var soon = false
+        var id: String { title }
+    }
+
     let store: StudioStore
     let close: () -> Void
+    let recordVoice: () -> Void
+    let openSounds: () -> Void
     let importFile: () -> Void
 
-    let choices: [(title: String, about: String, symbol: String, color: Color)] = [
-        ("Voice/Audio", "Record with AutoPitch + FX", "mic.fill", Theme.brand),
-        ("Guitar", "Record your guitar", "guitars.fill", Theme.cyan),
-        ("Bass", "Record your bass", "waveform", Theme.blue),
-        ("Looper", "An empty audio track", "repeat", Theme.amber),
-        ("Virtual Instruments", "An empty audio track", "pianokeys", Theme.green),
-        ("Sampler", "An empty audio track", "square.grid.3x3.fill", Theme.accent),
-        ("Drum Machine", "An empty audio track", "circle.grid.2x2.fill", Theme.orange),
+    let tracks: [Choice] = [
+        Choice(title: "Voice/Audio", about: "Record with AutoPitch + FX", symbol: "mic.fill", color: Theme.brand),
+        Choice(title: "Guitar", about: "Jam with Amps + FX", symbol: "guitars.fill", color: Theme.cyan, soon: true),
+        Choice(title: "Bass", about: "Find your signature tone", symbol: "guitars", color: Theme.blue, soon: true),
+        Choice(title: "Looper", about: "Easily make complete tracks", symbol: "repeat", color: Theme.amber, soon: true),
+        Choice(title: "Virtual Instruments", about: "Record kits, keys and more", symbol: "pianokeys", color: Theme.green, soon: true),
+        Choice(title: "Sampler", about: "Turn any sound into an instrument", symbol: "square.grid.3x3.fill", color: Theme.accent, soon: true),
+        Choice(title: "Drum Machine", about: "Make beats in seconds", symbol: "circle.grid.2x2.fill", color: Theme.orange, soon: true),
+    ]
+    let discover: [Choice] = [
+        Choice(title: "Sounds", about: "Loops in your project's key", symbol: "waveform", color: Color(hex: "#e94bb5")),
+        Choice(title: "Beats", about: "Start with a drum loop", symbol: "music.quarternote.3", color: Theme.blue),
+        Choice(title: "Import", about: "Add an audio file", symbol: "square.and.arrow.down", color: Theme.green),
     ]
 
     var body: some View {
-        NavigationStack {
-            List {
-                ForEach(choices, id: \.title) { choice in
-                    Button {
-                        let voice = choice.title == "Voice/Audio"
-                        store.addTrack(name: voice ? "" : choice.title, kind: voice ? "voice" : "audio")
-                        close()
-                    } label: {
-                        HStack(spacing: 14) {
-                            Image(systemName: choice.symbol)
-                                .frame(width: 40, height: 40)
-                                .background(choice.color, in: Circle())
-                            VStack(alignment: .leading) {
-                                Text(choice.title).bold()
-                                Text(choice.about).font(.caption).foregroundStyle(Theme.fg2)
-                            }
-                        }
-                        .foregroundStyle(.white)
+        VStack(spacing: 0) {
+            ZStack {
+                BunnifyWordmark(size: 26)
+                HStack {
+                    Spacer()
+                    Button(action: close) {
+                        Image(systemName: "xmark").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
                     }
+                    .accessibilityLabel("Close")
                 }
-                Button("Import audio file", action: importFile)
             }
-            .navigationTitle("New Track")
+            .frame(height: 56)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("New Track").font(.system(size: 24, weight: .bold)).padding(.bottom, 8)
+                    ForEach(tracks) { row($0) }
+                    Text("Discover").font(.system(size: 19, weight: .semibold)).padding(.top, 12)
+                    ForEach(discover) { row($0) }
+                }
+                .padding(20)
+            }
+            .background(Theme.panel)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26))
         }
+        .background(Theme.ink)
+    }
+
+    private func row(_ choice: Choice) -> some View {
+        Button {
+            switch choice.title {
+            case "Voice/Audio":
+                if store.selectedTrack?.kind != "voice" || store.selectedTrack?.regions.isEmpty == false {
+                    store.addTrack(name: "", kind: "voice")
+                }
+                recordVoice()
+            case "Sounds", "Beats": openSounds()
+            case "Import": importFile()
+            default: break
+            }
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: choice.symbol)
+                    .font(.system(size: 20))
+                    .frame(width: 44, height: 44)
+                    .background(choice.color, in: RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(choice.title).font(.system(size: 16, weight: .semibold))
+                    Text(choice.about).font(.system(size: 13)).foregroundStyle(Theme.fg2)
+                }
+                Spacer()
+                if choice.soon {
+                    Text("Soon")
+                        .font(.system(size: 11, weight: .bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Theme.panel2, in: Capsule())
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.vertical, 5)
+            .opacity(choice.soon ? 0.55 : 1)
+        }
+        .disabled(choice.soon)
     }
 }
 
@@ -80,6 +135,7 @@ struct TrackSheet: View {
     @ObservedObject var store: StudioStore
     let trackID: String
     let close: () -> Void
+    var project: [(title: String, icon: String, action: () -> Void)] = []
 
     var body: some View {
         if let track = store.doc.tracks.first(where: { $0.id == trackID }) {
@@ -98,6 +154,11 @@ struct TrackSheet: View {
                 Toggle("Solo", isOn: toggle(\.solo))
                 Button("Duplicate track") { store.duplicateTrack(trackID); close() }
                 Button("Delete track", role: .destructive) { close(); store.deleteTrack(trackID) }
+                Section("Project") {
+                    ForEach(project, id: \.title) { item in
+                        Button(action: item.action) { Label(item.title, systemImage: item.icon) }
+                    }
+                }
             }
         }
     }

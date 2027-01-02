@@ -60,3 +60,20 @@ for preset in FxCatalog.initialLibrary.presets {
     if bad { failed = true }
 }
 exit(failed ? 1 : 0)
+
+// Clip tools: transposing an octave keeps the length, stretching keeps the pitch.
+let clipTone = (0..<44_100).map { Float(0.5 * sin(2 * Double.pi * 220 * Double($0) / 44_100)) }
+func crossings(_ x: [Float]) -> Double {
+    var n = 0
+    for i in 1..<x.count where x[i - 1] < 0 && x[i] >= 0 { n += 1 }
+    return Double(n) * 44_100 / Double(x.count)
+}
+var octave = ClipSettings()
+octave.transpose = 12
+let up = ClipDSP.process(clipTone, clipTone, settings: octave, sampleRate: 44_100).left
+var slow = ClipSettings()
+slow.speed = 0.5
+let long = ClipDSP.process(clipTone, clipTone, settings: slow, sampleRate: 44_100).left
+print("CLIP transpose: \(Int(crossings(up))) Hz length \(up.count); slow: \(Int(crossings(long))) Hz length \(long.count)")
+precondition(abs(crossings(up) - 440) < 25 && abs(up.count - 44_100) < 200, "transpose is wrong")
+precondition(abs(crossings(long) - 220) < 15 && abs(long.count - 88_200) < 200, "time stretch is wrong")
