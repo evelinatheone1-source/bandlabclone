@@ -638,21 +638,33 @@ final class StudioStore: ObservableObject {
         catch { notice = error.localizedDescription }
     }
 
-    func publish(title: String) async {
+    /// Mixes the project and publishes it: to the cloud when signed in, otherwise to this phone.
+    func publish(_ draft: PublicationDraft) async -> Bool {
         stop()
-        guard userID != nil else { notice = "Log in to publish."; return }
+        let before = doc.mastering
+        doc.mastering = draft.masteringID
+        defer { doc.mastering = before }
         do {
             let mix = try await renderMix()
             busy = "Publishing…"
             defer { busy = nil }
-            let data = try Data(contentsOf: mix.url)
-            let name = title.isEmpty ? "Untitled track" : title
-            let id = try await API.publishTrack(title: name, genre: "", description: "Mixed in Studio",
-                                                audio: data, fileExtension: "wav", duration: mix.duration)
-            try await API.createPost(body: "New track out: \(name)", trackID: id)
-            notice = "Published."
+            if userID != nil && Config.isConfigured {
+                let data = try Data(contentsOf: mix.url)
+                let id = try await API.publishTrack(title: draft.title, genre: draft.genre,
+                                                    description: draft.description.isEmpty ? "Mixed in Studio" : draft.description,
+                                                    audio: data, fileExtension: "wav", duration: mix.duration,
+                                                    cover: draft.coverJPEG)
+                let text = draft.description.isEmpty ? "New track out: \(draft.title)" : draft.description
+                try await API.createPost(body: text, trackID: id)
+                notice = "Published."
+            } else {
+                try LocalPublications.add(draft, audio: mix.url, duration: mix.duration)
+                notice = "Published on this phone. Log in to share it with others."
+            }
+            return true
         } catch {
             notice = error.localizedDescription
+            return false
         }
     }
 }

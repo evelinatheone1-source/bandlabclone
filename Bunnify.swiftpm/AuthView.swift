@@ -1,9 +1,13 @@
 import SwiftUI
+import AuthenticationServices
 
 struct AuthView: View {
     enum Mode { case login, signUp, forgot }
 
     @EnvironmentObject var app: AppState
+    @Environment(\.phoneDismiss) var close
+    @Environment(\.webAuthenticationSession) var webSignIn
+    var openStudio: () -> Void = {}
     @State var mode: Mode = .login
     @State var email = ""
     @State var password = ""
@@ -11,14 +15,18 @@ struct AuthView: View {
     @State var displayName = ""
     @State var message: String? = nil
     @State var busy = false
-    @State var showStudio = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                Text("Bunnify")
-                    .font(.system(size: 44, weight: .heavy, design: .rounded))
-                    .padding(.top, 60)
+                HStack {
+                    Spacer()
+                    Button(action: close) {
+                        Image(systemName: "xmark").font(.title3).foregroundStyle(.white).frame(width: 44, height: 44)
+                    }
+                }
+                BunnifyMark(size: 72).padding(.top, 12)
+                BunnifyWordmark(size: 34)
                 Text(title).foregroundStyle(Theme.fg2)
 
                 if mode == .signUp {
@@ -48,6 +56,20 @@ struct AuthView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(busy)
 
+                if mode != .forgot {
+                    Button {
+                        Task { await google() }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text("G").font(.system(size: 20, weight: .heavy)).foregroundStyle(Theme.blue)
+                            Text("Continue with Google").bold().foregroundStyle(.black)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .disabled(busy)
+                }
+
                 if mode == .login {
                     Button("Create an account") { switchTo(.signUp) }
                     Button("Forgot password?") { switchTo(.forgot) }.font(.footnote)
@@ -55,7 +77,7 @@ struct AuthView: View {
                     Button("Back to log in") { switchTo(.login) }
                 }
 
-                Button("Open Studio without an account") { showStudio = true }
+                Button("Open Studio without an account") { close(); openStudio() }
                     .font(.footnote)
                     .foregroundStyle(Theme.fg2)
                     .padding(.top, 24)
@@ -63,8 +85,19 @@ struct AuthView: View {
             .padding(.horizontal, 24)
         }
         .background(Theme.ink.ignoresSafeArea())
-        .fullScreenCover(isPresented: $showStudio) {
-            StudioView(userID: nil)
+    }
+
+    private func google() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let url = try Supabase.shared.googleSignInURL()
+            let callback = try await webSignIn.authenticate(using: url, callbackURLScheme: "bunnify")
+            try await Supabase.shared.finishOAuth(callback)
+            app.signedIn()
+        } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+        } catch {
+            message = error.localizedDescription
         }
     }
 

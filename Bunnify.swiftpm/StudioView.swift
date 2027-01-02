@@ -4,7 +4,7 @@ import AVFoundation
 import UniformTypeIdentifiers
 
 private enum StudioSheet: Identifiable {
-    case newTrack, autoPitch, project, publish, loops, lyrics, mastering, history, fx
+    case newTrack, autoPitch, project, share, publish, loops, lyrics, mastering, history, fx
     case track(String)
     case region(String, String)
 
@@ -13,6 +13,7 @@ private enum StudioSheet: Identifiable {
         case .newTrack: return "new"
         case .autoPitch: return "autopitch"
         case .project: return "project"
+        case .share: return "share"
         case .publish: return "publish"
         case .loops: return "loops"
         case .lyrics: return "lyrics"
@@ -29,7 +30,7 @@ private enum StudioMode: String, CaseIterable { case audio = "Audio", edit = "Ed
 
 struct StudioView: View {
     @StateObject private var store: StudioStore
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.phoneDismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var sheet: StudioSheet? = nil
     @State private var mode: StudioMode = .audio
@@ -63,8 +64,9 @@ struct StudioView: View {
             .receive(on: DispatchQueue.main)) { _ in store.stop() }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
             .receive(on: DispatchQueue.main)) { _ in store.routeChanged() }
-        .sheet(item: $sheet, onDismiss: { mode = mode == .master ? .audio : mode; store.refreshPlayback() }) { item in
-            sheetView(item).preferredColorScheme(.dark)
+        .phoneSheet(item: $sheet, fraction: { fraction($0) },
+                    onDismiss: { mode = mode == .master ? .audio : mode; store.refreshPlayback() }) { item in
+            sheetView(item)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio]) { result in
             if case .success(let url) = result { store.importAudio(url) }
@@ -369,7 +371,7 @@ struct StudioView: View {
                          color: showAutomation ? Theme.amber : .white)
                 }
                 moreMenu
-                Button { sheet = .publish } label: { icon("square.and.arrow.up") }
+                Button { sheet = .share } label: { icon("square.and.arrow.up") }
             }
             .padding(.horizontal, 10)
 
@@ -454,6 +456,16 @@ struct StudioView: View {
 
     // MARK: Sheets
 
+    /// How much of the phone a sheet covers (1 is the whole screen).
+    private func fraction(_ item: StudioSheet) -> CGFloat {
+        switch item {
+        case .publish: return 1
+        case .fx, .newTrack: return 0.92
+        case .share, .region: return 0.55
+        default: return 0.75
+        }
+    }
+
     @ViewBuilder
     private func sheetView(_ item: StudioSheet) -> some View {
         switch item {
@@ -464,26 +476,28 @@ struct StudioView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { importing = true }
             })
         case .autoPitch:
-            AutoPitchSheet(store: store).presentationDetents([.medium, .large])
+            AutoPitchSheet(store: store)
         case .project:
-            ProjectSheet(store: store).presentationDetents([.medium, .large])
+            ProjectSheet(store: store)
+        case .share:
+            ShareSheet(store: store, publish: { sheet = .publish })
         case .publish:
-            PublishSheet(store: store).presentationDetents([.medium])
+            PublishFlow(store: store)
         case .loops:
-            LoopsSheet(store: store, close: { sheet = nil }).presentationDetents([.medium, .large])
+            LoopsSheet(store: store, close: { sheet = nil })
         case .lyrics:
-            LyricsSheet(store: store).presentationDetents([.medium, .large])
+            LyricsSheet(store: store)
         case .mastering:
-            MasteringSheet(store: store).presentationDetents([.medium, .large])
+            MasteringSheet(store: store)
         case .fx:
-            FxSheet(store: store).presentationDetents([.large])
+            FxSheet(store: store)
         case .history:
-            HistorySheet(store: store, close: { sheet = nil }).presentationDetents([.medium, .large])
+            HistorySheet(store: store, close: { sheet = nil })
         case .track(let id):
-            TrackSheet(store: store, trackID: id, close: { sheet = nil }).presentationDetents([.medium, .large])
+            TrackSheet(store: store, trackID: id, close: { sheet = nil })
         case .region(let trackID, let regionID):
             RegionSheet(store: store, trackID: trackID, regionID: regionID, close: { sheet = nil })
-                .presentationDetents([.medium])
+                
         }
     }
 }

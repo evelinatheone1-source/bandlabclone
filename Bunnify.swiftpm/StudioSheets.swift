@@ -326,17 +326,16 @@ struct RegionSheet: View {
     }
 }
 
-struct PublishSheet: View {
+/// "Save or publish" menu of the studio header.
+struct ShareSheet: View {
     @ObservedObject var store: StudioStore
-    @State var title = ""
+    let publish: () -> Void
 
     var body: some View {
         Form {
-            Section("Publish to your profile") {
-                TextField("Track title", text: $title)
-                Button("Publish") { Task { await store.publish(title: title) } }
-                    .disabled(store.busy != nil || store.userID == nil)
-                if store.userID == nil { Text("Log in to publish.").font(.footnote) }
+            Section {
+                Button { Task { await store.save() } } label: { Label("Save", systemImage: "square.and.arrow.down") }
+                Button(action: publish) { Label("Publish", systemImage: "globe") }
             }
             Section("Save as a file") {
                 Button("Create audio file (WAV)") { Task { await store.export() } }
@@ -348,7 +347,6 @@ struct PublishSheet: View {
             if let busy = store.busy { HStack { ProgressView(); Text(busy) } }
             if let notice = store.notice { Text(notice).foregroundStyle(Theme.amber) }
         }
-        .onAppear { title = store.doc.name }
     }
 }
 

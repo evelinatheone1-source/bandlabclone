@@ -8,6 +8,7 @@ final class PlayerController: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published var time: Double = 0
     @Published private(set) var duration: Double = 0
+    @Published var muted = false { didSet { player.isMuted = muted } }
 
     private var queue: [TrackItem] = []
     private let player = AVPlayer()

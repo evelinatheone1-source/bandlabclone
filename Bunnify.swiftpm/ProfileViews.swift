@@ -256,7 +256,9 @@ struct SettingsView: View {
 struct LibraryView: View {
     enum Tab: String, CaseIterable { case mine = "My tracks", liked = "Liked", following = "Following" }
 
-    let openStudio: () -> Void
+    @EnvironmentObject var app: AppState
+    @EnvironmentObject var player: PlayerController
+    @State var published: [LocalPublication] = []
     @State var tab: Tab = .mine
     @State var tracks: [TrackItem] = []
     @State var artists: [ProfileSummary] = []
@@ -270,7 +272,29 @@ struct LibraryView: View {
             }
             .pickerStyle(.segmented)
             if let error { Text(error).foregroundStyle(Theme.amber) }
-            if tab == .following {
+            if tab == .mine && !published.isEmpty {
+                Section("On this phone") {
+                    let queue = published.map { HomeFeed.item($0).track }
+                    ForEach(queue) { track in
+                        Button { player.play(track, in: queue) } label: {
+                            HStack {
+                                Image(systemName: player.current?.id == track.id && player.isPlaying
+                                      ? "pause.fill" : "play.fill")
+                                Text(track.title).foregroundStyle(.white)
+                                Spacer()
+                                Text(Format.duration(track.duration_seconds)).foregroundStyle(Theme.fg2)
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        for i in offsets { LocalPublications.delete(published[i].id) }
+                        published = LocalPublications.all()
+                    }
+                }
+            }
+            if app.userID == nil {
+                Button("Log in to see your cloud library") { app.authShown = true }
+            } else if tab == .following {
                 ForEach(artists) { artist in
                     NavigationLink(value: ProfileRoute(username: artist.username)) {
                         HStack {
@@ -288,20 +312,29 @@ struct LibraryView: View {
                             }
                         }
                 }
-                if tracks.isEmpty { Text("No tracks yet.").foregroundStyle(Theme.fg2) }
+                if tracks.isEmpty && (tab != .mine || published.isEmpty) {
+                    Text("No tracks yet.").foregroundStyle(Theme.fg2)
+                }
             }
         }
         .navigationTitle("Library")
         .toolbar {
-            Button { showUpload = true } label: { Image(systemName: "square.and.arrow.up") }
-            Button(action: openStudio) { Image(systemName: "plus") }
+            Button { app.tab = .profile } label: { Image(systemName: "person.crop.circle") }
+            if app.userID != nil {
+                Button { showUpload = true } label: { Image(systemName: "square.and.arrow.up") }
+            }
+            Button { app.studioShown = true } label: { Image(systemName: "plus") }
         }
-        .sheet(isPresented: $showUpload, onDismiss: { Task { await load() } }) { UploadTrackView() }
+        .phoneSheet(isPresented: $showUpload, fraction: 0.92,
+                    onDismiss: { Task { await load() } }) { UploadTrackView() }
+        .onAppear { published = LocalPublications.all() }
+        .onChange(of: app.studioShown) { _, open in if !open { published = LocalPublications.all() } }
         .refreshable { await load() }
         .task(id: tab) { await load() }
     }
 
     private func load() async {
+        guard app.userID != nil else { tracks = []; artists = []; return }
         do {
             switch tab {
             case .mine: tracks = try await API.tracks(owner: try API.me())
@@ -326,7 +359,7 @@ struct LibraryView: View {
 }
 
 struct UploadTrackView: View {
-    @Environment(\.dismiss) var dismiss
+    @Environment(\.phoneDismiss) var dismiss
     @State var title = ""
     @State var genre = ""
     @State var about = ""

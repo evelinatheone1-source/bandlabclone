@@ -222,7 +222,8 @@ enum API {
     /// Uploads an audio file and creates the track row. Returns the new track id.
     @discardableResult
     static func publishTrack(title: String, genre: String, description: String,
-                             audio: Data, fileExtension: String, duration: Double) async throws -> String {
+                             audio: Data, fileExtension: String, duration: Double,
+                             cover: Data? = nil) async throws -> String {
         let user = try me()
         let path = "\(user)/tracks/\(UUID().uuidString.lowercased()).\(fileExtension)"
         let types = ["wav": "audio/wav", "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac"]
@@ -233,6 +234,11 @@ enum API {
             "audio_path": path,
             "duration_seconds": min(3600, max(0, Int(duration.rounded()))),
         ]
+        if let cover {
+            let coverPath = "\(user)/tracks/\(UUID().uuidString.lowercased()).jpg"
+            try await db.upload(path: coverPath, data: cover, contentType: "image/jpeg")
+            values["cover_url"] = coverPath
+        }
         if !genre.isEmpty { values["genre"] = String(genre.prefix(40)) }
         if !description.isEmpty { values["description"] = String(description.prefix(500)) }
         let row = try await db.insertReturning("tracks", values)

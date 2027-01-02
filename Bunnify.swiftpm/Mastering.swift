@@ -19,6 +19,8 @@ struct MasteringPreset: Identifiable {
         MasteringPreset(id: "clarity", name: "Clarity", low: -2, mid: 3, high: 4, threshold: -16, headroom: 6, makeup: 3),
         MasteringPreset(id: "punch", name: "Punch", low: 4, mid: 1, high: 2, threshold: -22, headroom: 4, makeup: 5),
         MasteringPreset(id: "warm", name: "Warm Tape", low: 3, mid: 1, high: -4, threshold: -20, headroom: 8, makeup: 3),
+        MasteringPreset(id: "cinematic", name: "Cinematic", low: 4, mid: -2, high: 3, threshold: -20, headroom: 9, makeup: 3),
+        MasteringPreset(id: "spatial", name: "Spatial", low: 1, mid: -3, high: 5, threshold: -18, headroom: 8, makeup: 3),
         MasteringPreset(id: "air", name: "Air", low: 0, mid: -1, high: 6, threshold: -16, headroom: 7, makeup: 2),
     ]
 

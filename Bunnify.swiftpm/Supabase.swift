@@ -31,7 +31,7 @@ final class Supabase: @unchecked Sendable {
 
     func mediaURL(_ path: String?) -> URL? {
         guard let path, !path.isEmpty else { return nil }
-        if path.lowercased().hasPrefix("http") { return URL(string: path) }
+        if path.lowercased().hasPrefix("http") || path.hasPrefix("file:") { return URL(string: path) }
         guard Config.isConfigured else { return nil }
         return URL(string: "\(Config.supabaseURL)/storage/v1/object/public/media/\(path)")
     }
@@ -128,6 +128,39 @@ final class Supabase: @unchecked Sendable {
             "data": ["username": username, "display_name": displayName],
         ])
         return (try? storeSession(from: data)) != nil
+    }
+
+    /// Address of the Google sign-in page. It comes back to `bunnify://auth-callback`.
+    func googleSignInURL() throws -> URL {
+        let request = try makeRequest("GET", "/auth/v1/authorize",
+                                      query: [("provider", "google"), ("redirect_to", "bunnify://auth-callback"),
+                                              ("prompt", "select_account")], token: nil)
+        guard let url = request.url else { throw AppError("Bad address.") }
+        return url
+    }
+
+    /// Finishes Google sign-in from the address the browser came back with.
+    func finishOAuth(_ callback: URL) async throws {
+        var values: [String: String] = [:]
+        for part in [callback.fragment, callback.query].compactMap({ $0 }) {
+            for pair in part.split(separator: "&") {
+                let bits = pair.split(separator: "=", maxSplits: 1).map(String.init)
+                if bits.count == 2 { values[bits[0]] = bits[1].removingPercentEncoding ?? bits[1] }
+            }
+        }
+        guard let access = values["access_token"], let refresh = values["refresh_token"] else {
+            let reason = values["error_description"]?.replacingOccurrences(of: "+", with: " ")
+            throw AppError(reason ?? "Google sign-in was not completed.")
+        }
+        let request = try makeRequest("GET", "/auth/v1/user", token: access)
+        let data = try await send(request).0
+        guard let user = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let id = user["id"] as? String else { throw AppError("Google sign-in was not completed.") }
+        let new = AuthSession(accessToken: access, refreshToken: refresh,
+                              expiresAt: Date().addingTimeInterval(Double(values["expires_in"] ?? "") ?? 3600),
+                              userID: id)
+        session = new
+        Keychain.write(try JSONEncoder().encode(new))
     }
 
     func resetPassword(email: String) async throws {
